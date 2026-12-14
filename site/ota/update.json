@@ -1,1 +1,7 @@
-{"version":"0.0.39","url":"https://ismoss.github.io/treaderos/ota/TreaderOS-0.0.39.bin","sha256":"4f1e0a6a5000be95931e1ce474abe3523fb2b4ad0a5568049bc5672b79b77c7f","size":4696592}
+{
+  "sha256": "ee39a6614c5e93a566d57995109a5ffa7c842a2ee7f5b72452e058e1c1488954",
+  "size": 4693600,
+  "notes": "HTTP OTA 实机验证版：Flash/PSRAM 时序切 80 MHz（修复本机 120 MHz 冷启动约半数概率挂死），Wi-Fi 静态收发缓冲改放 PSRAM 并下调板级缓冲，OTA 任务栈 12 KB。",
+  "version": "0.0.40",
+  "url": "https://ismoss.github.io/treaderos/ota/TreaderOS-0.0.40.bin"
+}
