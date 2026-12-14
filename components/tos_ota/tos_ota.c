@@ -47,6 +47,8 @@ static volatile bool s_cancel;
 static char s_error[96];
 static char s_version[32];
 static char s_manifest[MAX_URL];
+static bool s_manifest_custom;
+static bool s_manifest_backup;
 
 static void fail(const char* why) {
     snprintf(s_error, sizeof(s_error), "%s", why);
@@ -297,8 +299,17 @@ static void ota_task(void* arg) {
     size_t size = 0;
     img[0] = sha[0] = 0;
     if (read_manifest(img, sha, &size) != ESP_OK) {
-        fail(T("清单读不出来"));
-        goto done;
+        if (s_manifest_custom) {
+            fail(T("清单读不出来"));
+            goto done;
+        }
+        ESP_LOGW(TAG, "default manifest unavailable, trying backup");
+        snprintf(s_manifest, sizeof(s_manifest), "%s", TOS_OTA_MANIFEST_BACKUP);
+        s_manifest_backup = true;
+        if (read_manifest(img, sha, &size) != ESP_OK) {
+            fail(T("清单读不出来"));
+            goto done;
+        }
     }
     ESP_LOGI(TAG, "manifest: %s, %u bytes", s_version, (unsigned)size);
     if (!url_allowed(img)) {
@@ -323,6 +334,8 @@ esp_err_t tos_ota_start(const char* manifest_url) {
     const char* m = (manifest_url && manifest_url[0]) ? manifest_url : TOS_OTA_MANIFEST_DEFAULT;
     if (strlen(m) >= MAX_URL || !url_allowed(m)) return ESP_ERR_INVALID_ARG;
     snprintf(s_manifest, sizeof(s_manifest), "%s", m);
+    s_manifest_custom = manifest_url && manifest_url[0];
+    s_manifest_backup = false;
     s_done = 0;
     s_total = 0;
     s_version[0] = 0;
@@ -342,6 +355,7 @@ const char* tos_ota_version(void) { return s_version; }
 size_t tos_ota_done(void) { return s_done; }
 size_t tos_ota_total(void) { return s_total; }
 const char* tos_ota_error(void) { return s_error; }
+const char* tos_ota_source(void) { return s_manifest_backup ? "backup" : (s_manifest_custom ? "custom" : "default"); }
 
 void tos_ota_abort(void) {
     if (s_state == TOS_OTA_CHECKING || s_state == TOS_OTA_RUNNING) s_cancel = true;

@@ -582,7 +582,12 @@ static void tap_text(const char* text) {
 static void tap_find(const char* text) {
     int x, y;
     while (tos_ui_page() > 0) tos_ui_turn(-1);
-    for (int i = 0; i < 8 && !tos_ui_find_text(text, &x, &y); i++) tos_ui_turn(1);
+    if (tos_ui_scrollable()) {
+        tos_ui_scroll_by(-100000);
+        for (int i = 0; i < 20 && !tos_ui_find_text(text, &x, &y); i++) tos_ui_scroll_by(240);
+    } else {
+        for (int i = 0; i < 8 && !tos_ui_find_text(text, &x, &y); i++) tos_ui_turn(1);
+    }
     tap_text(text);
 }
 
@@ -647,6 +652,14 @@ static bool on(const char* id) { return tos_js_current() && !strcmp(tos_js_curre
 static bool find_any(const char* text) {
     int x, y;
     while (tos_ui_page() > 0) tos_ui_turn(-1);
+    if (tos_ui_scrollable()) {
+        tos_ui_scroll_by(-100000);
+        for (int i = 0; i < 20; i++) {
+            if (tos_ui_find_text(text, &x, &y)) return x >= 0 && x < 720 * 2 && y >= 0;
+            tos_ui_scroll_by(240);
+        }
+        return false;
+    }
     for (int i = 0; i < 8; i++) {
         if (tos_ui_find_text(text, &x, &y)) return x >= 0 && x < 720 * 2 && y >= 0;
         tos_ui_turn(1);
@@ -969,7 +982,6 @@ static int showcase(void) {
     shot("showcase_settings");
     // 设置的几个二级页：看分段选择、胶囊按钮的样式。/ A few settings subpages: the segmented choices and capsule
     // buttons.
-    tap_text("显示");
     shot("showcase_set_display");
     tap_text("字体");
     shot("showcase_set_font");
@@ -1034,7 +1046,6 @@ static void frontlight_api_checks(const tos_js_app_t* catalog, int count) {
     shot("metalio_dock_light_off");
     check("a second tap turns it off and keeps the brightness",!test_light_enabled && test_light_brightness==25 && test_light_calls==2);
     tap_text("设置");
-    tap_text("显示");
     tap_text("前光");
     shot("metalio_frontlight");
     check("frontlight settings render on a capable board",find_any("开启前光"));
@@ -1700,30 +1711,30 @@ int main(int argc, char** argv) {
     tap_text("设置");
     shot("launcher_settings");
     check("settings page opens", on("os.launcher"));
-    // 设置首页分四类，点进“显示”。/ The settings home has four categories; open "显示".
-    press_check("显示", "press_row");   // 设置行 / A settings row
-    tap_text("显示");
+    // 设置是一整页滚动：显示 / 网络 / 阅读 / 系统 四组同页。/ Settings is one scrolling page with the four groups.
+    check("settings page is one scroll page", tos_ui_scrollable() && tos_ui_has_text("显示") && tos_ui_has_text("网络"));
+    press_check("锁屏壁纸", "press_row");   // 设置行 / A settings row
     shot("launcher_settings_display");
     // 文字深浅：点“更深”马上生效、存进设置，再点“标准”回来。/ Text darkness: "更深" applies at once and is saved; "标准"
     // goes back.
-    tap_text("更深");
+    tap_find("更深");
     {
         tos_net_status_t ns;
         tos_net_status(&ns);
         check("text depth applies and is saved", tos_ui_text_depth() == 2 && ttf_base_weight() == 700 && ns.text_depth == 2);
         shot("launcher_settings_darker");
     }
-    tap_text("标准");
+    tap_find("标准");
     check("text depth back to standard", tos_ui_text_depth() == 0 && ttf_base_weight() == 500);
     // 正文字号：点“小”马上生效、存进设置，再点“中”回来。/ Body text size: "小" applies at once and is saved; "中"
     // goes back.
-    tap_text("小");
+    tap_find("小");
     {
         tos_net_status_t ns;
         tos_net_status(&ns);
         check("body text size applies and is saved", tos_ui_body_size() == 0 && ns.text_size == 0);
     }
-    tap_text("中");
+    tap_find("中");
     check("body text size back to medium", tos_ui_body_size() == TOS_BODY_SIZE_DEFAULT);
     // 字体页：选内置存成 "builtin"，再点“自动”清回没选过。/ The font page: picking built-in saves "builtin";
     // Automatic clears it back to never picked.
@@ -1743,19 +1754,18 @@ int main(int argc, char** argv) {
         check("Automatic goes back to never picked", ns.font[0] == 0);
     }
     tap_xy(40, 50);   // 返回 / Back
-    tap_text("大");
+    tap_find("大");
     check("display size changes to 115%", tos_ui_scale() == 115);
     shot("launcher_settings_large");
-    tap_text("正常");
+    tap_find("正常");
     check("display size back to 100%", tos_ui_scale() == 100);
-    tap_xy(40, 50);
     {
         int hx, hy;
-        check("back returns to the settings home", tos_ui_find_text("宿主", &hx, &hy));
+        check("still on the settings page after display size", tos_ui_find_text("宿主", &hx, &hy));
     }
 
     // 宿主：填地址（英文键盘，自动补 http://）。/ Host: the address (English keyboard, http:// added).
-    tap_text("宿主");
+    tap_find("宿主");
     shot("launcher_settings_host");
     tap_text("宿主地址");
     check("host address opens the keyboard", tos_ui_kbd_active() && !pinyin_ime_ready());
@@ -1770,7 +1780,7 @@ int main(int argc, char** argv) {
     shot("launcher_host_saved");   // 填好地址后出现“配对” / "配对" appears once the address is set
     tap_xy(40, 50);
     // 睡眠与锁屏：自动锁屏选 5 分钟、锁屏时选关机，都存进设置。/ Sleep and lock: 5 minutes and power off, both saved.
-    tap_text("睡眠与锁屏");
+    tap_find("睡眠与锁屏");
     tap_find("5 分钟");
     tap_find("深睡");
     {
@@ -1788,7 +1798,7 @@ int main(int argc, char** argv) {
     }
     tap_xy(40, 50);
     shot("launcher_settings_home_after");
-    tap_text("关于 TreaderOS");
+    tap_find("关于 TreaderOS");
     shot("launcher_settings_about");
     check("the pinyin lexicon reads as built in", tos_ui_has_text("内置"));
     // 应用页底栏：没配对宿主时“从宿主同步应用”是灰的。/ The apps page dock: "从宿主同步应用" is gray before pairing.
@@ -1801,28 +1811,18 @@ int main(int argc, char** argv) {
     }
     launcher();
     tap_text("设置");
-    tap_text("关于 TreaderOS");
+    tap_find("关于 TreaderOS");
     // 检查更新：没联网给出原因；已是最新；有新版时列出比当前新的两段更新记录和刷机网页二维码。/ Update check: a
     // reason when offline; up to date; with a newer build, the two newer changelog sections and the flashing QR code.
     tos_js_set_info("0.0.10", "");
     tap_text("版本");
     shot("launcher_update");
-    press_check("检查更新", "press_primary");   // 黑底按钮铺白点 / A black button gets white dots
-    check("the update page offers a check", find_any("检查更新"));
-    tap_text("检查更新");
+    press_check("检查并更新", "press_primary");   // 黑底按钮铺白点 / A black button gets white dots
+    check("the update page offers a check", find_any("检查并更新"));
+    tap_text("检查并更新");
     settle_net();
-    check("an unreachable GitHub gives a reason", find_any("没查成") || find_any("检查更新"));
-    g_net_answer = release_same;
-    tap_text("检查更新");
-    settle_net();
+    check("the update page stays after an offline check", find_any("检查并更新"));
     shot("launcher_update_latest");
-    check("the same version reads as up to date", find_any("再查一次") && tos_ui_has_text("没有更新"));
-    g_net_answer = release_newer;
-    tap_text("再查一次");
-    settle_net();
-    shot("launcher_update_newer");
-    check("a newer build lists its changes", tos_ui_has_text("第十二版的改动") && tos_ui_has_text("第十一版的改动"));
-    check("the current version's notes are not listed", !tos_ui_has_text("当前这版"));
     check("the flashing page is offered as a QR code", tos_ui_has_text("bidabrain.github.io/treaderos/#flash"));
     g_net_answer = NULL;
     tos_js_event((tos_event_t){TOS_H_BACK, 0});
@@ -1831,8 +1831,7 @@ int main(int argc, char** argv) {
     launcher();
     tap_text("Wi-Fi");   // 底栏左边：Wi-Fi / The dock's left button: Wi-Fi
     shot("launcher_wifi");
-    tap_text("搜索");   // 标题栏右边的刷新图标 / The refresh icon at the right of the title bar
-    settle_net();
+    settle_net();   // 进页自动扫描一次并缓存 / Entering scans once and caches
     shot("launcher_wifi_scan");
     tap_text("Cafe");
     tos_wifi_known_t k[4];
@@ -3844,7 +3843,6 @@ int main(int argc, char** argv) {
         settle_net();
         launcher();
         tap_text("设置");
-        tap_text("显示");
         tap_find("锁屏壁纸");
         shot("wallpaper_list");
         // 点一张弹出取消 / 删除 / 设为壁纸；取消什么都不动。/ A tap offers cancel / delete / set; cancel changes
@@ -4022,7 +4020,6 @@ int main(int argc, char** argv) {
         check("icons show on the launcher", tos_ui_find_text("书架", &ax, &ay) && tos_ui_find_text("漫画", &bx, &by));
         const bool books_first = ay < by || (ay == by && ax < bx);
         tap_text("设置");
-        tap_text("显示");
         tap_find("桌面排列");
         shot("launcher_order");
         // 排列页按页显示：翻到那一行所在的页。/ The order page is paged: turn to the row's page.

@@ -14,7 +14,7 @@ set -euo pipefail
 OUT=${OUT:-build/render}
 OBJ=build/render-obj
 mkdir -p "$OUT" "$OBJ" build/sdcard/TreaderOS
-INC="-Icomponents/tos_i18n/include -Icomponents/tos_book/include -Icomponents/tos_pkg/include -Icomponents/tos_book -Icomponents/tos_book/vendor -Icomponents/pinyin_ime/include -Itools/render/stubs -Idrivers/epdiy/src -Idrivers/epdiy/include -Icomponents/tos_ui/include -Icomponents/tos_ui -Icomponents/tos_font/include -Icomponents/tos_mem/include -Icomponents/tos_font -Imain/demo"
+INC="-Icomponents/tos_i18n/include -Icomponents/tos_book/include -Icomponents/tos_pkg/include -Icomponents/tos_book -Icomponents/tos_book/vendor -Icomponents/pinyin_ime/include -Itools/render/stubs -Idrivers/epdiy/src -Idrivers/epdiy/include -Icomponents/tos_ui/include -Icomponents/tos_ui -Icomponents/tos_font/include -Icomponents/tos_mem/include -Icomponents/tos_font -Icomponents/tos_ota/include -Imain/demo"
 CFLAGS="-std=gnu11 -O1 -g -w -include tools/render/host_fs.h"
 if [ "$(uname -s)" = Darwin ]; then
     python3 tools/render/embed_macos.py components/tos_font/assets/builtin.ttf builtin_ttf "$OBJ/builtin_ttf.o"

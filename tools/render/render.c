@@ -56,6 +56,7 @@ int epd_rotated_display_width(void) { return W; }
 int epd_rotated_display_height(void) { return H; }
 int epd_width(void) { return H; }
 enum EpdRotation epd_get_rotation(void) { return EPD_ROT_INVERTED_PORTRAIT; }
+void epd_set_rotation(enum EpdRotation rotation) { (void)rotation; }
 int epd_height(void) { return W; }
 
 /* ---- PNG ---- */

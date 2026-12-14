@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 
 #include "tos_net.h"
+#include "tos_ota.h"
 
 static tos_net_status_t s_st = {.lock_idle = 2, .text_size = 1, .time_auto = true, .sound = true, .volume = 2,
                               .frontlight_brightness=50, .frontlight_warmth=50};
@@ -236,3 +237,17 @@ bool tos_secret_build_key(const char* purpose, uint8_t key[32]) {
     for (int i = 0; i < 32; i++) key[i] = (uint8_t)(i * 7 + (unsigned char)purpose[i % strlen(purpose)]);
     return true;
 }
+
+// 电脑上的 OTA 替身：不真的读清单或写槽，状态一直空闲。/ OTA stand-in on the host: never reads a manifest or writes a
+// slot; the state stays idle.
+esp_err_t tos_ota_start(const char* manifest_url) {
+    (void)manifest_url;
+    return ESP_OK;
+}
+tos_ota_state_t tos_ota_state(void) { return TOS_OTA_IDLE; }
+const char* tos_ota_version(void) { return ""; }
+size_t tos_ota_done(void) { return 0; }
+size_t tos_ota_total(void) { return 0; }
+const char* tos_ota_error(void) { return ""; }
+const char* tos_ota_source(void) { return "default"; }
+void tos_ota_abort(void) {}

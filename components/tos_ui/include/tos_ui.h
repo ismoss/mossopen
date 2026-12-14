@@ -82,6 +82,7 @@ typedef enum {
                              ///< section heading, bold and larger than the body (firmware 0.0.36+)
 #define TOS_F_FULL 0x200     ///< 页面：全屏，不画标题栏和状态栏，不留翻页条 / Page: full screen, no header, status bar or
                              ///< pager space
+#define TOS_F_SCROLL 0x800   ///< 页面：整页滚动，不分页（固件 0.0.44 起）/ Page: scrolls as one page, not paged (firmware 0.0.44+)
 
 /// 画布的一条绘制指令。/ One canvas draw op.
 typedef enum {
@@ -194,6 +195,10 @@ void tos_tree_keep_page(tos_tree_t* tree, const char* key);
 #define TOS_TEXT_STEP_MAX 12
 #define TOS_TEXT_LEAD_MAX 4
 void tos_tree_page_opts(tos_tree_t* tree, bool tap_turn, int text_step, int text_lead);
+/// 页面：整页滚动（不分页）。滚动位置用 tos_ui_scroll_by 改，停下用 tos_ui_scroll_settle 定稿（固件 0.0.44 起）。
+/// / Page: scroll as one page (no paging). Change the offset with tos_ui_scroll_by and settle with tos_ui_scroll_settle
+/// (firmware 0.0.44+).
+void tos_tree_scroll(tos_tree_t* tree);
 /// 页面第一次显示时（没有记下的页码）翻到正文第 block 块所在的页，前面的照样能往回翻（固件 0.0.36 起）。/ When the
 /// page first shows (no remembered page), open on the page holding body block `block`; what is before stays reachable
 /// by turning back (firmware 0.0.36+).
@@ -267,6 +272,8 @@ typedef struct {
     bool charging;
     char clock[8];      ///< "HH:MM"，没对时就空 / "HH:MM", empty until the time is set
     char net[24];       ///< 联网时写网络名，空表示没连 / Network name while online, empty when offline
+    bool wifi_always;   ///< Wi-Fi 常开：关着不画信号条 / Wi-Fi always on: no signal bars when off
+    int wifi_rssi;      ///< 信号 dBm，-127 没连 / RSSI, -127 when offline
 } tos_status_t;
 /// 更新状态栏；有变化就画进帧缓冲并返回要刷的那一条（DU）。/ Update the status bar; on a change it is drawn into the
 /// framebuffer and the strip to present (DU) is returned.
@@ -285,6 +292,14 @@ int tos_ui_page(void);
 int tos_ui_pages(void);
 /// 翻页：dir 为 -1 / +1；翻不动返回 NONE。/ Turn the page by -1 / +1; NONE when it cannot.
 tos_present_t tos_ui_turn(int dir);
+/// 当前页能不能整页滚动（TOS_F_SCROLL 且内容超过一屏）。/ Whether the current page scrolls (TOS_F_SCROLL and content
+/// taller than the body).
+bool tos_ui_scrollable(void);
+/// 滚动 dy 屏幕像素（正数往上推看后面的内容）；返回这次要刷的区域。/ Scroll by dy screen pixels (positive shows later
+/// content); returns what to present.
+tos_present_t tos_ui_scroll_by(int dy);
+/// 滚动停下：画完当前页并整页 GC16 定稿。/ Scroll stopped: draw and settle with a whole-page GC16.
+tos_present_t tos_ui_scroll_settle(void);
 
 /// 触摸结果。/ Touch result.
 #define TOS_H_NONE 0

@@ -6,7 +6,7 @@
 typedef struct {
     uint16_t last,candidate;
     int64_t candidate_at,power_at;
-    bool tracking,power_short,valid;
+    bool tracking,power_short,power_long,valid;
     int8_t pages[8];
     unsigned head,count;
 } metalio_keys_t;
@@ -25,7 +25,11 @@ static inline void metalio_keys_sample(metalio_keys_t* k,uint16_t input,int64_t 
     const uint16_t pressed=k->last & ~input, released=~k->last & input;
     if (pressed & 0x8000) { k->tracking=true; k->power_at=now; }
     if (released & 0x8000) {
-        if (k->tracking && now-k->power_at<3000) k->power_short=true;
+        if (k->tracking) {
+            const int64_t held=now-k->power_at;
+            if (held<1500) k->power_short=true;
+            else if (held<3000) k->power_long=true;
+        }
         k->tracking=false;
     }
     const int page=(pressed & 0x0200) ? 1 : (pressed & 0x0100) ? -1 : 0;
@@ -46,4 +50,8 @@ static inline int metalio_keys_take_page(metalio_keys_t* k) {
 }
 static inline bool metalio_keys_take_power(metalio_keys_t* k) {
     const bool power=k->power_short; k->power_short=false; return power;
+}
+static inline int metalio_keys_take_power_kind(metalio_keys_t* k) {
+    const int kind=k->power_long?2:(k->power_short?1:0);
+    k->power_short=false; k->power_long=false; return kind;
 }

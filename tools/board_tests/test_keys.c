@@ -28,13 +28,16 @@ int main(void) {
     metalio_keys_sample(&k,0xffff,500); metalio_keys_sample(&k,0xffff,540);
     assert(metalio_keys_take_power(&k) && !metalio_keys_take_power(&k));
     metalio_keys_sample(&k,0x7fff,600); metalio_keys_sample(&k,0x7fff,640);
-    metalio_keys_sample(&k,0xffff,4000); metalio_keys_sample(&k,0xffff,4040);
+    metalio_keys_sample(&k,0xffff,2200); metalio_keys_sample(&k,0xffff,2240);
+    assert(metalio_keys_take_power_kind(&k)==2 && metalio_keys_take_power_kind(&k)==0);
+    metalio_keys_sample(&k,0x7fff,3000); metalio_keys_sample(&k,0x7fff,3040);
+    metalio_keys_sample(&k,0xffff,6400); metalio_keys_sample(&k,0xffff,6440);
     assert(!metalio_keys_take_power(&k));
-    metalio_keys_reset_unknown(&k,5000);
+    metalio_keys_reset_unknown(&k,7000);
     assert(metalio_keys_needs_poll(&k));
-    metalio_keys_sample(&k,0x7dff,5040); // first good read after a failed resume: held wake and volume-
-    metalio_keys_sample(&k,0x7dff,5080);
-    metalio_keys_sample(&k,0xffff,5120); metalio_keys_sample(&k,0xffff,5160);
+    metalio_keys_sample(&k,0x7dff,7040); // first good read after a failed resume: held wake and volume-
+    metalio_keys_sample(&k,0x7dff,7080);
+    metalio_keys_sample(&k,0xffff,7120); metalio_keys_sample(&k,0xffff,7160);
     assert(!metalio_keys_take_power(&k) && metalio_keys_take_page(&k)==0);
     assert(!metalio_keys_needs_poll(&k));
     puts("Key debounce, ordered paging and wake-release suppression passed");

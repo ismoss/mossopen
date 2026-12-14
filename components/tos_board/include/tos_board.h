@@ -110,6 +110,13 @@ int tos_board_key_hit(int x, int y);
 /// (cleared when read). The system asks every 200 ms.
 bool tos_board_take_power_key(void);
 
+/// 电源键事件种类：没有按键、短按（锁屏/亮屏）、长按（≥1.5 秒，弹出电源菜单）。读走就清掉。
+/// Power-key event kind: none, short (lock/unlock), long (≥1.5 s, opens the power menu). Cleared when read.
+#define TOS_POWER_KEY_NONE 0
+#define TOS_POWER_KEY_SHORT 1
+#define TOS_POWER_KEY_LONG 2
+int tos_board_take_power_key_kind(void);
+
 /// 实体翻页键（比如音量键）按过一次：+1 下一页，-1 上一页，没有就 0（读走就清掉）。只在阅读和看图时用。没有这种键
 /// 的板子总是 0。/ A physical page key (such as a volume key) was pressed: +1 next page, -1 previous, 0 for none
 /// (cleared when read). Used only while reading or viewing pictures. Always 0 on boards without such keys.

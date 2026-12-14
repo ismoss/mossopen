@@ -795,12 +795,13 @@ int tos_board_key_hit(int x, int y) {
     return -1;
 }
 
-bool tos_board_take_power_key(void) {
+int tos_board_take_power_key_kind(void) {
     portENTER_CRITICAL(&s_event_lock);
-    const bool pressed=metalio_keys_take_power(&s_keys);
+    const int kind=metalio_keys_take_power_kind(&s_keys);
     portEXIT_CRITICAL(&s_event_lock);
-    return pressed;
+    return kind;
 }
+bool tos_board_take_power_key(void) { return tos_board_take_power_key_kind() == 1; }
 
 int tos_board_take_page_key(void) {
     portENTER_CRITICAL(&s_event_lock);

@@ -24,6 +24,7 @@ Wi-Fi 传文件	Wi-Fi transfer	Wi-Fi転送	Wi-Fi 전송
 Wi-Fi 安装	Wi-Fi install	Wi-Fiインストール	Wi-Fi 설치
 Wi-Fi 安装应用	Install apps over Wi-Fi	Wi-Fiでアプリをインストール	Wi-Fi로 앱 설치
 Wi-Fi 密码	Wi-Fi password	Wi-Fi パスワード	Wi-Fi 비밀번호
+Wi-Fi 常开	Wi-Fi always on	Wi-Fi 常時オン	Wi-Fi 항상 켜기
 config.json 里写的	From config.json	config.json の設定	config.json 설정
 manifest 里的 id 不对（只能用小写字母、数字和 . _ -，3 到 64 个字符）	Invalid id in manifest (lowercase letters, digits and . _ - only, 3 to 64 characters)	manifestのidが不正です（小文字・数字・. _ -のみ、3〜64文字）	manifest의 id가 잘못됐어요 (소문자, 숫자, . _ -만, 3~64자)
 manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込めません	manifest.json을 읽을 수 없어요
@@ -48,6 +49,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 一次只做一件。	Do one thing at a time.	一度にひとつずつ。	한 번에 하나씩 해요.
 一步一步来。	One step at a time.	一歩ずつ進みましょう。	한 걸음씩 가요.
 一段旅程圆满完成。	A journey comes to a happy end.	ひとつの旅が見事に完結します。	한 여정이 원만하게 마무리돼요.
+一直连着，随时可以联网；掉线会自动重连	Stays connected and ready; reconnects automatically if dropped	つながったまま、いつでもネット接続できます。切れたら自動的に再接続します	항상 연결되어 언제든 인터넷을 쓸 수 있고, 끊기면 자동으로 다시 연결합니다
 一鼓作气。	Keep the momentum going.	一気に進んで。	단숨에 밀고 나가요.
 上一页	Previous page	前のページ	이전 페이지
 上下左右、PageUp/PageDown、空格、回车本来就能翻页，鼠标是左键下一页、右键上一页、滚轮上下翻；别的键可以在这里设。	Arrow keys, PageUp/PageDown, Space and Enter turn pages by default. With a mouse, left click is next, right click is previous, and the wheel scrolls. Set other keys here.	矢印キー、PageUp/PageDown、スペース、Enter は最初からページをめくれます。マウスは左クリックで次、右クリックで前、ホイールで前後に移動します。その他のキーはここで設定できます。	방향키, PageUp/PageDown, 스페이스, Enter로 기본적으로 페이지를 넘길 수 있어요. 마우스는 왼쪽 클릭이 다음, 오른쪽 클릭이 이전, 휠로 위아래로 넘겨요. 다른 키는 여기서 설정하세요.
@@ -79,6 +81,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 为自己庆祝一下。	Celebrate yourself a little.	自分をお祝いしましょう。	스스로를 축하해 줘요.
 主动和解。	Make peace first.	自分から歩み寄りましょう。	먼저 화해해요.
 主动承担一点。	Take on a little more.	進んで少し引き受けましょう。	먼저 조금 더 맡아요.
+主清单没读到，这次用的是备用源。	The main manifest could not be read; using the backup source.	メインの更新リストが読めなかったため、予備の更新元を使いました。	기본 목록을 읽지 못해 백업 소스를 사용했습니다.
 书签			
 书签已满或加不上			
 争吵渐息，可以好好谈谈。	The quarrel is fading. Time for a real talk.	言い争いは収まりつつあります。じっくり話しましょう。	다툼이 잦아들고 있어요. 차분히 이야기해요.
@@ -578,6 +581,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 有新版本。请在电脑上打开下面的网页，用“升级”刷机（设置、Wi-Fi 和卡上数据都保留）；也可以用手机扫码打开。	A new version is available. Open the page below on a computer and flash with “Upgrade” (settings, Wi-Fi and card data are kept). You can also scan the code with a phone.	新しいバージョンがあります。パソコンで下のページを開き、「アップグレード」で書き込んでください（設定、Wi-Fi、カードのデータは保持されます）。スマートフォンでコードを読み取って開くこともできます。	새 버전이 있어요. 컴퓨터에서 아래 웹페이지를 열고 “업그레이드”로 설치하세요 (설정, Wi-Fi, 카드 데이터는 유지돼요). 휴대폰으로 코드를 스캔해 열 수도 있어요.
 有新版本。请在电脑上打开下面的网页，设备选“{device}”，用“升级”刷机（设置、Wi-Fi 和卡上数据都保留）；也可以用手机扫码打开。	A new version is available. Open the page below on a computer, choose “{device}” as the device, and flash with “Upgrade” (settings, Wi-Fi and card data are kept). You can also scan the code with a phone.	新しいバージョンがあります。パソコンで下のページを開き、デバイスに「{device}」を選んで「アップグレード」で書き込んでください（設定、Wi-Fi、カードのデータは保持されます）。スマートフォンでコードを読み取って開くこともできます。	새 버전이 있어요. 컴퓨터에서 아래 웹페이지를 열고 기기를 “{device}”로 선택한 뒤 “업그레이드”로 설치하세요 (설정, Wi-Fi, 카드 데이터는 유지돼요). 휴대폰으로 코드를 스캔해 열 수도 있어요.
 朋友会带来快乐。	Friends will bring you joy.	友人が楽しさを運んできます。	친구가 기쁨을 가져다줘요.
+未连接	Not connected	未接続	연결 안 됨
 未配对	Not paired	未ペア設定	페어링 안 됨
 未配对 · {host}	Not paired · {host}	未ペア設定 · {host}	페어링 안 됨 · {host}
 权杖七	Seven of Wands	ワンドの7	완드 7
@@ -702,6 +706,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 用事实说话。	Let the facts speak.	事実で語りましょう。	사실로 말해요.
 用心做出选择，关系会更近。	Choose with your heart and grow closer.	心を込めて選べば、関係はより近づきます。	진심으로 선택하면 관계가 더 가까워져요.
 用遥控功能配对过的设备，只有它们能连上来。	Devices paired via the remote feature. Only these can connect.	リモコン機能でペア設定した機器です。これらだけが接続できます。	리모컨 기능으로 페어링한 기기예요. 이 기기들만 연결할 수 있어요.
+电源	Power	電源	전원
 留一点给自己。	Keep a little for yourself.	自分の分も残して。	나를 위한 몫도 남겨요.
 留心细节。	Mind the details.	細部に気を配りましょう。	세부 사항에 신경 써요.
 留点空间给自己。	Leave some space for yourself.	自分のための余白を残しましょう。	나를 위한 여유를 남겨요.
@@ -732,6 +737,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 稳扎稳打，必有收获。	Slow and steady will pay off.	着実に進めば、必ず実ります。	차근차근 하면 반드시 결실을 맺어요.
 空格	Space	スペース	스페이스
 空行	Blank lines	空行	빈 줄
+空闲 30 秒断开，省电；需要联网时才连	Disconnects after 30 s idle to save power; connects only when needed	30 秒アイドルで切断して省電力。必要なときだけ接続します	30초 동안 사용하지 않으면 연결을 끊어 전기를 아끼고, 필요할 때만 연결합니다
 突然的变化会带来真相。	A sudden change will reveal the truth.	突然の変化が真実を明らかにします。	갑작스러운 변화가 진실을 드러내요.
 窄	Narrow	狭い	좁게
 竖屏	Portrait	縦向き	세로
@@ -744,6 +750,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 答案在安静处，听听内心。	The answer lies in stillness. Listen within.	答えは静けさの中に。心の声を聞いて。	답은 고요함 속에 있어요. 마음의 소리를 들어요.
 管理应用	Manage apps	アプリを管理	앱 관리
 精力分散，事情难有进展。	Scattered energy makes progress hard.	力が分散し、物事が進みにくい時。	기운이 흩어져 일이 잘 진척되지 않아요.
+系统	System	システム	시스템
 紧凑	Compact	狭め	좁게
 约人吃顿饭。	Invite someone to a meal.	誰かを食事に誘いましょう。	누군가와 밥 약속을 잡아요.
 纽约	New York	ニューヨーク	뉴욕
@@ -755,6 +762,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 给自己放个假。	Give yourself a day off.	自分に休みをあげましょう。	스스로에게 휴가를 줘요.
 缩进两字	Indent 2 chars	1字下げ	두 칸 들여쓰기
 缺少 manifest.json 或 app.js	Missing manifest.json or app.js	manifest.jsonまたはapp.jsがありません	manifest.json 또는 app.js가 없어요
+网络	Network	ネットワーク	네트워크
 网络出错	Network error	ネットワークエラー	네트워크 오류
 翻翻旧照片。	Look through old photos.	昔の写真を見返してみましょう。	옛날 사진을 꺼내 봐요.
 翻页键	Page keys	ページキー	페이지 키
@@ -874,6 +882,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 重启	Restart	再起動	다시 시작
 重启后换成新字体。	The new font applies after a restart.	再起動すると新しいフォントになります。	다시 시작하면 새 글꼴이 적용돼요.
 重复图片 · 点击查看	Repeated image · tap to view	重複画像 · タップで表示	중복 이미지 · 눌러서 보기
+重新扫描	Scan again	再スキャン	다시 검색
 重新提起兴趣，接受邀请。	Your interest returns. Accept the invitation.	興味を取り戻し、誘いに応じましょう。	다시 흥미를 찾고 초대를 받아들여요.
 重试			
 锁屏上显示今天的塔罗牌，每天一张	Show today’s tarot card on the lock screen, one per day	ロック画面に今日のタロットカードを1日1枚表示	잠금 화면에 오늘의 타로 카드를 하루 한 장 표시
@@ -888,6 +897,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 长久的积累带来安稳。	Long-term saving brings security.	長年の積み重ねが安定をもたらします。	오랜 축적이 안정을 가져와요.
 长按电源键约 1 秒开机	Hold the power button about 1 s to turn on	電源ボタンを約1秒長押しで起動	전원 버튼을 약 1초 눌러 켜기
 闹钟、计时、游戏等应用发出的声音	Sounds from alarm, timer, game and other apps	アラーム、タイマー、ゲームなどのアプリの音	알람, 타이머, 게임 등 앱에서 나는 소리
+阅读	Reading	読書	독서
 阳光明媚，今天适合开心。	The sun is shining. A good day to be happy.	日差しいっぱい。今日は楽しく過ごせる日です。	햇살 가득, 오늘은 즐거운 날이에요.
 附近没有保存过的 Wi-Fi	No saved Wi-Fi nearby	近くに保存済みのWi-Fiがありません	근처에 저장된 Wi-Fi가 없어요
 附近没有找到 Wi-Fi。	No Wi-Fi found nearby.	近くに Wi-Fi が見つかりません。	주변에 Wi-Fi가 없어요.

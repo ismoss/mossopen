@@ -53,6 +53,8 @@ typedef struct {
     char host[160];
     bool paired;            ///< 有令牌 / Holds a token
     bool online;            ///< Wi-Fi 现在连着 / Wi-Fi is up right now
+    bool wifi_always;       ///< Wi-Fi 常开（默认开）/ Wi-Fi kept on (on by default)
+    int wifi_rssi;          ///< 连着的信号 dBm，没连是 -127 / RSSI while online, -127 when offline
     char last_error[160];   ///< 最近一次联网失败的原因（给人看）/ Last network failure (for people)
     int scale;              ///< config.json 里的显示大小，0 没设 / Display size in config.json, 0 when unset
     char wallpaper[200];    ///< 锁屏壁纸，pictures/ 下的相对路径，空是不用 / Lock wallpaper under pictures/, empty for none
@@ -105,6 +107,7 @@ typedef struct {
     int sound;               ///< 声音：0 不改，1 关，2 开 / Sound: 0 keeps, 1 off, 2 on
     int touch_sound;         ///< 触摸音：0 不改，1 关，2 开 / Touch sound: 0 keeps, 1 off, 2 on
     int volume;              ///< 音量：0 不改，1 低、2 中、3 高 / Volume: 0 keeps, 1 low, 2 medium, 3 high
+    int wifi_always;         ///< Wi-Fi 常开：0 不改，1 关，2 开 / Wi-Fi always on: 0 keeps, 1 off, 2 on
     int frontlight_enabled;   ///< 0 keeps, 1 off, 2 on
     int frontlight_brightness, frontlight_warmth; ///< 0 keeps, n stores n-1 (1..101)
     const char* lang;        ///< 系统语言 "zh"、"en"、"ja"、"ko"，NULL 不改 / System language, NULL keeps

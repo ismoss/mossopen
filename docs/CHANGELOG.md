@@ -6,6 +6,13 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 the sections newer than the current one; each section starts with `## <version>` and lists one change per `- ` line.
 Apps (`.tpk`) have their own versions and are not tracked here.
 
+## 0.0.44
+
+- Wi-Fi 常开：设置里有总开关和状态栏连接图标，进 Wi-Fi 页自动扫描并缓存，已保存网络自动重连；深睡前主动断开，唤醒后自动重连。
+- 长按电源键 1.5 秒弹出「关机 / 重启 / 取消」菜单，默认停在取消；短按还是锁屏 / 亮屏。
+- 设置改成整页滚动，按「显示 / 网络 / 阅读 / 系统」分组；进入时整页刷新一次，滚动跟手，停下定稿。分页不是省电机制，只多一次全屏刷新。
+- 在线升级清单增加备用源：主源失败时自动切换并在界面上说明。
+
 ## 0.0.43
 
 - 英文（TXT / EPUB）按词断行：一行放不下时优先退到词边界，长词必要时在词内加软连字符（显示用，不改原文与阅读进度）。

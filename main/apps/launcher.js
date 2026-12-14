@@ -356,9 +356,16 @@ const DEPTH_NAMES = [N_("标准"), N_("深"), N_("更深")];
 const TEXT_SIZE_NAMES = [N_("小"), N_("中"), N_("大"), N_("特大")];
 const VOLUME_NAMES = [N_("低"), N_("中"), N_("高")];
 
-// 设置首页：照 Treader 分成几大类，每类一行（左边图标，名字下面一行灰字是现在的状态），点进去才是具体设置。
-// Settings home: grouped into a few categories as in Treader, one row each (an icon on the left and the current state
-// in gray under the name); the actual settings are one tap in.
+/* ---- 设置：整页滚动 / Settings: one scrolling page ---- */
+
+// 设置改成一整页滚动，分四组：显示 / 网络 / 阅读 / 系统。684×1216 的版面：标题栏 132+8，底栏 88+8，
+// 中间正文区 980 px（140~1120）。块高：section 60、tabs 72、row 80（带 sub 104）、toggle 88（带 sub 104）；
+// 一屏约 9 个普通块，这一页二十来个块约两屏，所以用整页滚动。进入时标题变了走 TOS_COMMIT_NAV → 整屏 GL16 一次；
+// 拖动时 tos_ui_scroll_by 只推正文区 DU；手停 tos_ui_scroll_settle 用 GC16 定稿。分页不是省电机制，只多一次全刷。
+// Settings is one scrolling page grouped 顯示 / 网络 / 阅读 / 系统. On 684×1216 the body is 980 px (140~1120);
+// section 60, tabs 72, row 80 (104 with sub), toggle 88 (104 with sub): about nine blocks a screen and about two
+// screens here, so it scrolls. Entering (title changes) is one full GL16 via TOS_COMMIT_NAV; dragging is DU in the
+// body only; settling is GC16. Paging is not a power-saving mechanism; it only adds one full refresh.
 function settingsPage() {
   const st = os.host.status();
   const info = os.info();
@@ -366,89 +373,131 @@ function settingsPage() {
   const wp = os.wallpaper.get();
   const host = st.host.replace(/^https?:\/\//, "");
   const idle = t(IDLE_NAMES[Math.max(0, IDLE_MIN.indexOf(pw.idle))]);
-  const body = [
-    {
-      type: "row",
-      icon: "server",
-      text: t("宿主"),
-      sub: st.paired ? t("已配对 · {host}", { host }) : st.hasHost ? t("未配对 · {host}", { host }) : t("还没填宿主地址"),
-      chevron: true,
-      onTap() { go("set_host"); },
-    },
-    {
-      type: "row",
-      icon: "display",
-      text: t("显示"),
-      sub: t("显示大小{size}", { size: t(SCALE_NAMES[Math.max(0, SCALES.indexOf(os.display.scale()))]) }) + " · " +
-        t("文字{depth}", { depth: t(DEPTH_NAMES[os.display.textDepth()]) }) + " · " +
-        t("壁纸{wallpaper}", { wallpaper: wp ? wp.split("/").pop() : t("不用") }),
-      chevron: true,
-      onTap() { go("set_display"); },
-    },
-    {
-      type: "row",
-      icon: "lock",
-      text: t("睡眠与锁屏"),
-      sub: (pw.idle ? t("{idle}后自动锁屏", { idle }) : t("不自动锁屏")) + " · " +
-        t("锁屏时{mode}", { mode: t(LOCK_NAMES[Math.max(0, LOCK_MODES.indexOf(pw.mode))]) }) +
-        (pw.pickup ? " · " + t("抬起唤醒") : ""),
-      chevron: true,
-      onTap() { go("set_sleep"); },
-    },
-    {
-      type: "row",
-      icon: "clock",
-      text: t("时间与时区"),
-      sub: timeSummary(),
-      chevron: true,
-      onTap() { go("set_time"); },
-    },
-    {
-      type: "row",
-      icon: "globe",
-      text: t("语言"),
-      sub: (LANGS.find((l) => l[0] === os.lang()) || LANGS[0])[1],
-      chevron: true,
-      onTap() { go("set_lang"); },
-    },
-    {
-      type: "row",
-      icon: "info",
-      text: t("关于 TreaderOS"),
-      sub: t("版本 {version}", { version: info.version }) + " · " + t("字体{font}", { font: info.font || t("内置") }),
-      chevron: true,
-      onTap() { go("set_about"); },
-    },
-  ];
-  // 声音：板子能发声才显示，点进去是应用提示音、触摸音和音量。/ Sound: shown only when the board can make a sound;
-  // inside are app sounds, the touch click and the volume.
-  if (os.sound && os.sound.supported()) {
-    const parts = [];
-    parts.push(t("应用提示音{state}", { state: os.sound.enabled() ? t("开") : t("关") }));
-    parts.push(t("触摸音{state}", { state: os.sound.touch() ? t("开") : t("关") }));
-    parts.push(t("音量{level}", { level: t(VOLUME_NAMES[os.sound.volume() - 1]) }));
-    body.splice(body.length - 1, 0, {
-      type: "row",
-      icon: "sound",
-      text: t("声音"),
-      sub: parts.join(" · "),
-      chevron: true,
-      onTap() { go("set_sound"); },
-    });
+  const body = [];
+
+  // ---- 显示 / Display ----
+  body.push({ type: "section", text: t("显示") });
+  body.push({
+    type: "tabs",
+    items: SCALE_NAMES.map((s) => t(s)),
+    value: Math.max(0, SCALES.indexOf(os.display.scale())),
+    onChange(i) { os.display.setScale(SCALES[i]); draw(); },
+  });
+  if (os.frontlight && os.frontlight.get().available) {
+    const fl = os.frontlight.get();
+    body.push({ type: "row", text: t("前光"), value: fl.enabled ? fl.brightness + "%" : t("关闭"), chevron: true, onTap() { go("frontlight"); } });
   }
-  // 蓝牙：板子有才显示。/ Bluetooth: shown only when the board has it.
+  body.push({ type: "row", text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
+  const tarot = os.display.tarot();
+  body.push({
+    type: "toggle",
+    text: t("今日塔罗"),
+    sub: t("锁屏上显示今天的塔罗牌，每天一张"),
+    value: tarot,
+    onChange() { os.display.setTarot(!tarot); draw(); },
+  });
+  const homeTarot = storage.get("homeTarot", true);
+  body.push({
+    type: "toggle",
+    text: t("桌面今日塔罗"),
+    sub: t("桌面顶上显示今天的牌，和锁屏同一张"),
+    value: homeTarot,
+    onChange() { storage.set("homeTarot", !homeTarot); draw(); },
+  });
+  body.push({ type: "row", text: t("桌面排列"), value: t("{n} 个应用", { n: orderedApps().length }), chevron: true, onTap() { go("order"); } });
+
+  // ---- 网络 / Network ----
+  body.push({ type: "section", text: t("网络") });
+  body.push({
+    type: "toggle",
+    text: t("Wi-Fi 常开"),
+    sub: st.wifiAlways ? t("一直连着，随时可以联网；掉线会自动重连") : t("空闲 30 秒断开，省电；需要联网时才连"),
+    value: st.wifiAlways,
+    onChange() { note = os.host.configure({ wifiAlways: !st.wifiAlways }) ? t("已保存") : t("写不进 TF 卡"); draw(); },
+  });
+  body.push({ type: "row", text: "Wi-Fi", value: st.ssid || t("未连接"), chevron: true, onTap() { go("wifi"); } });
+  body.push({
+    type: "row",
+    text: t("宿主"),
+    sub: st.paired ? t("已配对 · {host}", { host }) : st.hasHost ? t("未配对 · {host}", { host }) : t("还没填宿主地址"),
+    chevron: true,
+    onTap() { go("set_host"); },
+  });
   if (os.bt && os.bt.supported()) {
     const bt = os.bt.state();
-    body.splice(body.length - 1, 0, {
+    body.push({
       type: "row",
-      icon: "bluetooth",
       text: t("蓝牙"),
       sub: !bt.on ? t("关闭") : bt.connected ? t("已连接 · {name}", { name: bt.name }) : bt.connecting ? t("正在连接 {name}", { name: bt.name }) : t("已打开"),
       chevron: true,
       onTap() { go("set_bt"); },
     });
   }
-  ui.render({ title: t("设置"), back: true, body });
+
+  // ---- 阅读 / Reading ----
+  body.push({ type: "section", text: t("阅读") });
+  if (os.display.textSize) {
+    body.push({
+      type: "tabs",
+      items: TEXT_SIZE_NAMES.map((s) => t(s)),
+      value: os.display.textSize(),
+      onChange(i) { os.display.setTextSize(i); draw(); },
+    });
+  }
+  body.push({
+    type: "tabs",
+    items: DEPTH_NAMES.map((s) => t(s)),
+    value: os.display.textDepth(),
+    onChange(i) { os.display.setTextDepth(i); draw(); },
+  });
+  const smooth = os.display.smooth();
+  body.push({
+    type: "toggle",
+    text: t("文字平滑"),
+    sub: t("字边有灰阶过渡；关掉后只有黑白，翻页残影更少"),
+    value: smooth,
+    onChange() { os.display.setSmooth(!smooth); draw(); },
+  });
+  if (os.display.fonts) {
+    const f = fontChoice();
+    body.push({ type: "row", text: t("字体"), value: f.want === "builtin" ? t("内置") : fontName(f.want), chevron: true, onTap() { go("font"); } });
+  }
+
+  // ---- 系统 / System ----
+  body.push({ type: "section", text: t("系统") });
+  body.push({
+    type: "row",
+    text: t("睡眠与锁屏"),
+    sub: (pw.idle ? t("{idle}后自动锁屏", { idle }) : t("不自动锁屏")) + " · " +
+      t("锁屏时{mode}", { mode: t(LOCK_NAMES[Math.max(0, LOCK_MODES.indexOf(pw.mode))]) }) +
+      (pw.pickup ? " · " + t("抬起唤醒") : ""),
+    chevron: true,
+    onTap() { go("set_sleep"); },
+  });
+  body.push({ type: "row", text: t("时间与时区"), sub: timeSummary(), chevron: true, onTap() { go("set_time"); } });
+  body.push({
+    type: "row",
+    text: t("语言"),
+    sub: (LANGS.find((l) => l[0] === os.lang()) || LANGS[0])[1],
+    chevron: true,
+    onTap() { go("set_lang"); },
+  });
+  if (os.sound && os.sound.supported()) {
+    const parts = [];
+    parts.push(t("应用提示音{state}", { state: os.sound.enabled() ? t("开") : t("关") }));
+    parts.push(t("触摸音{state}", { state: os.sound.touch() ? t("开") : t("关") }));
+    parts.push(t("音量{level}", { level: t(VOLUME_NAMES[os.sound.volume() - 1]) }));
+    body.push({ type: "row", text: t("声音"), sub: parts.join(" · "), chevron: true, onTap() { go("set_sound"); } });
+  }
+  body.push({
+    type: "row",
+    text: t("关于 TreaderOS"),
+    sub: t("版本 {version}", { version: info.version }) + " · " + t("字体{font}", { font: info.font || t("内置") }),
+    chevron: true,
+    onTap() { go("set_about"); },
+  });
+
+  ui.render({ title: t("设置"), back: true, body }, { scroll: true });
 }
 
 // 语言：四选一，选了马上生效（系统界面立刻换，打开的应用下次打开时换）。/ Language: one of four, effective at once
@@ -1046,6 +1095,7 @@ function updatePage() {
   const info = os.info();
   const st = ota || os.firmware.status();
   const body = [{ type: "row", text: t("当前版本"), value: info.version }];
+  if (st.source === "backup") body.push({ type: "text", text: t("主清单没读到，这次用的是备用源。") });
   if (st.state === "checking") {
     body.push({ type: "text", text: t("正在读更新清单…") });
   } else if (st.state === "running") {
@@ -1118,9 +1168,24 @@ async function addNetwork(n) {
 }
 
 function wifiPage() {
+  // 进页自动扫一次并缓存；之后只有点右上角「重新扫描」才刷新。/ Scan once on entering and cache; after that only the
+  // refresh action re-scans.
+  if (!nearby && !scanning) { scanNearby(); return; }
   const known = os.wifi.known();
   const st = os.host.status();
   const body = [];
+  // 总开关：默认开，存 config.json；关掉就和以前一样空闲 30 秒断开省电。/ The master switch: on by default, stored in
+  // config.json; turning it off restores the old idle shutdown after 30 s.
+  body.push({
+    type: "toggle",
+    text: t("Wi-Fi 常开"),
+    sub: st.wifiAlways ? t("一直连着，随时可以联网；掉线会自动重连") : t("空闲 30 秒断开，省电；需要联网时才连"),
+    value: st.wifiAlways,
+    onChange() {
+      note = os.host.configure({ wifiAlways: !st.wifiAlways }) ? t("已保存") : t("写不进 TF 卡");
+      draw();
+    },
+  });
   // 点一个网络：优先使用（排到最前，下次联网先用它）或忘记（只有自己保存的能忘记）。/ Tapping a network: prefer it
   // (to the front, used first next time) or forget it (only our own can be forgotten).
   const pick = (k, i) => () => { netPick = { ssid: k.ssid, own: k.source === "own", first: i === 0 }; draw(); };
@@ -1191,7 +1256,7 @@ function wifiPage() {
   };
   // 搜索在标题栏右边的刷新图标；正在搜时不放，避免连点。/ Scanning is the refresh icon at the right of the title
   // bar, left out while a scan runs so it cannot be tapped twice.
-  const actions = scanning ? [] : [{ text: t("搜索"), icon: "refresh", onTap: scanNearby }];
+  const actions = scanning ? [] : [{ text: nearby ? t("重新扫描") : t("搜索"), icon: "refresh", onTap: scanNearby }];
   ui.render({ title: "Wi-Fi", back: true, body, dialog, actions });
 }
 
@@ -1377,7 +1442,7 @@ app.onBack(() => {
   else if (btHostForget) btHostForget = null;
   else if ((page === "set_bt" || page === "bt_dev") && os.bt.state().learning) { btLearning = 0; os.bt.learn(0); }
   else if (page === "bt_scan" || page === "bt_dev") { page = "set_bt"; btPick = null; }
-  else if (page === "wallpaper" || page === "font" || page === "order" || page === "frontlight") page = "set_display";
+  else if (page === "wallpaper" || page === "font" || page === "order" || page === "frontlight") page = "settings";
   else if (page === "update") page = "set_about";
   else if (page === "set_tz" || page === "set_tset") page = "set_time";
   else if (page.startsWith("set_")) page = "settings";

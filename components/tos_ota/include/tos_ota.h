@@ -23,6 +23,8 @@
 
 /// 默认清单地址。/ The default manifest.
 #define TOS_OTA_MANIFEST_DEFAULT "https://ismoss.github.io/treaderos/ota/update.json"
+/// 默认源读不出来时自动换的备用清单。/ The backup manifest tried when the default one cannot be read.
+#define TOS_OTA_MANIFEST_BACKUP "https://cdn.jsdelivr.net/gh/ismoss/treaderos@main/site/ota/update.json"
 
 typedef enum {
     TOS_OTA_IDLE = 0,   ///< 没在装 / Nothing running
@@ -51,6 +53,9 @@ size_t tos_ota_total(void);
 
 /// 失败原因（已翻译），没有失败时为空串。/ The failure reason (translated), empty when there is none.
 const char* tos_ota_error(void);
+
+/// 这次清单用的源：default（默认）/ backup（备用）/ custom（调用者指定）。/ The manifest source for this run.
+const char* tos_ota_source(void);
 
 /// 放弃正在进行的安装；写进非活动槽的数据作废，活动槽不变。/ Abandon the install in progress; the inactive slot's
 /// data is discarded and the running slot is untouched.

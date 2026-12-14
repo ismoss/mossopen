@@ -53,6 +53,7 @@ static const char* TAG = "tos_net";
 
 #define PSRAM (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 #define IDLE_OFF_MS 30000
+#define KEEP_RETRY_MS 60000
 #define CONNECT_MS 15000
 #define HTTP_TIMEOUT_MS 20000
 #define BODY_DEFAULT_MAX (256 * 1024)
@@ -66,6 +67,10 @@ static SemaphoreHandle_t s_lock;
 static char s_ssid[33], s_host[160], s_token[96];
 static void lan_reset(void);
 static bool s_has_wifi, s_from_treader, s_online;
+// Wi-Fi 常开：默认开，掉线自己重连；关掉则沿用空闲 30 秒断开省电。/ Wi-Fi always on: on by default and reconnects by
+// itself; when off the old idle shutdown after 30 s applies.
+static bool s_wifi_always = true;
+static int s_wifi_rssi = -127;
 static int s_scale;
 static char s_wallpaper[200];
 static char s_font[160];
@@ -143,6 +148,7 @@ void tos_net_reload(void) {
     char wallpaper[200] = "", font[160] = "";
     int lock_idle = 2, lock_mode = 0, text_depth = 0, tz = 0, text_size = 1;
     bool pickup = false, time_auto = true, tarot = false, sound = true, touch_sound = false, bluetooth = false;
+    bool wifi_always = true;
     bool smooth = true;
     int volume = 2;
     char* cfg = NULL;
@@ -166,6 +172,8 @@ void tos_net_reload(void) {
         bluetooth = bt && atoi(bt) == 1;
         const char* sd = tos_json_find(cfg, "sound");
         sound = !sd || atoi(sd) != 0;
+        const char* wa = tos_json_find(cfg, "wifi_always");
+        wifi_always = !wa || atoi(wa) != 0;
         const char* ts = tos_json_find(cfg, "touch_sound");
         touch_sound = ts && atoi(ts) == 1;
         const char* vo = tos_json_find(cfg, "volume");
@@ -216,6 +224,7 @@ void tos_net_reload(void) {
     memcpy(s_token, token, sizeof(s_token));
     s_has_wifi = has_wifi;
     s_from_treader = from_treader;
+    s_wifi_always = wifi_always;
     s_scale = scale;
     memcpy(s_wallpaper, wallpaper, sizeof(s_wallpaper));
     memcpy(s_font, font, sizeof(s_font));
@@ -261,7 +270,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     int scale = 0;
     char wallpaper[200] = "", lang[8] = "", font[160] = "";
     int text_size = -1;
-    int lock_idle = -1, lock_mode = -1, text_depth = -1, pickup = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1;
+    int lock_idle = -1, lock_mode = -1, text_depth = -1, pickup = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, wifi_always = -1;
     char* cfg = NULL;
     // 文件内容不合规（手改坏了、带 BOM、超长）照样宽松读、照样能改，写回前把原文件备份成 config.json.bak；只有读卡
     // 出错才拒绝修改，免得覆盖一个只是暂时读不出的文件。/ A file that is not clean (hand-edited badly, a BOM, too long)
@@ -286,6 +295,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (bt) bluetooth = atoi(bt) == 1;
         const char* sd = tos_json_find(cfg, "sound");
         if (sd) sound = atoi(sd) != 0;
+        const char* wa = tos_json_find(cfg, "wifi_always");
+        if (wa) wifi_always = atoi(wa) != 0;
         const char* ts = tos_json_find(cfg, "touch_sound");
         if (ts) touch_sound = atoi(ts) == 1;
         const char* vo = tos_json_find(cfg, "volume");
@@ -341,6 +352,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     if (c->bluetooth > 0) bluetooth = c->bluetooth == 2;
     if (c->sound > 0) sound = c->sound == 2;
     if (c->touch_sound > 0) touch_sound = c->touch_sound == 2;
+    if (c->wifi_always > 0) wifi_always = c->wifi_always == 2;
     if (c->volume >= 1 && c->volume <= 3) volume = c->volume;
     if (c->clear_wifi) {
         wifi_changed = wifi;
@@ -380,6 +392,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (bluetooth >= 0) fprintf(f, ",\n  \"bluetooth\": %d", bluetooth);
         if (sound >= 0) fprintf(f, ",\n  \"sound\": %d", sound);
         if (touch_sound >= 0) fprintf(f, ",\n  \"touch_sound\": %d", touch_sound);
+        if (wifi_always >= 0) fprintf(f, ",\n  \"wifi_always\": %d", wifi_always);
         if (volume > 0) fprintf(f, ",\n  \"volume\": %d", volume);
         fprintf(f, ",\n  \"frontlight_enabled\": %d,\n  \"frontlight_brightness\": %d,\n  \"frontlight_warmth\": %d",
                 frontlight.enabled,frontlight.brightness,frontlight.warmth);
@@ -443,6 +456,8 @@ void tos_net_status(tos_net_status_t* out) {
     memcpy(out->host, s_host, sizeof(out->host));
     out->paired = s_token[0] != 0;
     out->online = s_online;
+    out->wifi_always = s_wifi_always;
+    out->wifi_rssi = s_wifi_rssi;
     memcpy(out->last_error, s_error, sizeof(out->last_error));
     out->scale = s_scale;
     memcpy(out->wallpaper, s_wallpaper, sizeof(out->wallpaper));
@@ -492,7 +507,17 @@ static esp_netif_t* s_ap_netif;
 static bool s_wifi_inited, s_wifi_started;
 
 static void on_event(void* arg, esp_event_base_t base, int32_t id, void* data) {
-    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) xEventGroupSetBits(s_bits, BIT_FAIL);
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        xEventGroupSetBits(s_bits, BIT_FAIL);
+        // 常开时掉线也马上反映到状态和信号；网络任务稍后会重连。/ When kept always on, a drop shows at once in the
+        // status and signal; the network task reconnects shortly after.
+        if (s_lock) {
+            xSemaphoreTake(s_lock, portMAX_DELAY);
+            s_online = false;
+            s_wifi_rssi = -127;
+            xSemaphoreGive(s_lock);
+        }
+    }
     if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) xEventGroupSetBits(s_bits, BIT_IP);
 }
 
@@ -705,6 +730,8 @@ static esp_err_t wifi_up(void) {
     xSemaphoreTake(s_lock, portMAX_DELAY);
     memcpy(s_ssid, joined, sizeof(s_ssid));
     s_online = true;
+    wifi_ap_record_t ap;
+    s_wifi_rssi = esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? ap.rssi : -127;
     xSemaphoreGive(s_lock);
     // 连上时报一下内部内存（Wi-Fi 和蓝牙都要它，看还剩多少）。/ Report internal RAM on joining (Wi-Fi and Bluetooth
     // both need it; this shows what is left).
@@ -1418,12 +1445,25 @@ static SemaphoreHandle_t s_radio_off_done;
 
 static void task(void* arg) {
     job_t j;
+    int keep_fail = 0;
     for (;;) {
-        const bool idle_off = s_online && !s_hold;
-        if (xQueueReceive(s_jobs, &j, idle_off ? pdMS_TO_TICKS(IDLE_OFF_MS) : portMAX_DELAY) != pdTRUE) {
-            wifi_down();
+        // 常开：掉线后重连（失败逐步退避）；关掉：联网后空闲 30 秒断射频。/ Always on: reconnect after a drop (backing
+        // off on failure); off: drop the radio 30 s after the last job while online.
+        const bool keep = s_wifi_always && !s_hold;
+        const bool idle_off = s_online && !s_hold && !s_wifi_always;
+        TickType_t wait = portMAX_DELAY;
+        if (idle_off) wait = pdMS_TO_TICKS(IDLE_OFF_MS);
+        else if (keep) wait = pdMS_TO_TICKS(s_online ? 15000 : (keep_fail ? KEEP_RETRY_MS : 1000));
+        if (xQueueReceive(s_jobs, &j, wait) != pdTRUE) {
+            if (keep && !s_online && s_has_wifi) {
+                if (wifi_up() == ESP_OK) keep_fail = 0;
+                else if (keep_fail < 8) keep_fail++;
+            } else if (idle_off) {
+                wifi_down();
+            }
             continue;
         }
+        keep_fail = 0;
         if (j.job == JOB_RADIO_OFF) {
             // 传文件时（热点、一直连着）不关，和以前一样。/ Not during a transfer (hotspot, kept online), as before.
             if (!s_hold) wifi_down();

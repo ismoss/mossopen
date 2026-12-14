@@ -116,7 +116,12 @@ int tos_board_key_hit(int x, int y) {
     return k < KEY_COUNT ? k : -1;
 }
 
-bool tos_board_take_power_key(void) { return s_hw.pmu_ready && read_pico_pmu_take_key_short(); }
+int tos_board_take_power_key_kind(void) {
+    if (!s_hw.pmu_ready) return 0;
+    const int k = read_pico_pmu_take_power_key();
+    return k == 2 ? 2 : (k == 1 ? 1 : 0);
+}
+bool tos_board_take_power_key(void) { return tos_board_take_power_key_kind() == 1; }
 
 // 小纸 Pico 没有实体翻页键。/ Read Pico has no physical page keys.
 int tos_board_take_page_key(void) { return 0; }

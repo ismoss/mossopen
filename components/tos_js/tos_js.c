@@ -1238,6 +1238,8 @@ static JSValue js_render(JSContext* c, JSValueConst this_val, int argc, JSValueC
         }
         JS_FreeValue(c, tx);
         tos_tree_page_opts(b.t, tap, step, lead);
+        // opts.scroll：整页滚动（固件 0.0.44 起）。/ opts.scroll: the page scrolls as one page (firmware 0.0.44+).
+        if (prop_bool(argv[1], "scroll")) tos_tree_scroll(b.t);
         // opts.openAt：第一次显示时翻到正文第几块所在的页（固件 0.0.36 起）。/ opts.openAt: open on the page holding
         // this body block when first shown (firmware 0.0.36+).
         JSValue oa = JS_GetPropertyStr(c, argv[1], "openAt");
@@ -2431,6 +2433,8 @@ static JSValue js_host_status(JSContext* c, JSValueConst t, int argc, JSValueCon
     JS_SetPropertyStr(c, o, "host", JS_NewString(c, st.host));
     JS_SetPropertyStr(c, o, "paired", JS_NewBool(c, st.paired));
     JS_SetPropertyStr(c, o, "online", JS_NewBool(c, st.online));
+    JS_SetPropertyStr(c, o, "wifiAlways", JS_NewBool(c, st.wifi_always));
+    JS_SetPropertyStr(c, o, "wifiRssi", JS_NewInt32(c, st.wifi_rssi));
     JS_SetPropertyStr(c, o, "error", JS_NewString(c, st.last_error));
     return o;
 }
@@ -2448,8 +2452,14 @@ static JSValue js_host_configure(JSContext* c, JSValueConst t, int argc, JSValue
         JS_FreeValue(c, v);
     }
     JSValue u = JS_GetPropertyStr(c, argv[0], "useTreaderWifi");
+    // wifiAlways 只在真的给了布尔值时才改；没给不动（0 不改，1 关，2 开）。/ wifiAlways changes only when a boolean is
+    // actually given; otherwise keep it (0 keeps, 1 off, 2 on).
+    JSValue wa = JS_GetPropertyStr(c, argv[0], "wifiAlways");
+    const int wifi_always = JS_IsBool(wa) ? (JS_ToBool(c, wa) > 0 ? 2 : 1) : 0;
+    JS_FreeValue(c, wa);
     const tos_net_config_t cfg = {.host = vals[0], .ssid = vals[1], .password = vals[2],
-                                  .clear_wifi = JS_ToBool(c, u) > 0, .lock_idle = -1, .lock_mode = -1};
+                                  .clear_wifi = JS_ToBool(c, u) > 0, .lock_idle = -1, .lock_mode = -1,
+                                  .wifi_always = wifi_always};
     JS_FreeValue(c, u);
     const esp_err_t err = tos_net_configure(&cfg);
     for (int i = 0; i < 3; i++)
@@ -3460,6 +3470,7 @@ static JSValue js_firmware_status(JSContext* c, JSValueConst t, int argc, JSValu
     JS_SetPropertyStr(c, o, "done", JS_NewFloat64(c, (double)tos_ota_done()));
     JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)tos_ota_total()));
     put_str(c, o, "error", tos_ota_error());
+    put_str(c, o, "source", tos_ota_source());
     return o;
 }
 

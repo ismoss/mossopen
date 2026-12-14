@@ -170,13 +170,19 @@ static tos_status_t read_status(void) {
     }
     tos_net_status_t ns;
     tos_net_status(&ns);
+    st.wifi_always = ns.wifi_always;
+    st.wifi_rssi = ns.wifi_rssi;
     if (ns.online) snprintf(st.net, sizeof(st.net), "%.20s", ns.ssid);
     return st;
 }
 
 // 联网时 TLS 和 Wi-Fi 的缓冲在 PSRAM 里和刷屏抢带宽，刷屏多留余量（同 Treader）。/ While online, TLS and Wi-Fi
 // buffers in PSRAM compete with presenting, so give the refresh more margin (as in Treader).
-static void on_net(bool online) { display_set_bulk_io(online); }
+static volatile bool s_status_dirty; // 联网状态变了：主循环下一轮马上更新状态栏 / Network changed: refresh the status bar next round
+static void on_net(bool online) {
+    display_set_bulk_io(online);
+    s_status_dirty = true;
+}
 
 #if CONFIG_IDF_TARGET_ESP32S31
 // S31：第一次初始化 Wi-Fi 内部内存不够时，蓝牙先让出开机预留的控制器内存。蓝牙的开关都在主循环里做，联网任务只提
@@ -457,6 +463,49 @@ static void do_system(tos_sys_t what) {
     esp_restart();
 }
 
+/* ---- 长按电源菜单 / Power menu on a long power press ---- */
+// 长按电源键弹出的小菜单：只画屏幕，不碰文件、不切应用；点“取消”或空白处整页重画回当前页。
+// The small menu shown on a long power press: it only paints the screen, touches no file and switches no app;
+// tapping "Cancel" or empty space redraws the current page in full.
+static bool s_ps_menu;
+
+static int ps_top(void) { return s_h * 3 / 10; }
+static int ps_row(void) { return s_h / 8; }
+
+static void draw_power_menu(void) {
+    epd_hl_set_all_white(&s_hl);
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s", T("电源"));
+    ttf_draw_text_px(s_fb, s_w / 2, s_h / 6 + ttf_ascender_px(44), 44, buf, EPD_DRAW_ALIGN_CENTER, 0x00, 0xFF);
+    const char* items[3] = {T("取消"), T("重启"), T("关机")};
+    for (int i = 0; i < 3; i++) {
+        snprintf(buf, sizeof(buf), i == 0 ? "【%s】" : "%s", items[i]);
+        const int cy = ps_top() + i * ps_row();
+        ttf_draw_text_px(s_fb, s_w / 2, cy + ttf_ascender_px(40), 40, buf, EPD_DRAW_ALIGN_CENTER, 0x00, 0xFF);
+    }
+    epd_poweron();
+    epd_clear();
+    guard_draw_result(&s_hl, epd_hl_update_screen_from_white(&s_hl, MODE_GC16, 25));
+    rails_keepalive();
+}
+
+// 返回 true 表示这一下已经由菜单处理（调用方不再交给页面）。/ True when the menu consumed the tap.
+static bool power_menu_tap(int x, int y) {
+    if (!s_ps_menu) return false;
+    s_ps_menu = false;
+    const int row = ps_row();
+    int idx = (y - ps_top() + row / 2) / row;
+    if (idx < 0 || idx > 2) idx = 0; // 点到空白：默认取消 / Empty space cancels
+    if (idx == 1) {
+        do_system(TOS_SYS_RESTART);
+    } else if (idx == 2) {
+        do_system(TOS_SYS_POWER_OFF);
+    } else {
+        present(tos_ui_redraw(TOS_REFRESH_GC16));
+    }
+    return true;
+}
+
 // 开机画面：logo 和口号（main/assets/splash.png，由 tools/splash/make_splash.mjs 从 Treaderos.png 做出来），像手机
 // 开机一样一直留到桌面画好。/ Boot splash: the logo and slogan (main/assets/splash.png, made from Treaderos.png by
 // tools/splash/make_splash.mjs), kept like a phone's boot screen until the launcher is drawn.
@@ -717,6 +766,9 @@ static void deep_sleep(void) {
     wake_face_save();
     tos_crash_note_stage("deep sleep");
     tos_bt_suspend();
+    // 深睡前主动断 Wi-Fi：唤醒后常开逻辑自己重连。/ Drop Wi-Fi before deep sleep; the always-on path reconnects on wake.
+    tos_net_suspend(3000);
+    tos_net_radio_off(3000);
     const esp_err_t result=tos_board_deep_sleep();
     if(result==ESP_ERR_NOT_FINISHED) {
         deep_mark_set(false);remove(WAKE_FACE); // explicit untouched/mounted contract
@@ -746,9 +798,14 @@ static void lock_and_sleep(void) {
         tos_crash_note_stage("light sleep");
         // 蓝牙睡前停、醒后按设置恢复。/ Bluetooth stops before sleeping and comes back per Settings on waking.
         tos_bt_suspend();
+        // Wi-Fi 睡前断开省电；醒来放开准入，常开时网络任务重连。/ Wi-Fi drops for the sleep; on waking admission reopens
+        // and the always-on path reconnects.
+        tos_net_suspend(3000);
+        tos_net_radio_off(3000);
         // 没睡成（睡前准备失败、醒着等的按键）不算一次浅睡醒来。/ A sleep that never happened (preparation failed,
         // the key was awaited awake) is not counted as a light-sleep wake.
         if (tos_board_light_sleep(ns.pickup_wake, tos_internal_call) != TOS_WAKE_NONE) tos_crash_note_wake();
+        tos_net_resume();
         tos_bt_resume();
     }
     tos_crash_note_stage("wake redraw");
@@ -997,7 +1054,7 @@ static void ui_run(void) {
 
     if (!hw.touch_ready) ESP_LOGE(TAG, "no touch controller");
 
-    bool down = false, on_key_strip = false, key_held = false;
+    bool down = false, on_key_strip = false, key_held = false, scroll_drag = false;
     int key_down = -1;
     int64_t key_down_ms = 0;
     int x0 = 0, y0 = 0, lx = 0, ly = 0;
@@ -1021,7 +1078,7 @@ static void ui_run(void) {
             tos_net_status(&power);
         }
         if (down || tos_ui_xfer_active() || tos_js_busy()) last_input_ms = now;
-        if (power.lock_idle > 0 && now - last_input_ms >= (int64_t)power.lock_idle * 60000) {
+        if (!s_ps_menu && power.lock_idle > 0 && now - last_input_ms >= (int64_t)power.lock_idle * 60000) {
             ESP_LOGI(TAG, "auto-lock after %d min idle", power.lock_idle);
             lock_or_off(power.lock_mode);
             down = false;
@@ -1033,8 +1090,23 @@ static void ui_run(void) {
         tos_touch_t t = {0};
         int64_t t_ms = 0;
         if (hw.touch_ready && app_touch_read(&t, &t_ms) == ESP_OK) {
-            if (t.touched && !down) {
+            if (s_ps_menu) {
+                uint16_t ux = t.x, uy = t.y;
+                if (tos_board_key_hit(t.x, t.y) < 0) map_touch_landscape(&ux, &uy);
+                if (t.touched && !down) {
+                    down = true;
+                    x0 = lx = ux;
+                    y0 = ly = uy;
+                } else if (t.touched) {
+                    lx = ux;
+                    ly = uy;
+                } else if (down) {
+                    down = false;
+                    power_menu_tap(lx, ly);
+                }
+            } else if (t.touched && !down) {
                 down = true;
+                scroll_drag = false;
                 touch_click(power.touch_sound);
                 const int k = tos_board_key_hit(t.x, t.y);
                 on_key_strip = k >= 0;
@@ -1052,8 +1124,19 @@ static void ui_run(void) {
             } else if (t.touched) {
                 uint16_t ux = t.x, uy = t.y;
                 if (!on_key_strip) map_touch_landscape(&ux, &uy);
+                const int prev_ly = ly;
                 lx = ux;
                 ly = uy;
+                if (down && !on_key_strip && tos_ui_scrollable() && abs(ly - y0) > TAP_SLOP &&
+                    abs(ly - y0) > abs(lx - x0)) {
+                    tos_present_t out;
+                    if (!scroll_drag) {
+                        tos_ui_release(false, &out);
+                        present(out);
+                        scroll_drag = true;
+                    }
+                    present(tos_ui_scroll_by(prev_ly - ly));
+                }
             } else if (down) {
                 down = false;
                 if (on_key_strip && key_down == TOS_KEY_HOME && !key_held) to_launcher(NULL);
@@ -1062,7 +1145,12 @@ static void ui_run(void) {
                     tos_present_t out;
                     // 在 frame 上滑不翻页（frame 自己处理触摸）。/ A swipe on a frame turns no page (the frame
                     // handles its own touches).
-                    if (abs(dx) > SWIPE_PX && abs(dx) > abs(dy) * 2 && !tos_ui_frame_pressed()) {
+                    if (scroll_drag) {
+                        scroll_drag = false;
+                        tos_ui_release(false, &out);
+                        present(out);
+                        present(tos_ui_scroll_settle());
+                    } else if (abs(dx) > SWIPE_PX && abs(dx) > abs(dy) * 2 && !tos_ui_frame_pressed()) {
                         tos_ui_release(false, &out);
                         present(out);
                         present(tos_ui_turn(dx < 0 ? 1 : -1));
@@ -1117,14 +1205,16 @@ static void ui_run(void) {
             present(tos_ui_redraw(TOS_REFRESH_GC16));
         }
 
-        tos_js_tick();
-        pump(-1);
+        if (!s_ps_menu) {
+            tos_js_tick();
+            pump(-1);
+        }
         // 蓝牙遥控器：翻页键和左右滑一样翻页（阅读、看图、列表都认）。/ Bluetooth remotes: page keys turn pages like a
         // left or right swipe (reading, pictures and lists all take it).
         bt_wifi_requests();
         tos_bt_tick();
         for (tos_bt_event_t bev; tos_bt_poll(&bev);) {
-            if (bev.type != TOS_BT_EV_PAGE || down) continue;
+            if (s_ps_menu || bev.type != TOS_BT_EV_PAGE || down) continue;
             last_input_ms = now;
             present(tos_ui_turn(bev.value > 0 ? 1 : -1));
         }
@@ -1133,7 +1223,12 @@ static void ui_run(void) {
         if (tos_ui_read_take_report()) tos_js_event((tos_event_t){.handler = TOS_H_READ_PROGRESS, .index = 0});
         // 状态栏每分钟更新一次（联网状态变了也会在这一轮显示）。/ The status bar updates once a minute (network
         // changes show up on that round too).
-        if (!down && now - last_status_ms >= 60000) {
+        if (!s_ps_menu && !down && s_status_dirty) {
+            s_status_dirty = false;
+            const tos_status_t st = read_status();
+            present(tos_ui_set_status(&st));
+        }
+        if (!s_ps_menu && !down && now - last_status_ms >= 60000) {
             last_status_ms = now;
             // 每分钟一行内部内存，串口上看它随使用怎么变。/ One internal RAM line a minute, to follow it on the serial port.
             tos_mem_internal_log("minute");
@@ -1145,7 +1240,7 @@ static void ui_run(void) {
         // page ahead so turning to it waits for neither the card nor the decoder (after Treader).
         // 预读没事做时，把网格里解得慢的缩略图写一张进卡上缓存。/ With no prefetch to do, write one slow grid
         // thumbnail into the card cache.
-        if (!down && !tos_ui_read_prefetch()) tos_ui_thumbs_idle();
+        if (!s_ps_menu && !down && !tos_ui_read_prefetch()) tos_ui_thumbs_idle();
 
         // 刚联网对过时或手动设过：写进板上的时钟，状态栏马上换。/ Just synced online or set by hand: write it to the
         // board clock and refresh the status bar now.
@@ -1159,13 +1254,26 @@ static void ui_run(void) {
             // 实体翻页键（有的板子拿音量键当）只在阅读和看图时翻页。/ Physical page keys (volume keys on some boards)
             // turn pages only while reading or viewing pictures.
             const int page = tos_board_take_page_key();
-            if (page != 0 && tos_ui_read_active()) {
+            if (!s_ps_menu && page != 0 && tos_ui_read_active()) {
                 last_input_ms = now;
                 present(tos_ui_turn(page));
             }
-            if (tos_board_take_power_key()) {
+            const int pk = tos_board_take_power_key_kind();
+            if (pk) {
                 if (now < ignore_key_until) {
                     ESP_LOGI(TAG, "ignore power key right after wake");
+                } else if (s_ps_menu && pk == TOS_POWER_KEY_SHORT) {
+                    s_ps_menu = false;
+                    present(tos_ui_redraw(TOS_REFRESH_GC16));
+                    last_input_ms = esp_timer_get_time() / 1000;
+                } else if (pk == TOS_POWER_KEY_LONG) {
+                    if (!s_ps_menu) {
+                        s_ps_menu = true;
+                        draw_power_menu();
+                    }
+                    down = false;
+                    last_input_ms = esp_timer_get_time() / 1000;
+                    ignore_key_until = last_input_ms + KEY_IGNORE_MS;
                 } else if (tos_ui_xfer_active()) {
                     // 传文件时不锁屏不休眠（锁屏会关 Wi-Fi）；点“停止”以后再按。/ No lock or sleep during a transfer
                     // (locking turns Wi-Fi off); press again after "停止".

@@ -171,6 +171,8 @@ void read_pico_pmu_drain_events(void);
 /// 抽干事件队列；若有电源键短按返回 true。
 /// / Drain the queue; true if a power-key short press was seen.
 bool read_pico_pmu_take_key_short(void);
+/// 抽一次队列，返回 0 没有、1 短按、2 长按（KEY_LONG）。读走就清掉。/ Drain once: 0 none, 1 short, 2 long (KEY_LONG).
+int read_pico_pmu_take_power_key(void);
 /// 抽干队列；按下或短按都算唤醒（浅睡常先收到 KEY_DOWN）。
 /// / Drain the queue; KEY_DOWN or SHORT both count as wake (light sleep often sees KEY_DOWN first).
 bool read_pico_pmu_take_key_wakeup(void);

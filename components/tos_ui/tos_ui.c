@@ -112,6 +112,10 @@ void tos_tree_page_opts(tos_tree_t* t, bool tap_turn, int text_step, int text_le
     t->text_lead = text_lead < 0 || text_lead > TOS_TEXT_LEAD_MAX ? 0 : text_lead;
 }
 
+void tos_tree_scroll(tos_tree_t* t) {
+    if (t && t->root) t->root->flags |= TOS_F_SCROLL;
+}
+
 void tos_tree_open_at(tos_tree_t* t, int block) {
     if (t) t->open_at = block;
 }
@@ -245,6 +249,9 @@ typedef struct {
 
 static frame_t s_cur, s_prev;
 static int s_page;
+static bool s_scroll;    // 当前页是整页滚动 / The current page scrolls as one page
+static int s_scroll_y;   // 滚过去的像素 / Pixels scrolled
+static int s_scroll_max; // 最多能滚多少 / How far it can scroll
 
 static void frame_free(frame_t* f) {
     for (int i = 0; i < f->text_n; i++) {
@@ -462,6 +469,7 @@ typedef struct {
 } cursor_t;
 
 static void need(cursor_t* c, int h) {
+    if (s_scroll) return;
     if (c->y + h > body_bottom() && c->y > body_top()) {
         c->page++;
         c->y = body_top();
@@ -1112,8 +1120,10 @@ static bool tappable(const box_t* b, bool modal) {
 static void layout(frame_t* f) {
     const tos_node_t* page = f->tree ? f->tree->root : NULL;
     s_dock = s_bare = s_full = false;
+    s_scroll = false;
     if (page) {
         s_full = (page->flags & TOS_F_FULL) != 0;
+        s_scroll = (page->flags & TOS_F_SCROLL) != 0;
         int actions = 0;
         for (const tos_node_t* n = page->child; n; n = n->next) {
             s_dock |= n->kind == TOS_DOCK;
@@ -1130,6 +1140,20 @@ static void layout(frame_t* f) {
     }
     for (const tos_node_t* n = page->child; n; n = n->next) layout_block(&c, n);
     f->pages = c.page + 1;
+    if (s_scroll) {
+        int bottom = body_top();
+        for (int i = 0; i < f->boxes.n; i++)
+            if (f->boxes.v[i].page == 0 && f->boxes.v[i].r.y + f->boxes.v[i].r.height > bottom)
+                bottom = f->boxes.v[i].r.y + f->boxes.v[i].r.height;
+        s_scroll_max = bottom - body_bottom();
+        if (s_scroll_max < 0) s_scroll_max = 0;
+        if (s_scroll_y < 0) s_scroll_y = 0;
+        if (s_scroll_y > s_scroll_max) s_scroll_y = s_scroll_max;
+        for (int i = 0; i < f->boxes.n; i++) f->boxes.v[i].r.y -= s_scroll_y;
+    } else {
+        s_scroll_y = 0;
+        s_scroll_max = 0;
+    }
     fill_post_pages(f);
     for (const tos_node_t* n = page->child; n; n = n->next)
         if (n->kind == TOS_DOCK) layout_dock(f, n);
@@ -1864,6 +1888,25 @@ static void draw_status(void) {
         text_at(bx - S(8), y + (h - px) / 2 - S(2), px, label, EPD_DRAW_ALIGN_RIGHT, INK_BLACK, INK_WHITE, true);
         right = bx - S(8) - ttf_text_width_px(px, label) - S(20);
     }
+    // Wi-Fi 常开时画四格信号条：已连按信号填 1~4 格，未连画空框；关掉常开就不画。/ With Wi-Fi always on, four signal
+    // bars: 1-4 filled by strength while online, hollow frames while offline; nothing when always-on is off.
+    if (s_status.wifi_always) {
+        const int bw = S(5), gap = S(3), base = y + h - S(3);
+        const int x0 = right - (4 * bw + 3 * gap);
+        int lvl = 0;
+        if (s_status.wifi_rssi > -127) {
+            const int r = s_status.wifi_rssi;
+            lvl = r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
+        }
+        const int t = S(1) < 1 ? 1 : S(1);
+        for (int i = 0; i < 4; i++) {
+            const int bh = S(5) + i * S(4);
+            const EpdRect bar = {x0 + i * (bw + gap), base - bh, bw, bh};
+            fill(bar, INK_BLACK);
+            if (i >= lvl) fill((EpdRect){bar.x + t, bar.y + t, bw - 2 * t, bh - 2 * t}, INK_WHITE);
+        }
+        right = x0 - S(10);
+    }
     if (s_status.net[0]) text_at(right, y + (h - px) / 2 - S(2), px, s_status.net, EPD_DRAW_ALIGN_RIGHT, INK_BLACK,
                                  INK_WHITE, true);
     if (s_status.clock[0]) text_at(MARGIN, y + (h - px) / 2 - S(2), px, s_status.clock, EPD_DRAW_ALIGN_LEFT,
@@ -1918,17 +1961,31 @@ static void draw_frame(frame_t* f) {
     fill((EpdRect){0, 0, s_w, s_h}, INK_WHITE);
     const tos_node_t* page = f->tree ? f->tree->root : NULL;
     header_layout(page);
-    if (s_full) {
-        // 全屏页：没有状态栏、标题栏，返回和标题按钮也不响应。/ Full-screen page: no status bar or header, and the
-        // back arrow and header buttons take no taps.
-        s_back_r = (EpdRect){0};
-        s_act_count = 0;
-    } else {
+    if (!s_scroll) {
+        if (s_full) {
+            // 全屏页：没有状态栏、标题栏，返回和标题按钮也不响应。/ Full-screen page: no status bar or header, and the
+            // back arrow and header buttons take no taps.
+            s_back_r = (EpdRect){0};
+            s_act_count = 0;
+        } else {
+            draw_status();
+            draw_header(page);
+        }
+    }
+    for (int i = 0; i < f->boxes.n; i++) {
+        if (f->boxes.v[i].page != s_page) continue;
+        if (s_scroll && (f->boxes.v[i].r.y + f->boxes.v[i].r.height <= body_top() ||
+                         f->boxes.v[i].r.y >= body_bottom())) continue;
+        draw_box(f, &f->boxes.v[i]);
+    }
+    if (s_scroll) {
+        // 滚到上下边外的格子会盖到标题栏和底条，重画这两条。/ Boxes scrolled past the body edge overwrite the header and
+        // bottom bar; draw those again.
+        fill((EpdRect){0, 0, s_w, body_top()}, INK_WHITE);
         draw_status();
         draw_header(page);
+        fill((EpdRect){0, body_bottom(), s_w, s_h - body_bottom()}, INK_WHITE);
     }
-    for (int i = 0; i < f->boxes.n; i++)
-        if (f->boxes.v[i].page == s_page) draw_box(f, &f->boxes.v[i]);
     if (!s_full) draw_pager(f);
     // 底栏按钮（全屏页的底栏自己画那道细线）。/ Dock buttons (a full-screen page's dock draws its own hairline).
     if (s_dock) {
@@ -2412,6 +2469,29 @@ tos_present_t tos_ui_turn(int dir) {
     const EpdRect body = {0, header_h(), s_w, s_h - header_h()};
     ESP_LOGI(TAG, "turn to page %d/%d (draw %d ms)", s_page + 1, s_cur.pages, draw_ms);
     return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = body, .gray8 = true};
+}
+
+bool tos_ui_scrollable(void) { return s_scroll && s_scroll_max > 0; }
+
+tos_present_t tos_ui_scroll_by(int dy) {
+    if (!s_scroll || s_scroll_max <= 0) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    int y = s_scroll_y + dy;
+    if (y < 0) y = 0;
+    if (y > s_scroll_max) y = s_scroll_max;
+    const int d = y - s_scroll_y;
+    if (!d) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    s_scroll_y = y;
+    for (int i = 0; i < s_cur.boxes.n; i++)
+        if (s_cur.boxes.v[i].page == s_page) s_cur.boxes.v[i].r.y -= d;
+    draw_frame(&s_cur);
+    const EpdRect body = {0, body_top(), s_w, body_bottom() - body_top()};
+    return (tos_present_t){.mode = TOS_REFRESH_DU, .area = body};
+}
+
+tos_present_t tos_ui_scroll_settle(void) {
+    if (!s_scroll) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    draw_frame(&s_cur);
+    return full(TOS_REFRESH_GC16);
 }
 
 static bool hit(EpdRect r, int x, int y) {
