@@ -37,12 +37,17 @@ python tools/build_board.py metalio-e-ink4-plus
 A plain `idf.py build` still works and builds Read Pico when no board is given (`idf.py -DBOARD=<board> build` picks
 another).
 
-配置分两层：仓库根的 `sdkconfig.defaults` 是所有板共用的，`boards/<板型>/sdkconfig.defaults` 是这块板的（小纸 Pico 的
-120 MHz flash、PSRAM 时序依赖板上的 flash 型号，不要随意改）。
+配置分两层：仓库根的 `sdkconfig.defaults` 是所有板共用的，`boards/<板型>/sdkconfig.defaults` 是这块板的。
 
 Configuration comes in two layers: `sdkconfig.defaults` at the root is shared by every board, and
-`boards/<board>/sdkconfig.defaults` is the board's own (Read Pico's 120 MHz flash and PSRAM timing depend on its flash
-part; leave them be).
+`boards/<board>/sdkconfig.defaults` is the board's own.
+
+小纸 Pico 用 **80 MHz** flash/PSRAM。120 MHz 在这块板（Zbit ZB25VQ128 + ESP-IDF v6.1）会卡死在 `MSPI Timing:
+Enter psram timing tuning` 之后，冷启动也复现，所以不要改回去；依据见 `boards/read-pico/sdkconfig.defaults` 的注释。
+
+Read Pico runs **80 MHz** flash/PSRAM. At 120 MHz this board (Zbit ZB25VQ128 + ESP-IDF v6.1) hangs after
+`MSPI Timing: Enter psram timing tuning` even on a cold boot, so do not raise it back; see the comments in
+`boards/read-pico/sdkconfig.defaults`.
 
 开发时只写主程序（设置和数据保留）。双槽分区后主程序在 `ota_0`（**0x20000**，不是旧单分区的 0x10000）：
 
@@ -50,12 +55,42 @@ During development, write only the app (settings and data stay). With the dual-s
 (**0x20000**, not 0x10000 from the old single-partition layout):
 
 ```
-python -m esptool --chip esp32s3 -p COM6 -b 460800 write-flash 0x20000 build-read-pico/TreaderOS.bin
+python -m esptool --chip esp32s3 -p COM3 -b 460800 --before usb-reset --after no-reset \
+  write-flash 0x20000 build-read-pico/TreaderOS.bin
 ```
 
-**刷完必须断电冷启动一次。** 本板烧的是 120 MHz flash/PSRAM（与原版一致）。USB 触发的芯片复位（`rst:0x15 USB_UART_CHIP_RESET`）之后启动，会停在 `MSPI Timing: Enter psram timing tuning` 不再继续，此时 USB 也救不回来（只能断电）。冷启动（电源键关机再开）则完全正常。mossread 原版固件在同一条件下表现一致，属本板 PSRAM + ESP-IDF v6.1 的共性，不是移植缺陷。对照实验见 `memory/2026-12-14.md` §4.3（记忆库）。
+`--before usb-reset` 是这块板能用的复位方式：本板 EN 由 PMU(CW32) 控制，esptool 默认的 `--before default-reset`
+与 `--after hard-reset` 走 RTS 引脚，根本够不到芯片（只打印 "Hard resetting via RTS pin"），只有 `usb-reset` 才会
+通过 USB-Serial-JTAG 把正在运行 app 的芯片打回 ROM 下载模式（2026-12-14 实测）。
 
-**Power-cycle once after flashing.** This board runs 120 MHz flash/PSRAM (same as the original firmware). A boot that follows a USB-triggered chip reset (`rst:0x15 USB_UART_CHIP_RESET`) stops at `MSPI Timing: Enter psram timing tuning` and never continues; USB cannot recover it (power-cycle only). A cold boot (power-key off and on) is fine. The original mossread firmware behaves identically, so this is a board/PSRAM + ESP-IDF v6.1 quirk, not a porting defect.
+`--before usb-reset` is the reset that works here: this board's EN belongs to the PMU (CW32), so esptool's default
+`--before default-reset` and `--after hard-reset` drive the RTS pin and never reach the chip (they just print
+"Hard resetting via RTS pin"). Only `usb-reset` drops the chip back to the ROM loader over USB-Serial-JTAG, even
+while the app is running (measured 2026-12-14).
+
+写完镜像后芯片停在 ROM 下载模式（屏幕黑、串口静默），要再复位一次才会进系统：跑
+`python tools/jtag_reset.py`（发 USB-Serial-JTAG 复位脉冲），或者按电源键关机再开。
+
+After the write the chip stays in the ROM loader (black screen, silent port). Reset it once to boot:
+`python tools/jtag_reset.py` (USB-Serial-JTAG pulse), or power the device off and on with the power key.
+
+分区表或引导程序有改动时（例如第一次上双槽），写全套：
+
+When the partition table or bootloader changed (e.g. the first dual-slot install), write the whole base:
+
+```
+python -m esptool --chip esp32s3 -p COM3 -b 460800 --before usb-reset --after no-reset write-flash \
+  -z --flash-mode dio --flash-size 16MB --flash-freq 80m \
+  0x0 build/bootloader/bootloader.bin \
+  0x8000 build/partition_table/partition-table.bin \
+  0x10000 build/ota_data_initial.bin \
+  0x20000 build/TreaderOS.bin
+```
+
+日常开发不必走 USB：`设置 › 关于 › 检查更新` 会从 `site/ota/update.json` 在线升级，写完自动切槽并在下次启动前校验。
+
+Day to day, USB is not needed: `设置 › 关于 › 检查更新` upgrades online from `site/ota/update.json`, writes the spare
+slot and switches after verification.
 
 发布由 CI 做（`.github/workflows/firmware.yml`）：main 上固件或应用有改动就更新“最新构建”，版本号（`CMakeLists.txt` 的
 `PROJECT_VER`）第一次出现时另发一个固定版本。各个文件怎么用见 [INSTALL.md](INSTALL.md)。
