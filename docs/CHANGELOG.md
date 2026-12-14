@@ -6,6 +6,10 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 the sections newer than the current one; each section starts with `## <version>` and lists one change per `- ` line.
 Apps (`.tpk`) have their own versions and are not tracked here.
 
+## 0.0.39
+
+- 和 0.0.38 功能相同，只把版本号提一位，用来验证“在线升级”从 0.0.38 升到 0.0.39 的整条链路。
+
 ## 0.0.38
 
 - 设置 › 关于 TreaderOS › 检查更新 现在能在线升级：读清单、下载固件、写进空闲的程序槽、按整包 SHA-256 校验，装好后可以选「关机」或「重启」生效；中途出问题不会动正在跑的这一版，下载时随时能取消。

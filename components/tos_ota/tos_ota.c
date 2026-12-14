@@ -330,7 +330,7 @@ esp_err_t tos_ota_start(const char* manifest_url) {
     s_error[0] = 0;
     s_state = TOS_OTA_CHECKING;
     // 栈放内部 RAM：TLS 握手不能从 PSRAM 跑。/ Stack in internal RAM: TLS must not run from PSRAM.
-    if (xTaskCreate(ota_task, "tos_ota", 8192, NULL, 3, NULL) != pdPASS) {
+    if (xTaskCreate(ota_task, "tos_ota", 12288, NULL, 3, NULL) != pdPASS) {
         fail(T("内存不足"));
         return ESP_ERR_NO_MEM;
     }
