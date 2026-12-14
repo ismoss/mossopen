@@ -3954,7 +3954,10 @@ static void fj_report(void) {
 static void fj_tick(void) {
     if (!F.on || !s_ctx) return;
     const int64_t until = now_ms() + 40;
-    static uint8_t buf[32 * 1024];
+    // 只是拷文件的缓冲，放 PSRAM：小纸内部内存很紧，Wi-Fi 的固定接收缓冲要 12 KB 连续块。
+    // Plain file-copy buffer, kept in PSRAM: the Read Pico is short on internal RAM and Wi-Fi needs 12 KB
+    // of contiguous static RX buffers.
+    EXT_RAM_BSS_ATTR static uint8_t buf[32 * 1024];
     while (F.on && now_ms() < until) {
         if (F.copy) {
             if (F.out) {

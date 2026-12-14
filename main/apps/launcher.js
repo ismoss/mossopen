@@ -995,6 +995,8 @@ function aboutPage() {
 const FLASH_URL = "https://bidabrain.github.io/treaderos/#flash";
 let otaTimer = 0;           // 轮询安装进度 / Polls the install progress
 let ota = null;             // 最近一次 os.firmware.status() / The last os.firmware.status()
+let otaShownStep = -1;      // Progress step (5% each) already painted
+let otaShownState = "";    // State already painted
 
 function otaStop() {
   if (otaTimer) clearInterval(otaTimer);
@@ -1005,7 +1007,12 @@ function otaStop() {
 // while reading the manifest or downloading.
 function otaPoll() {
   ota = os.firmware.status();
-  if (page === "update") draw();
+  // E-ink flashes on a full-page repaint every second: redraw only when the state or the 5% step moves.
+  if (page === "update" && (ota.state !== otaShownState || otaStep(ota) !== otaShownStep)) {
+    otaShownState = ota.state;
+    otaShownStep = otaStep(ota);
+    draw();
+  }
   if (ota.state !== "checking" && ota.state !== "running") otaStop();
 }
 
@@ -1025,6 +1032,12 @@ function otaInstall() {
 }
 
 // 进度按 MB 写，看得懂就够。/ Progress in MB; that is enough to read it.
+// Progress step in percent, rounded down to 5% steps.
+function otaStep(st) {
+  if (!st || !st.total) return 0;
+  return Math.floor(Math.min(100, Math.round((st.done / st.total) * 100)) / 5);
+}
+
 function megabytes(n) {
   return ((n || 0) / 1048576).toFixed(1);
 }
