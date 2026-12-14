@@ -988,91 +988,88 @@ function aboutPage() {
 
 /* ---- 固件更新 / Firmware updates ---- */
 
-// 只查不装：连 GitHub 看“最新构建”的版本号，比当前新就列出更新记录里比当前新的几段，请用户到网页刷机。不做 OTA。
-// Check only, never install: ask GitHub for the latest build's version; when newer, list the changelog sections newer
-// than this one and send the user to flash it from the website. No OTA.
+// 在线更新（OTA）：读清单、比版本、下到备用分区、校验通过才切过去；新版本起不来时下次开机会自动退回现在这版。网页刷机
+// 留着应付没 Wi-Fi 和救砖。/ Online updates: read the manifest, compare versions, write the spare partition and switch
+// only after verification; a build that fails to start rolls back on the next boot. The web flasher stays for the
+// offline and recovery cases.
 const FLASH_URL = "https://bidabrain.github.io/treaderos/#flash";
-let update = null;          // {state: "checking" | "latest" | "newer" | "error", version, notes, error}
+let otaTimer = 0;           // 轮询安装进度 / Polls the install progress
+let ota = null;             // 最近一次 os.firmware.status() / The last os.firmware.status()
 
-// "0.0.10" 这样的版本号按数字逐段比：a 比 b 新返回正数。/ Compare versions like "0.0.10" part by part as numbers: a
-// positive result means a is newer.
-function versionCmp(a, b) {
-  const pa = String(a).split("."), pb = String(b).split(".");
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (parseInt(pa[i], 10) || 0) - (parseInt(pb[i], 10) || 0);
-    if (d) return d;
-  }
-  return 0;
+function otaStop() {
+  if (otaTimer) clearInterval(otaTimer);
+  otaTimer = 0;
 }
 
-// 从发布说明的 <!-- changelog --> 里挑出比 current 新的版本：[{version, lines}]，新的在前。/ Pick the versions newer
-// than current from the notes' <!-- changelog --> block: [{version, lines}], newest first.
-function newerNotes(body, current) {
-  const m = /<!-- changelog -->([\s\S]*?)<!-- \/changelog -->/.exec(String(body || ""));
-  if (!m) return [];
-  const out = [];
-  for (const part of m[1].split(/^## /m).slice(1)) {
-    const lines = part.split("\n");
-    const version = lines[0].trim();
-    if (!/^\d+(\.\d+)+$/.test(version) || versionCmp(version, current) <= 0) continue;
-    out.push({ version, lines: lines.slice(1).map((l) => l.trim()).filter((l) => l.startsWith("- ")).map((l) => l.slice(2)) });
-  }
-  return out;
-}
-
-async function checkUpdate() {
-  const current = os.info().version;
-  update = { state: "checking" };
-  draw();
-  try {
-    const rel = await os.firmware.latest();
-    const m = /TreaderOS\s+(\d+(?:\.\d+)+)/.exec(String(rel.name || ""));
-    if (!m) throw new Error(t("没认出最新版本号"));
-    const version = m[1];
-    update = versionCmp(version, current) > 0 ? { state: "newer", version, notes: newerNotes(rel.body, current) } : { state: "latest", version };
-  } catch (e) {
-    update = { state: "error", error: e.message };
-  }
+// 装完、已是最新或失败就停表；正在读清单或下载时接着盯。/ Stop once installed, up to date or failed; keep watching
+// while reading the manifest or downloading.
+function otaPoll() {
+  ota = os.firmware.status();
   if (page === "update") draw();
+  if (ota.state !== "checking" && ota.state !== "running") otaStop();
+}
+
+function otaInstall() {
+  ota = null;
+  try {
+    os.firmware.install();
+  } catch (e) {
+    otaStop();
+    ota = { state: "failed", error: e.message, done: 0, total: 0 };
+    if (page === "update") draw();
+    return;
+  }
+  otaStop();
+  otaTimer = setInterval(otaPoll, 800);
+  otaPoll();
+}
+
+// 进度按 MB 写，看得懂就够。/ Progress in MB; that is enough to read it.
+function megabytes(n) {
+  return ((n || 0) / 1048576).toFixed(1);
 }
 
 function updatePage() {
   const info = os.info();
+  const st = ota || os.firmware.status();
   const body = [{ type: "row", text: t("当前版本"), value: info.version }];
-  if (info.firmwareUpdates === false) {
-    body.push({ type: "text", text: t("此设备目前使用测试固件，尚未提供正式更新。请使用对应板型的测试安装包。") });
-    ui.render({ title: t("固件更新"), back: true, body });
-    return;
-  }
-  if (!update || update.state === "error") {
-    if (update) body.push({ type: "text", text: t("没查成：{error}", { error: update.error }) });
-    body.push({ type: "button", text: t("检查更新"), primary: true, onTap: checkUpdate });
-    body.push({ type: "text", text: t("连 GitHub 查最新固件，要先连上 Wi-Fi。只查不装，固件请到网页上刷。") });
-  } else if (update.state === "checking") {
-    body.push({ type: "text", text: t("正在连 GitHub 查最新固件…") });
-  } else if (update.state === "latest") {
-    body.push({ type: "row", text: t("最新版本"), value: update.version });
-    body.push({ type: "text", text: t("没有更新，当前已是最新。") });
-    body.push({ type: "button", text: t("再查一次"), onTap: checkUpdate });
-  } else {
-    body.push({ type: "row", text: t("最新版本"), value: update.version });
+  if (st.state === "checking") {
+    body.push({ type: "text", text: t("正在读更新清单…") });
+  } else if (st.state === "running") {
+    const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
+    body.push({ type: "section", text: t("正在下载新固件") });
     body.push({
       type: "text",
-      text: info.device
-        ? t("有新版本。请在电脑上打开下面的网页，设备选“{device}”，用“升级”刷机（设置、Wi-Fi 和卡上数据都保留）；也可以用手机扫码打开。", { device: info.device })
-        : t("有新版本。请在电脑上打开下面的网页，用“升级”刷机（设置、Wi-Fi 和卡上数据都保留）；也可以用手机扫码打开。"),
+      text: t("{pct}%（{done} / {total} MB）。装好之前别关机。", { pct: pct, done: megabytes(st.done), total: megabytes(st.total) }),
     });
-    body.push({ type: "qr", value: FLASH_URL, size: 300 });
-    body.push({ type: "text", text: "bidabrain.github.io/treaderos" });
-    if (update.notes.length) {
-      body.push({ type: "section", text: t("更新内容") });
-      for (const n of update.notes.slice(0, 8)) {
-        body.push({ type: "section", text: n.version });
-        body.push({ type: "text", text: n.lines.length ? n.lines.map((l) => "· " + l).join("\n") : t("（没有写更新内容）") });
-      }
-      if (update.notes.length > 8) body.push({ type: "text", text: t("更早的还有 {n} 个版本，见网页上的更新记录。", { n: update.notes.length - 8 }) });
-    }
+    body.push({ type: "button", text: t("取消"), onTap() { os.firmware.abort(); draw(); } });
+  } else if (st.state === "ready") {
+    body.push({ type: "row", text: t("已装好"), value: st.version || info.version });
+    body.push({ type: "text", text: t("关机再开最稳：长按电源键约 1 秒开机。万一新版本起不来，下次开机会自动退回现在这版。") });
+    body.push({
+      type: "stack",
+      items: [
+        { type: "button", text: t("关机"), primary: true, onTap() { os.powerOff(); } },
+        { type: "button", text: t("重启"), onTap() { os.restart(); } },
+      ],
+    });
+  } else if (st.state === "upToDate") {
+    body.push({ type: "row", text: t("最新版本"), value: st.version || info.version });
+    body.push({ type: "text", text: t("已经是最新。") });
+    body.push({ type: "button", text: t("再查一次"), onTap: otaInstall });
+  } else if (st.state === "failed") {
+    body.push({ type: "text", text: t("没装成：{error}", { error: st.error || t("原因不明") }) });
+    body.push({ type: "button", text: t("重试"), primary: true, onTap: otaInstall });
+  } else if (info.firmwareUpdates === false) {
+    body.push({ type: "text", text: t("此设备目前使用测试固件，尚未提供正式更新。请使用对应板型的测试安装包。") });
+  } else {
+    body.push({ type: "button", text: t("检查并更新"), primary: true, onTap: otaInstall });
+    body.push({ type: "text", text: t("连上 Wi-Fi 后先比版本，新的就下到备用区、校验通过再切过去；不用连电脑。") });
   }
+  body.push({ type: "section", text: t("手动刷机") });
+  body.push({ type: "text", text: t("没 Wi-Fi，或者更新后起不来时，在电脑上打开下面的网页刷一次。") });
+  body.push({ type: "qr", value: FLASH_URL, size: 260 });
+  body.push({ type: "text", text: "bidabrain.github.io/treaderos" });
   ui.render({ title: t("固件更新"), back: true, body });
 }
 

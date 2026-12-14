@@ -1642,3 +1642,17 @@ void tos_internal_call(void (*fn)(void*), void* arg) {
     xSemaphoreTake(s_ic_done, portMAX_DELAY);
     xSemaphoreGive(s_ic_lock);
 }
+
+/* ---- 长时间下载的联网保持 / Keeping the link up for long downloads ---- */
+
+esp_err_t tos_net_wifi_ensure(void) {
+    if (s_online && s_hold) return ESP_OK;
+    tos_net_submit_link(1);
+    for (int i = 0; i < 300; i++) {
+        if (s_online && s_hold) return ESP_OK;
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    return ESP_ERR_TIMEOUT;
+}
+
+void tos_net_wifi_release(void) { tos_net_submit_link(0); }

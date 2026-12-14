@@ -44,13 +44,18 @@ Configuration comes in two layers: `sdkconfig.defaults` at the root is shared by
 `boards/<board>/sdkconfig.defaults` is the board's own (Read Pico's 120 MHz flash and PSRAM timing depend on its flash
 part; leave them be).
 
-开发时只写主程序（设置和数据保留）：
+开发时只写主程序（设置和数据保留）。双槽分区后主程序在 `ota_0`（**0x20000**，不是旧单分区的 0x10000）：
 
-During development, write only the app (settings and data stay):
+During development, write only the app (settings and data stay). With the dual-slot table the app lives in `ota_0`
+(**0x20000**, not 0x10000 from the old single-partition layout):
 
 ```
-python -m esptool --chip esp32s3 -p COM6 -b 460800 write-flash 0x10000 build-read-pico/TreaderOS.bin
+python -m esptool --chip esp32s3 -p COM6 -b 460800 write-flash 0x20000 build-read-pico/TreaderOS.bin
 ```
+
+**刷完必须断电冷启动一次。** 本板烧的是 120 MHz flash/PSRAM（与原版一致）。USB 触发的芯片复位（`rst:0x15 USB_UART_CHIP_RESET`）之后启动，会停在 `MSPI Timing: Enter psram timing tuning` 不再继续，此时 USB 也救不回来（只能断电）。冷启动（电源键关机再开）则完全正常。mossread 原版固件在同一条件下表现一致，属本板 PSRAM + ESP-IDF v6.1 的共性，不是移植缺陷。对照实验见 `memory/2026-12-14.md` §4.3（记忆库）。
+
+**Power-cycle once after flashing.** This board runs 120 MHz flash/PSRAM (same as the original firmware). A boot that follows a USB-triggered chip reset (`rst:0x15 USB_UART_CHIP_RESET`) stops at `MSPI Timing: Enter psram timing tuning` and never continues; USB cannot recover it (power-cycle only). A cold boot (power-key off and on) is fine. The original mossread firmware behaves identically, so this is a board/PSRAM + ESP-IDF v6.1 quirk, not a porting defect.
 
 发布由 CI 做（`.github/workflows/firmware.yml`）：main 上固件或应用有改动就更新“最新构建”，版本号（`CMakeLists.txt` 的
 `PROJECT_VER`）第一次出现时另发一个固定版本。各个文件怎么用见 [INSTALL.md](INSTALL.md)。

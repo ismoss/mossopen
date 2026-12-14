@@ -39,6 +39,7 @@
 #include "quickjs.h"
 #include "tos_json.h"
 #include "tos_net.h"
+#include "tos_ota.h"
 #include "ttf_font.h"
 #include "tos_time.h"
 #include "tos_pack.h"
@@ -3429,6 +3430,46 @@ static JSValue js_firmware_latest(JSContext* c, JSValueConst t, int argc, JSValu
     return promise_for(c, tos_net_submit_release(), PK_RELEASE, NULL);
 }
 
+// os.firmware.install(manifest?) → 按清单把新固件装进非活动槽；校验过才切槽，不重启。只有桌面能用。
+// / Install the new firmware named by the manifest into the inactive slot; the boot partition switches only after
+// verification and nothing restarts. Launcher only.
+static JSValue js_firmware_install(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const char* manifest = (argc > 0 && JS_IsString(argv[0])) ? JS_ToCString(c, argv[0]) : NULL;
+    const esp_err_t err = tos_ota_start(manifest);
+    if (manifest) JS_FreeCString(c, manifest);
+    if (err != ESP_OK) return JS_ThrowTypeError(c, "%s", esp_err_to_name(err));
+    return JS_TRUE;
+}
+
+// os.firmware.status() → {state, version, done, total, error}：界面轮询进度用。state 是
+// idle / checking / running / upToDate / ready / failed。
+// / state (idle / checking / running / upToDate / ready / failed), the target version, bytes received, total size and
+// the error, for the UI to poll.
+static JSValue js_firmware_status(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    const tos_ota_state_t st = tos_ota_state();
+    JSValue o = JS_NewObject(c);
+    const char* name = "idle";
+    if (st == TOS_OTA_CHECKING) name = "checking";
+    else if (st == TOS_OTA_RUNNING) name = "running";
+    else if (st == TOS_OTA_UP_TO_DATE) name = "upToDate";
+    else if (st == TOS_OTA_READY) name = "ready";
+    else if (st == TOS_OTA_FAILED) name = "failed";
+    put_str(c, o, "state", name);
+    put_str(c, o, "version", tos_ota_version());
+    JS_SetPropertyStr(c, o, "done", JS_NewFloat64(c, (double)tos_ota_done()));
+    JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)tos_ota_total()));
+    put_str(c, o, "error", tos_ota_error());
+    return o;
+}
+
+// os.firmware.abort()：放弃正在进行的安装，活动槽不变。/ Abandon the install in progress; the running slot is untouched.
+static JSValue js_firmware_abort(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    tos_ota_abort();
+    return JS_TRUE;
+}
+
 // os.wifi.prefer(ssid)：排到最前，下次联网先用它（连着别的网络时，下个请求前断开重连）。/ Moves it to the front so the
 // next connection uses it (when on another network, it drops and rejoins before the next request).
 static JSValue js_wifi_prefer(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
@@ -4440,6 +4481,9 @@ static void install_api(void) {
     JS_SetPropertyStr(s_ctx, os, "wifi", wifi);
     JSValue fw = JS_NewObject(s_ctx);
     put_fn(fw, "latest", js_firmware_latest, 0);
+    put_fn(fw, "install", js_firmware_install, 1);
+    put_fn(fw, "status", js_firmware_status, 0);
+    put_fn(fw, "abort", js_firmware_abort, 0);
     JS_SetPropertyStr(s_ctx, os, "firmware", fw);
     JS_SetPropertyStr(s_ctx, g, "os", os);
     JSValue remote = JS_NewObject(s_ctx);

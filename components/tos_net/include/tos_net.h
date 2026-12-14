@@ -131,6 +131,12 @@ esp_err_t tos_net_wifi_forget(const char* ssid);
 /// C 里传，不交给 JS。/ Prefer: move a known network to the front (one from config.json or Treader is saved with its
 /// password into our own list, the original left alone). The password stays in C and never reaches JS.
 esp_err_t tos_net_wifi_prefer(const char* ssid);
+/// 长时间下载（在线更新）先连上保存的 Wi-Fi 并一直开着：提交 LINK 1，等连上（最多 30 秒）。那份回复没人取，主循环
+/// 会丢掉。/ A long download (online update) first joins saved Wi-Fi and keeps it on: submit LINK 1 and wait for the join
+/// (at most 30 s). Nobody takes that reply; the main loop drops it.
+esp_err_t tos_net_wifi_ensure(void);
+/// 放开：射频恢复空闲关。/ Let go: idle shutdown resumes.
+void tos_net_wifi_release(void);
 /// 排一个扫描：结果的 body 是 JSON 数组 [{"ssid","rssi","secure"}]（同名只留信号最强的，从强到弱）。返回编号。
 /// / Queue a scan: the result body is a JSON array [{"ssid","rssi","secure"}] (strongest per name, strongest first).
 /// Returns the job id.

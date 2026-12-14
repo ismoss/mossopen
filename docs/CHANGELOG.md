@@ -6,11 +6,20 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 the sections newer than the current one; each section starts with `## <version>` and lists one change per `- ` line.
 Apps (`.tpk`) have their own versions and are not tracked here.
 
+## 0.0.38
+
+- 设置 › 关于 TreaderOS › 检查更新 现在能在线升级：读清单、下载固件、写进空闲的程序槽、按整包 SHA-256 校验，装好后可以选「关机」或「重启」生效；中途出问题不会动正在跑的这一版，下载时随时能取消。
+- 升级清单默认读 https://ismoss.github.io/treaderos/ota/update.json ，下载地址和校验值都写在清单里；原来的「手动刷机」二维码保留。
+- 应用能调用 os.firmware.install()/status()/abort() 自己发起升级并显示进度；这需要固件先升级到带这个接口的版本。
+
 ## 0.0.36
 
 - 设置 › 显示 › 正文字号（小、中、大、特大）：所有应用里的正文段落跟着变大变小，按钮和标题不变（那些跟着显示大小）。
 - 应用的页面可以自己声明“点左边上一页、点右边下一页”，以及这一页正文的字号（最多比系统大 12 档）、行距（只管这一页，不改系统设置）；微读的在线看用上了。
 - 应用自己画的阅读页能从上次读到的地方打开、前面照样能往回翻，并准确记下读到哪个字（`openAt`、`ui.page().at`）；正文段落可以当章名用（`style: "heading"`，粗体、比正文大一号、跟着字号变）；一页能放的正文段落从 16 块加到 32 块。写法见应用开发指南“边读边拉的长内容”。
+- 固件分成两个程序槽（各 7 MB）并打开启动回滚：新版本要进桌面才算数，起不来会自动退回上一版，以后在线升级不怕变砖。
+- 内置字体换成 `builtin-ui.ttf`，固件小了约 4.5 MB（完整中日韩字体可以放 TF 卡 `fonts/` 里按需加载）。
+- **从单程序分区的旧版本升级要先擦除重装**（分区表变了，只写升级包起不来），见安装说明。
 
 ## 0.0.35
 
