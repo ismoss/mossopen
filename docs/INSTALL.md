@@ -64,7 +64,14 @@ card are never touched.
 | 0x0（Metalio 是 0x2000）/ 0x0 (0x2000 on Metalio) | 到 0x8000 / up to 0x8000 | 引导程序 / Bootloader |
 | 0x8000 | 4 KB | 分区表 / Partition table |
 | 0x9000 | 28 KB | NVS：配对令牌、Wi-Fi 钥匙等设置 / NVS: settings such as the pairing token and Wi-Fi key |
-| 0x10000 | 到 16 MB 末尾 / to the end | 主程序（唯一的程序分区）/ The app (the only app partition) |
+| 0x10000 | 8 KB | otadata：OTA 槽位选择与回滚状态 / otadata: slot selection and rollback state |
+| 0x20000 | 7 MB | 主程序槽 A（`ota_0`）/ app slot A (`ota_0`) |
+| 0x720000 | 7 MB | 主程序槽 B（`ota_1`）/ app slot B (`ota_1`) |
+
+**双槽分区表从 2026-12-14 起启用**（两块板共用 `partitions_16M.csv`）。从旧单分区固件（factory 从 0x10000 一直到 16 MB 末尾）升级到本版，**必须整片擦除重装**，不能只写升级包。
+/ **The dual-slot table ships from 2026-12-14** (shared by both boards). Upgrading from the old single-partition layout
+(factory from 0x10000 to the end of 16 MB) to this version **requires a full erase and reinstall**, not an upgrade-only
+write.
 
 ### 用 esptool / With esptool
 
@@ -86,10 +93,10 @@ python -m esptool --chip esp32s3 -p COM6 read-flash 0 0x1000000 backup.bin
 python -m esptool --chip esp32s3 -p COM6 -b 460800 write-flash --erase-all 0x0 treaderos-<版本>-full.bin
 ```
 
-升级（设置、Wi-Fi、配对都保留）/ Upgrade (settings, Wi-Fi and pairing stay):
+升级（设置、Wi-Fi、配对都保留；写进 `ota_0`）/ Upgrade (settings, Wi-Fi and pairing stay; writes into `ota_0`):
 
 ```
-python -m esptool --chip esp32s3 -p COM6 -b 460800 write-flash 0x10000 treaderos-<版本>-upgrade.bin
+python -m esptool --chip esp32s3 -p COM6 -b 460800 write-flash 0x20000 treaderos-<版本>-upgrade.bin
 ```
 
 **Metalio E-Ink4-Plus：** 芯片写 `esp32s31`；全量包写到 0x0，**不要加 `--erase-all`**（引导程序在包里 0x2000 处，包里的设置区
@@ -100,7 +107,7 @@ the stock settings). Back up first: the stock partition table differs and only t
 ```
 python -m esptool --chip esp32s31 -p COM6 read-flash 0 0x1000000 metalio-backup.bin
 python -m esptool --chip esp32s31 -p COM6 -b 460800 write-flash 0x0 treaderos-metalio-e-ink4-plus-<版本>-full.bin
-python -m esptool --chip esp32s31 -p COM6 -b 460800 write-flash 0x10000 treaderos-metalio-e-ink4-plus-<版本>-upgrade.bin
+python -m esptool --chip esp32s31 -p COM6 -b 460800 write-flash 0x20000 treaderos-metalio-e-ink4-plus-<版本>-upgrade.bin
 ```
 
 （第二条是第一次安装，第三条是以后升级。/ The second line is the first install, the third a later upgrade.）

@@ -76,15 +76,25 @@ installed version keeps running.
 
 ### 3.1 Flash 分区 / Flash layout
 
-TreaderOS 用自己的分区表（`partitions_16M.csv`），不再沿用 Treader 的：引导程序、分区表，0x9000～0x10000 整段是 NVS（28 KB），
-0x10000 到 16 MB 末尾是唯一的程序分区。升级都用电脑刷（网页或 esptool），设备上没有在线升级，所以不要两个程序槽、启动记录和回滚；
-射频校准不存 flash，也不要 phy_init。程序分区必须从 64 KB 边界开始，NVS 正好填满前面的空间。
+TreaderOS 用自己的分区表（`partitions_16M.csv`，两块板共用），不再沿用 Treader 的：引导程序、分区表，0x9000～0x10000 整段是 NVS（28 KB），
+0x10000 是 otadata（8 KB，到 0x20000 之间留白，因为程序必须从 64 KB 边界开始），主程序是 **双槽** `ota_0`（0x20000，7 MB）与 `ota_1`（0x720000，7 MB），
+配合 bootloader 的应用回滚（`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`）：新固件进桌面后调用 `esp_ota_mark_app_valid_cancel_rollback()`
+才算有效，起不来会自动退回旧槽，防变砖。射频校准不存 flash，也不要 phy_init。程序分区必须从 64 KB 边界开始，NVS 正好填满前面的空间。
 
-TreaderOS uses its own partition table (`partitions_16M.csv`) instead of Treader's: bootloader, partition table, NVS
-filling 0x9000-0x10000 (28 KB), and one app partition from 0x10000 to the end of the 16 MB flash. Upgrades are flashed
-from a computer (browser or esptool) with no on-device online update, so there are no two app slots, boot record or
-rollback; RF calibration is not stored in flash, so there is no phy_init. The app must start on a 64 KB boundary and
-NVS fills the space before it.
+> 原版设计是"单程序分区 0x10000 到末尾 + 只在电脑上刷机"（理由：7 MB 装不下内嵌字体与 QuickJS 镜像）。本仓库改双槽并把内嵌字体
+> 换成 `builtin-ui.ttf` 压到约 4.47 MB，才在 7 MB 槽位里放下；单分区旧布局的设备升级到本版必须擦除重装（见 [INSTALL.md](INSTALL.md)）。
+
+TreaderOS uses its own partition table (`partitions_16M.csv`, shared by both boards) instead of Treader's: bootloader,
+partition table, NVS filling 0x9000-0x10000 (28 KB), otadata at 0x10000 (8 KB), and a **dual-slot** app layout with
+`ota_0` (0x20000, 7 MB) and `ota_1` (0x720000, 7 MB) plus bootloader app rollback
+(`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`): a new image is only accepted after the launcher calls
+`esp_ota_mark_app_valid_cancel_rollback()`, otherwise the bootloader falls back to the previous slot. RF calibration is
+not stored in flash, so there is no phy_init. The app must start on a 64 KB boundary and NVS fills the space before it.
+
+> The original design was a single app partition from 0x10000 to the end, flashed only from a computer (a 7 MB slot could
+> not hold the embedded font and the QuickJS image). This fork switched to dual slots and replaced the embedded font with
+> `builtin-ui.ttf` (~4.47 MB) so it fits in 7 MB; devices on the old single-partition layout must erase and reinstall (see
+> [INSTALL.md](INSTALL.md)).
 
 系统应用（桌面、设置、Wi-Fi、商店）嵌在固件镜像里（只读），没有 TF 卡也能开机配网。
 System apps (launcher, settings, Wi-Fi, store) are embedded read-only in the firmware, so the device boots and joins
@@ -92,7 +102,7 @@ Wi-Fi without a TF card.
 
 ### 3.2 安装与 NVS / Installing and NVS
 
-1. **第一次安装要擦除**：分区表和 Treader 等其他固件不同，第一次刷 TreaderOS 用全量包并擦除整片 flash（见 [INSTALL.md](INSTALL.md)）。之后升级只写 0x10000 的主程序，NVS 保留。
+1. **第一次安装要擦除**：分区表和 Treader 等其他固件不同，第一次刷 TreaderOS 用全量包并擦除整片 flash（见 [INSTALL.md](INSTALL.md)）。之后升级把主程序写到 `ota_0`（0x20000），NVS 与 otadata 保留。
 2. **NVS 只放小东西**：命名空间 `tos` 只放配对令牌、Wi-Fi 钥匙、语言、显示大小这类几百字节的东西；设置和数据都放 TF 卡上，很少写 flash。
 3. **换回 Treader**：用 Treader 自己的刷机方式擦除后重装，它的分区表会一起写回。
 

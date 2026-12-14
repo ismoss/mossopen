@@ -97,7 +97,7 @@ hardware notes.
 
 ## 第一次安装 / First install
 
-**从 CrossMux/ThingsOS 迁移注意：本仓库程序地址是 0x10000，CrossMux 应用槽是 0x220000，分区布局不同。
+**从 CrossMux/ThingsOS 迁移注意：本仓库双槽分区后主程序在 `ota_0`（0x20000），CrossMux 应用槽是 0x220000，分区布局不同。
 只有已安装本仓库分区布局后才能使用 `upgrade.bin`，不能直接写到旧应用槽。**
 
 全量包（`-full.bin`）和官方固件一样**从 0x0 开始、写到 0x0**。S31 的引导程序在 0x2000（不是 S3 的 0x0），包里前 8 KB
@@ -118,10 +118,10 @@ python -m esptool --chip esp32s31 -p COMx write-flash 0x0 treaderos-metalio-e-in
 ```
 
 网页刷机做的是同样的事：先点“先备份整片”，再选“完整安装”并勾“擦除设备”（从 0x0 写入整个全量包，不整片擦除）。
-之后只换程序：`write-flash 0x10000 …-upgrade.bin`，或网页刷机选“升级”。恢复原厂：按住 BOOT 进下载模式，把备份从 0x0 整个写回。
+之后只换程序：`write-flash 0x20000 …-upgrade.bin`，或网页刷机选“升级”。恢复原厂：按住 BOOT 进下载模式，把备份从 0x0 整个写回。
 
 The web flasher does the same: Back up first, then Full install with Erase the device ticked (the whole full image
-from 0x0, no whole-chip erase). Later app-only updates: `write-flash 0x10000 …-upgrade.bin`, or Upgrade in the web
+from 0x0, no whole-chip erase). Later app-only updates: `write-flash 0x20000 …-upgrade.bin`, or Upgrade in the web
 flasher. To restore the stock firmware, hold BOOT for
 download mode and write the backup back from 0x0.
 

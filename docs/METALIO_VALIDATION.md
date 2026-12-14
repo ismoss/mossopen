@@ -69,14 +69,15 @@ python -m esptool --chip esp32s31 merge-bin -o metalio-full.bin \
   --target-offset 0x0 --flash-mode keep --flash-freq keep --flash-size 16MB \
   0x2000 build-metalio-e-ink4-plus/bootloader/bootloader.bin \
   0x8000 build-metalio-e-ink4-plus/partition_table/partition-table.bin \
-  0x10000 build-metalio-e-ink4-plus/TreaderOS.bin
+  0x10000 build-metalio-e-ink4-plus/ota_data_initial.bin \
+  0x20000 build-metalio-e-ink4-plus/TreaderOS.bin
 python -m esptool --chip esp32s31 image-info build-metalio-e-ink4-plus/TreaderOS.bin
 python -m esptool --chip esp32s31 -p COMx read-flash 0 0x1000000 metalio-backup.bin
 python -m esptool --chip esp32s31 -p COMx write-flash 0x0 metalio-full.bin
 ```
 
 将 `COMx` 换成实际串口。发布的文件名为 `treaderos-metalio-e-ink4-plus-<版本>-full.bin`，同样写到 0x0。
-仅已安装本仓库分区布局后，应用升级包才写到 0x10000；不可写到 CrossMux 的旧应用槽 0x220000。
+仅已安装本仓库分区布局后，应用升级包才写到 `ota_0`（0x20000，双槽分区表）；不可写到 CrossMux 的旧应用槽 0x220000。Metalio 上的双槽布局尚未真机验证。
 完整安装与恢复步骤见 [板级说明](../boards/metalio-e-ink4-plus/README.md)。
 
 ## 后续实物验收

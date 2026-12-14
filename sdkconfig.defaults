@@ -49,9 +49,8 @@ CONFIG_LWIP_TCP_RECVMBOX_SIZE=32
 # Treader：允许把大的静态数组放进 PSRAM（EXT_RAM_BSS_ATTR），给 Wi-Fi 和 TLS 留出内部 RAM。
 # Treader: allow large static arrays in PSRAM (EXT_RAM_BSS_ATTR) to keep internal RAM for Wi-Fi and TLS.
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
-# 只有一个程序分区（partitions_16M.csv），没有可退回的旧版本，不开回滚。/ One app partition (partitions_16M.csv), so
-# there is no previous version to roll back to.
-# CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE is not set
+# 启用双槽 OTA 回滚保护：新固件启动验证成功才标记有效，启动失败自动回滚到上一槽位。
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 # 证书包支持交叉签名：Cloudflare 等站点发的链以“被 GlobalSign Root CA 交叉签名的 GTS Root R4”结尾，
 # 证书包里只有 GTS Root R4，不开这项握手会失败（约多用 700 字节堆）。

@@ -1,10 +1,7 @@
-# TreaderOS 分区表：一个程序分区（升级都用电脑刷，没有设备上的在线升级，用不着两个程序槽和启动记录），开机直接从它启动。
-# 程序分区必须从 64 KB 边界（0x10000）开始，前面 0x9000～0x10000 整段给 NVS（28 KB，只放配对令牌、Wi-Fi 钥匙这类小东西），
-# 不留空隙；射频校准不存 flash，不要 phy_init。
-# TreaderOS layout: one app partition (upgrades are flashed from a computer, with no on-device online update, so two
-# app slots and a boot record are not needed), booted directly. The app must start on a 64 KB boundary (0x10000), so
-# NVS takes all of 0x9000-0x10000 (28 KB, small things such as the pairing token and the Wi-Fi key) with no gap; RF
-# calibration is not stored in flash, so no phy_init.
-# Name,   Type, SubType, Offset,   Size,     Flags
-nvs,      data, nvs,     0x9000,   0x7000,
-factory,  app,  factory, 0x10000,  0xFF0000,
+# TreaderOS 分区表：双槽 OTA 安全分区（ota_0 / ota_1 轮流升级，otadata 记启动槽位），支持防变砖和回滚。
+# ota_0 和 ota_1 各分配 0x700000（7 MB），充分容纳固件；otadata 分配 0x2000（8 KB）。
+# Name,     Type, SubType, Offset,   Size,     Flags
+nvs,        data, nvs,     0x9000,   0x7000,
+otadata,    data, ota,     0x10000,  0x2000,
+ota_0,      app,  ota_0,   0x20000,  0x700000,
+ota_1,      app,  ota_1,   0x720000, 0x700000,

@@ -43,6 +43,7 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 
+#include "esp_ota_ops.h"
 #include "tos_js.h"
 #include "tos_net.h"
 #include "tos_time.h"
@@ -770,6 +771,15 @@ static void lock_or_off(int mode) {
 // 开机和唤醒各步的耗时（看唤醒慢在哪）。/ Timing of boot and wake steps (to see where waking is slow).
 static void mark(const char* what) { ESP_LOGI(TAG, "time %s: %lld ms", what, (long long)(esp_timer_get_time() / 1000)); }
 
+// 标记当前 OTA 分区有效。读 otadata 要 mmap flash，映射前会冻结缓存，PSRAM 栈上的桌面任务做不了这件事，
+// 所以只在内部内存栈的帮手上跑。/ Marking the running OTA slot valid maps otadata, whose mapping freezes the
+// flash cache; the launcher task lives on a PSRAM stack and cannot do that, so this runs on the internal helper.
+static void ota_mark_valid_call(void* unused) {
+    (void)unused;
+    const esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
+    if (err != ESP_OK) ESP_LOGW(TAG, "ota mark valid: %s", esp_err_to_name(err));
+}
+
 static void ui_run(void) {
     // 板子带起来以后屏幕高压轨已经打开。/ The panel rails are on once the board is up.
     tos_board_hw_t hw;
@@ -938,6 +948,14 @@ static void ui_run(void) {
     launch(&APPS[0], true);
     mark("launcher shown");
     tos_mem_internal_log("launcher shown");
+    {
+        // 首次成功启动到桌面，标记当前 OTA 分区有效并取消回滚。这里必须走内部内存栈的帮手：
+        // 直接调用会 mmap otadata 并冻结 flash 缓存，而本任务的栈在 PSRAM 上，IDF 会断言失败。
+        // 首次 boot to the launcher marks the running OTA slot valid and cancels the rollback. It has to go
+        // through the internal-stack helper: called inline it maps otadata and freezes the flash cache, while
+        // this task's stack is in PSRAM, and IDF asserts on exactly that.
+        tos_internal_call(ota_mark_valid_call, NULL);
+    }
     {
         // 设置里开着蓝牙就起来（桌面先出来，不拖慢开机画面）。/ Bring Bluetooth up when Settings has it on (after the
         // launcher shows, so boot is not slowed).
