@@ -26,6 +26,7 @@
 #include <string.h>
 #include "esp_heap_caps.h"
 #include "ttf_font.h"
+#include "english_hyphen.h"
 #include "tos_i18n.h"
 
 #define PAGE_MAX 4096u
@@ -186,6 +187,51 @@ static bool break_before(uint32_t prev, uint32_t cur) {
     return !(word_char(prev) && word_char(cur));
 }
 
+// ASCII 字母（Liang 词表只认这些）。/ ASCII letter only (the Liang table takes nothing else).
+static bool ascii_letter(unsigned char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+// 给 `end` 所在的完整 ASCII 词找 Liang 断点（词可能从前一行就开始了）；词界按 ASCII 字母算。
+// Liang break points for the whole ASCII word around `end` (it may have started on an earlier line).
+static bool word_hyphen_points(size_t end, size_t limit, size_t* start_out, uint8_t points[ENGLISH_HYPHEN_MAX + 1]) {
+    size_t start = end;
+    while (start && end - start <= ENGLISH_HYPHEN_MAX && ascii_letter((unsigned char)s_text[start - 1])) --start;
+    if (start && ascii_letter((unsigned char)s_text[start - 1])) return false;
+    size_t word_end = end;
+    while (word_end < limit && word_end - start <= ENGLISH_HYPHEN_MAX && ascii_letter((unsigned char)s_text[word_end])) ++word_end;
+    if (word_end < limit && ascii_letter((unsigned char)s_text[word_end])) return false;
+    if (word_end - start < 5 || word_end - start > ENGLISH_HYPHEN_MAX) return false;
+    if (!english_hyphen_points(s_text + start, word_end - start, points)) return false;
+    *start_out = start;
+    return true;
+}
+
+// 放不下这个词时，找最靠后的 Liang 断点，使「前缀 + 显示连字符」仍放得下；连字符只写进 s_line 的显示串，
+// 不改原文偏移。找不到返回 false（调用方退回整词换行）。
+// Find the last Liang break point at which the word plus a display hyphen still fits. The hyphen lives only in the
+// display line, never in the source offsets. False means the caller falls back to moving the whole word.
+static bool hyphenate_prefix(size_t end, int64_t width, size_t limit, int px, size_t* cut_out) {
+    size_t start = 0;
+    uint8_t points[ENGLISH_HYPHEN_MAX + 1];
+    if (!word_hyphen_points(end, limit, &start, points)) return false;
+    size_t cut = end;
+    int64_t advance = width;
+    while (cut > start) {
+        if (cut - start >= 3 && points[cut - start]) {
+            int64_t fitted = advance + ttf_text_width_px(px, "-");
+            if (fitted >= 0 && fitted <= s_rect.width) {
+                *cut_out = cut;
+                return true;
+            }
+        }
+        char glyph[2] = { s_text[cut - 1], 0 };
+        advance -= ttf_text_width_px(px, glyph);
+        --cut;
+    }
+    return false;
+}
+
 void book_layout_free(void) {
     free(s_pages);
     free(s_line);
@@ -275,7 +321,15 @@ static bool take_line(size_t off, size_t* next, bool* paragraph_end, int* px, bo
         if (candidate < 0) return false;
         if (candidate > s_rect.width) {
             if (end == text_from) return false;
-            if (cp != ' ' && !break_before(prev, cp) && brk > text_from) {
+            size_t cut = 0;
+            // 词内还有 Liang 断点时就带一个显示连字符折行，别把整词推下去，也别硬断。
+            // Prefer a Liang break with a display hyphen inside the word over moving it whole or splitting it raw.
+            if (cp != ' ' && !break_before(prev, cp) && !*heading &&
+                hyphenate_prefix(end, width, limit, *px, &cut)) {
+                end = cut;
+                s_line[cut - text_from] = '-';
+                s_line[cut - text_from + 1] = 0;
+            } else if (cp != ' ' && !break_before(prev, cp) && brk > text_from) {
                 end = brk;
                 s_line[end - text_from] = 0;
             }

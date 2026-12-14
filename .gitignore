@@ -16,3 +16,10 @@ local_app/
 # PDF 阅读随包的 pdf.js 分块（见 tools/pdfjs_bundle.py）。/ The PDF Reader's chunked pdf.js (see tools/pdfjs_bundle.py).
 !apps/tools.pdf/pdfjs/*.bin
 !site/ota/*.bin
+
+# 开发会话本地记录：串口日志、构建备份和临时监听记录，不进仓。/ Local dev logs and backups; never committed.
+.tmp_*
+sdkconfig.bak-*
+/75
+/80
+/90

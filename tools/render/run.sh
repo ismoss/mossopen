@@ -14,7 +14,7 @@ set -euo pipefail
 OUT=${OUT:-build/render}
 OBJ=build/render-obj
 mkdir -p "$OUT" "$OBJ" build/sdcard/TreaderOS
-INC="-Icomponents/tos_i18n/include -Icomponents/tos_book/include -Icomponents/tos_pkg/include -Icomponents/tos_book -Icomponents/tos_book/vendor -Icomponents/pinyin_ime/include -Itools/render/stubs -Idrivers/epdiy/src -Idrivers/epdiy/include -Icomponents/tos_ui/include -Icomponents/tos_font/include -Icomponents/tos_mem/include -Icomponents/tos_font -Imain/demo"
+INC="-Icomponents/tos_i18n/include -Icomponents/tos_book/include -Icomponents/tos_pkg/include -Icomponents/tos_book -Icomponents/tos_book/vendor -Icomponents/pinyin_ime/include -Itools/render/stubs -Idrivers/epdiy/src -Idrivers/epdiy/include -Icomponents/tos_ui/include -Icomponents/tos_ui -Icomponents/tos_font/include -Icomponents/tos_mem/include -Icomponents/tos_font -Imain/demo"
 CFLAGS="-std=gnu11 -O1 -g -w -include tools/render/host_fs.h"
 if [ "$(uname -s)" = Darwin ]; then
     python3 tools/render/embed_macos.py components/tos_font/assets/builtin.ttf builtin_ttf "$OBJ/builtin_ttf.o"
@@ -32,7 +32,7 @@ gcc $CFLAGS $INC tools/render/render.c components/tos_ui/tos_ui.c components/tos
     components/tos_book/book_source.c components/tos_book/book_txt.c components/tos_book/book_epub.c components/tos_book/book_cover_epub.c \
     components/tos_book/book_image.c tools/render/book_jpegdec_host.c components/tos_book/vendor/tjpgd.c \
     components/tos_book/html_text.c \
-    components/tos_book/book_layout.c components/tos_book/gbk.c components/tos_ui/tos_read.c components/tos_ui/vendor/qrcodegen.c \
+    components/tos_book/book_layout.c components/tos_book/gbk.c components/tos_ui/tos_read.c components/tos_ui/tos_read_marks.c components/tos_ui/vendor/qrcodegen.c \
     main/demo/tos_demo.c "$OBJ/builtin_ttf.o" "$OBJ/pinyin_lexicon.o" -lz -lm -o "$OBJ/render"
 "$OBJ/render" "$OUT"
 
@@ -52,6 +52,10 @@ gcc $CFLAGS $INC tools/render/txt_index_test.c components/tos_book/book_source.c
 gcc $CFLAGS $INC tools/render/layout_wrap_test.c components/tos_font/ttf_font.c components/tos_i18n/tos_i18n.c components/tos_i18n/tos_i18n_table.c "$OBJ/builtin_ttf.o" -lm -o "$OBJ/layout_wrap"
 "$OBJ/layout_wrap"
 
+# 阅读书签存储：存、读、删、按书隔离、容量上限。/ Reading bookmark storage: save, load, delete, per-book isolation, cap.
+gcc $CFLAGS $INC tools/render/bookmark_test.c components/tos_ui/tos_read_marks.c -o "$OBJ/bookmark_test"
+"$OBJ/bookmark_test"
+
 fi
 
 # 应用：设备同一份包管理、QuickJS 和 tos_js。/ Apps with the device's own package manager, QuickJS and tos_js.
@@ -63,7 +67,7 @@ gcc $CFLAGS -DTOS_APPS_RUNNER -DTOS_HOST_LOG $INC -Icomponents/tos_js/include -I
     components/tos_book/book_source.c components/tos_book/book_txt.c components/tos_book/book_epub.c components/tos_book/book_cover_epub.c \
     components/tos_book/book_image.c tools/render/book_jpegdec_host.c components/tos_book/vendor/tjpgd.c \
     components/tos_book/html_text.c \
-    components/tos_book/book_layout.c components/tos_book/gbk.c components/tos_ui/tos_read.c components/tos_ui/vendor/qrcodegen.c \
+    components/tos_book/book_layout.c components/tos_book/gbk.c components/tos_ui/tos_read.c components/tos_ui/tos_read_marks.c components/tos_ui/vendor/qrcodegen.c \
     components/tos_json/tos_json.c components/tos_net/tos_time.c tools/render/net_stub.c tools/render/transfer_stub.c components/tos_transfer/transfer_rules.c \
     components/tos_font/ttf_font.c components/quickjs/quickjs-amalgam.c \
     "$OBJ/builtin_ttf.o" "$OBJ/pinyin_lexicon.o" -lz -lm -lpthread -o "$OBJ/apps"

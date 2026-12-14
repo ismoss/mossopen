@@ -6,6 +6,12 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 the sections newer than the current one; each section starts with `## <version>` and lists one change per `- ` line.
 Apps (`.tpk`) have their own versions and are not tracked here.
 
+## 0.0.42
+
+- 英文（TXT / EPUB）按词断行：一行放不下时优先退到词边界，长词必要时在词内加软连字符（显示用，不改原文与阅读进度）。
+- 阅读里能加、删书签，并从书签直接跳到原页；书签随书保存在 TF 卡上，关机重启后还在。
+- 阅读支持竖屏 / 横屏右 / 横屏左三种方向，顶栏按钮切换后自动重排并留在原来的位置。
+
 ## 0.0.39
 
 - 和 0.0.38 功能相同，只把版本号提一位，用来验证“在线升级”从 0.0.38 升到 0.0.39 的整条链路。

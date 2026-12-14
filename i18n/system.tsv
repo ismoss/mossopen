@@ -32,6 +32,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 {id} {version} 装好了	{id} {version} installed	{id} {version} をインストールしました	{id} {version} 설치 완료
 {n} 个应用	{n} apps	{n} 個のアプリ	앱 {n}개
 {n}% 暖光	{n}% warm	暖色 {n}%	따뜻한 빛 {n}%
+{pct}%（{done} / {total} MB）。装好之前别关机。			
 {version} 试用中	Trying {version}	{version} 試用中	{version} 체험 중
 “{key}”键设好了	“{key}” key set	「{key}」キーを設定しました	“{key}” 키를 설정했어요
 “{ssid}”	“{ssid}”	「{ssid}」	“{ssid}”
@@ -55,7 +56,10 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 下一话 ›	Next episode ›	次の話 ›	다음 화 ›
 下一页	Next page	次のページ	다음 페이지
 下划线	Underline	下線	밑줄
+下到的比清单说的大			
+下到的比清单说的小			
 下午好	Good afternoon	こんにちは	좋은 오후예요
+下载中途断了			
 下载失败	Download failed	ダウンロードに失敗しました	다운로드에 실패했어요
 不是有效的应用包（zip 打不开）	Not a valid app package (can't open zip)	有効なアプリパッケージではありません（zipを開けません）	올바른 앱 패키지가 아니에요 (zip을 열 수 없음)
 不用	None	なし	없음
@@ -75,6 +79,8 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 为自己庆祝一下。	Celebrate yourself a little.	自分をお祝いしましょう。	스스로를 축하해 줘요.
 主动和解。	Make peace first.	自分から歩み寄りましょう。	먼저 화해해요.
 主动承担一点。	Take on a little more.	進んで少し引き受けましょう。	먼저 조금 더 맡아요.
+书签			
+书签已满或加不上			
 争吵渐息，可以好好谈谈。	The quarrel is fading. Time for a real talk.	言い争いは収まりつつあります。じっくり話しましょう。	다툼이 잦아들고 있어요. 차분히 이야기해요.
 争执过去，可以和好了。	The quarrel is over. Time to make up.	争いは過ぎました。仲直りできます。	다툼은 지나갔어요. 이제 화해해요.
 事情卡住了，耐心等待。	Things are stuck. Wait patiently.	物事が滞っています。気長に待ちましょう。	일이 막혀 있어요. 참고 기다려요.
@@ -156,6 +162,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 关心身边人。	Care for those around you.	身近な人を気にかけましょう。	주변 사람을 챙겨요.
 关掉自动校时后可调	Turn off automatic time to adjust	自動設定をオフにすると変更できます	자동 시간 설정을 끄면 바꿀 수 있어요
 关机	Power off	電源オフ	전원 끄기
+关机再开最稳：长按电源键约 1 秒开机。万一新版本起不来，下次开机会自动退回现在这版。			
 关系有点失衡，沟通一下。	The relationship feels off. Talk it over.	関係のバランスが崩れ気味。話し合いましょう。	관계가 조금 기울었어요. 대화해 봐요.
 关闭	Close	閉じる	닫기
 其他设备	Other devices	その他の機器	기타 기기
@@ -181,6 +188,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 出去走一走。	Go out for a walk.	外を少し歩きましょう。	밖에 나가 걸어요.
 分	Min	分	분
 分清想要和需要。	Tell wants from needs.	欲しいものと必要なものを区別しましょう。	원하는 것과 필요한 것을 구분해요.
+切不到新槽			
 列一张清单。	Make a list.	リストを作りましょう。	목록을 만들어요.
 列出利弊。	List the pros and cons.	メリットとデメリットを書き出しましょう。	장단점을 적어 봐요.
 刚才安装	Just installed	インストール完了	방금 설치됨
@@ -211,6 +219,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 前光	Front light	フロントライト	프런트 라이트
 前光未能保存，请检查 TF 卡	Couldn’t save front light. Check the SD card	フロントライトを保存できませんでした。SDカードを確認してください	프런트 라이트를 저장하지 못했어요. SD 카드를 확인하세요
 力量	Strength	力	힘
+加书签			
 努力换来了自在的生活。	Hard work has earned you an easy life.	努力が、ゆとりある暮らしをもたらしました。	노력 끝에 여유로운 삶을 얻었어요.
 努力有了回音，继续前进。	Your efforts are paying off. Keep going.	努力が実り始めています。前進を続けましょう。	노력이 결실을 보고 있어요. 계속 나아가요.
 勇敢说再见。	Have the courage to say goodbye.	勇気を出して、さよならを。	용기 내어 작별해요.
@@ -225,6 +234,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 卸载	Uninstall	アンインストール	제거
 卸载{name}？	Uninstall {name}?	{name} をアンインストールしますか?	{name}을(를) 제거할까요?
 压力太大时，可以退一步。	When the pressure's too much, step back.	重圧がきついときは、一歩引いても大丈夫。	압박이 너무 크면 한발 물러서도 돼요.
+原因不明			
 原地等待太久，该行动了。	You've waited long enough. Time to act.	待ちすぎました。そろそろ動くときです。	너무 오래 기다렸어요. 이제 움직일 때예요.
 原谅一个人。	Forgive someone.	誰かを許しましょう。	누군가를 용서해요.
 原谅自己。	Forgive yourself.	自分を許しましょう。	자신을 용서해요.
@@ -364,8 +374,10 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 已保存	Saved	保存済み	저장됨
 已保存“{ssid}”，下次联网先试它	Saved “{ssid}”; it will be tried first next time	「{ssid}」を保存しました。次回はこれを最初に試します	“{ssid}”을(를) 저장했어요. 다음 연결 때 먼저 시도해요
 已关机	Powered off	電源オフ	전원 꺼짐
+已删书签			
 已删除	Deleted	削除しました	삭제됨
 已删除，锁屏改回 TreaderOS	Deleted; lock screen back to TreaderOS	削除しました。ロック画面は TreaderOS に戻りました	삭제했어요. 잠금 화면이 TreaderOS로 돌아갔어요
+已加书签			
 已取消	Canceled	キャンセルしました	취소됨
 已存	Saved	保存済み	저장됨
 已忘记“{name}”	Forgot “{name}”	「{name}」の登録を解除しました	“{name}”을(를) 삭제했어요
@@ -374,7 +386,9 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 已收好 %d 个文件	%d files received	%d件のファイルを受信しました	파일 %d개를 받았어요
 已断开，不会再自动连它	Disconnected; won’t auto-connect again	切断しました。今後は自動接続しません	연결을 끊었어요. 다시 자동 연결하지 않아요
 已经排在最前，联网时先试它。	Already at the top; it’s tried first.	すでに一番上にあり、最初に試します。	이미 맨 위에 있어 먼저 시도해요.
+已经是最新。			
 已经是最新的了	Already up to date	すでに最新です	이미 최신이에요
+已装好			
 已装的应用	Installed apps	インストール済みアプリ	설치된 앱
 已装的应用 · {n} 个	Installed apps · {n}	インストール済みアプリ · {n} 個	설치된 앱 · {n}개
 已解除配对	Unpaired	ペア設定を解除しました	페어링을 해제했어요
@@ -436,6 +450,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 慢慢调和，一切会刚刚好。	Blend things slowly and all will be just right.	ゆっくり調和させれば、すべてがちょうどよくなります。	천천히 조화를 이루면 모든 게 딱 좋아질 거예요.
 战车	The Chariot	戦車	전차
 所有应用里的正文段落跟着变，按钮和标题不变（那些跟着显示大小）。	Body paragraphs in every app follow; buttons and titles stay (they follow the display size).	すべてのアプリの本文の段落が変わります。ボタンとタイトルは変わりません（表示サイズに従います）。	모든 앱의 본문 문단이 바뀝니다. 버튼과 제목은 그대로입니다(표시 크기를 따릅니다).
+手动刷机			
 手动设置时间	Set time manually	時刻を手動設定	시간 직접 설정
 手机上传	Upload from phone	スマホからアップロード	휴대폰으로 올리기
 手机上传壁纸	Upload wallpaper from phone	スマホから壁紙をアップロード	휴대폰으로 배경 올리기
@@ -541,6 +556,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 暖光	Warm	暖色	따뜻한 빛
 更多 ›	More ›	もっと見る ›	더보기 ›
 更新内容	What’s new	更新内容	업데이트 내용
+更新槽打不开			
 更早的还有 {n} 个版本，见网页上的更新记录。	{n} earlier versions; see the changelog on the web page.	以前のバージョンがほかに {n} 個あります。ウェブページの更新履歴をご覧ください。	이전 버전이 {n}개 더 있어요. 웹페이지의 업데이트 기록을 확인하세요.
 更深	Darker	より濃い	더 진하게
 曼谷、河内	Bangkok, Hanoi	バンコク、ハノイ	방콕, 하노이
@@ -582,19 +598,24 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 柏林、巴黎	Berlin, Paris	ベルリン、パリ	베를린, 파리
 标准	Standard	標準	표준
 标题图 · 点击查看	Title image · tap to view	タイトル画像 · タップで表示	제목 이미지 · 눌러서 보기
+校验和不符			
 桌面	Home	ホーム	홈
 桌面上按这个顺序排，一页 20 个。点一个应用往前或往后挪。	Apps appear on the home screen in this order, 20 per page. Tap an app to move it earlier or later.	ホーム画面ではこの順に並びます(1ページ20個)。アプリをタップすると前後に移動できます。	홈 화면에 이 순서로 놓여요(한 페이지 20개). 앱을 누르면 앞이나 뒤로 옮길 수 있어요.
 桌面今日塔罗	Today’s tarot on home	ホームに今日のタロット	홈에 오늘의 타로
 桌面排列	Home layout	ホームの並び順	홈 화면 배치
 桌面顶上显示今天的牌，和锁屏同一张	Show today’s card at the top of home, same as the lock screen	ホーム上部に今日のカードを表示（ロック画面と同じ）	홈 위쪽에 오늘의 카드 표시 (잠금 화면과 같은 카드)
+检查并更新			
 检查收件箱	Check inbox	受信箱を確認	받은 편지함 확인
 检查更新	Check for updates	アップデートを確認	업데이트 확인
 检查身边的隐患。	Check for hidden risks around you.	身の回りの危険をチェックしましょう。	주변의 위험 요소를 점검해요.
 检查预算。	Check your budget.	予算を見直しましょう。	예산을 점검해요.
+横屏右	Landscape right	横向き右	가로 오른쪽
+横屏左	Landscape left	横向き左	가로 왼쪽
 欣赏自己的长处。	Appreciate your strengths.	自分の長所を認めましょう。	나의 장점을 인정해요.
 正义	Justice	正義	정의
 正位	Upright	正位置	정방향
 正在下载 {name}（{n}/{total}）	Downloading {name} ({n}/{total})	{name} をダウンロード中（{n}/{total}）	{name} 다운로드 중 ({n}/{total})
+正在下载新固件			
 正在向宿主申请配对…	Requesting pairing with host…	ホストにペアリングを要求しています…	호스트에 페어링을 요청하는 중…
 正在开设备热点…	Starting device hotspot…	デバイスのホットスポットを開始中…	기기 핫스팟을 켜는 중…
 正在打开…	Opening…	開いています…	여는 중…
@@ -602,6 +623,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 正在搜索。把遥控器调到配对状态（多半是长按某个键几秒）。	Searching. Put the remote in pairing mode (usually by holding a key for a few seconds).	検索中です。リモコンをペアリングモードにしてください（多くはキーを数秒長押しします）。	검색 중이에요. 리모컨을 페어링 모드로 바꾸세요 (보통 키를 몇 초간 길게 눌러요).
 正在收另一个文件，等它传完	Receiving another file. Wait for it to finish	別のファイルを受信中です。完了までお待ちください	다른 파일을 받는 중이에요. 끝날 때까지 기다리세요
 正在收：%s	Receiving: %s	受信中：%s	받는 중: %s
+正在读更新清单…			
 正在连 GitHub 查最新固件…	Checking GitHub for the latest firmware…	GitHub で最新ファームウェアを確認中…	GitHub에서 최신 펌웨어 확인 중…
 正在连 Wi-Fi…	Connecting to Wi-Fi…	Wi-Fiに接続中…	Wi-Fi에 연결하는 중…
 正在连接 {name}	Connecting to {name}	{name} に接続中	{name} 연결 중
@@ -614,6 +636,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 死神	Death	死神	죽음
 段距	Paragraph spacing	段落間隔	문단 간격
 每次点屏幕或屏下按键都轻响一声，在应用里也响	A soft click for each screen tap or button press, in apps too	画面や下のボタンに触れるたびに小さく鳴ります（アプリ内でも）	화면이나 아래 버튼을 누를 때마다 작게 울려요 (앱에서도)
+没 Wi-Fi，或者更新后起不来时，在电脑上打开下面的网页刷一次。			
 没删掉	Could not remove	削除できませんでした	삭제하지 못했어요
 没在搜索。	Not searching.	検索していません。	검색하고 있지 않아요.
 没存上（卡写不进，或者密码太长）	Couldn’t save (card not writable, or password too long)	保存できませんでした（カードに書き込めないか、パスワードが長すぎます）	저장하지 못했어요 (카드에 쓸 수 없거나 비밀번호가 너무 길어요)
@@ -621,15 +644,18 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 没收完或写不进 TF 卡	Incomplete upload or can't write to SD card	受信が完了しないか、SDカードに書き込めません	다 받지 못했거나 SD 카드에 쓸 수 없어요
 没改成（卡写不进）	Couldn’t change (card not writable)	変更できませんでした（カードに書き込めません）	변경하지 못했어요 (카드에 쓸 수 없어요)
 没有保存的 Wi-Fi	No saved Wi-Fi	保存済みのWi-Fiがありません	저장된 Wi-Fi가 없어요
+没有可写的更新槽			
 没有图片数据	No image data	画像データがありません	이미지 데이터가 없어요
 没有填宿主地址	No host address set	ホストのアドレスが未設定です	호스트 주소가 설정되지 않았어요
 没有找到 TF 卡，插好后回到桌面再试	No SD card found. Insert one, then return to the home screen and try again	SDカードが見つかりません。挿入してからホーム画面に戻り、もう一度お試しください	SD 카드를 찾을 수 없어요. 카드를 넣고 홈 화면으로 돌아가 다시 시도하세요
 没有更新，当前已是最新。	No updates. You’re up to date.	アップデートはありません。最新の状態です。	업데이트가 없어요. 최신 상태예요.
 没查成：{error}	Check failed: {error}	確認できませんでした：{error}	확인 실패: {error}
+没装成：{error}			
 没认出最新版本号	Couldn’t read the latest version	最新バージョンを認識できませんでした	최신 버전을 인식하지 못했어요
 没设上（图不在了，或者卡写不进）	Couldn’t set (image missing or card not writable)	設定できませんでした（画像がないか、カードに書き込めません）	설정하지 못했어요 (이미지가 없거나 카드에 쓸 수 없어요)
 没设上，换个时间再试	Couldn’t set. Try another time	設定できませんでした。別の時刻でお試しください	설정하지 못했어요. 다른 시간으로 시도하세요
 没设置	Not set	未設定	미설정
+没连上 Wi-Fi			
 没连着	Not connected	未接続	연결 안 됨
 没连着，设不了	Not connected; cannot set	未接続のため設定できません	연결되지 않아 설정할 수 없어요
 洛杉矶	Los Angeles	ロサンゼルス	로스앤젤레스
@@ -640,6 +666,8 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 深睡	Deep sleep	ディープスリープ	깊은 절전
 深睡中 · 短按电源键开机	Deep sleep · Press power to wake	ディープスリープ中 · 電源ボタンを短く押して起動	깊은 절전 중 · 전원 버튼을 짧게 눌러 켜기
 添加	Add	追加	추가
+清单给的地址不安全			
+清单读不出来			
 清理一件旧事。	Clear up one old matter.	古い用事をひとつ片づけましょう。	묵은 일을 하나 정리해요.
 清空	Clear	クリア	지우기
 清空最近	Clear recent	履歴を消去	최근 기록 지우기
@@ -706,6 +734,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 空行	Blank lines	空行	빈 줄
 突然的变化会带来真相。	A sudden change will reveal the truth.	突然の変化が真実を明らかにします。	갑작스러운 변화가 진실을 드러내요.
 窄	Narrow	狭い	좁게
+竖屏	Portrait	縦向き	세로
 第 %u 节	Section %u	第%u節	%u절
 第 {n} 个 · 桌面第 {page} 页	No. {n} · Home page {page}	{n} 番目 · ホーム {page} ページ	{n}번째 · 홈 {page}페이지
 第一章	First chapter	最初の章	첫 장
@@ -795,12 +824,14 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 运气起伏，稳住心态。	Luck has its ups and downs. Stay steady.	運には波があります。心を落ち着けて。	운에는 기복이 있어요. 마음을 다잡아요.
 还没填宿主地址	No host address yet	ホストのアドレスが未設定	호스트 주소 없음
 还没有。点下面的“搜索设备”，把遥控器调到配对状态后选它。	None yet. Tap “Search devices” below, put the remote in pairing mode, then select it.	まだありません。下の「機器を検索」をタップし、リモコンをペアリングモードにしてから選んでください。	아직 없어요. 아래 “기기 검색”을 누르고 리모컨을 페어링 모드로 바꾼 뒤 선택하세요.
+还没有书签			
 还没有保存的 Wi-Fi。点右上角的刷新图标搜索附近的网络，点一下输入密码。	No saved Wi-Fi yet. Tap the refresh icon at top right to find nearby networks, then tap one to enter its password.	保存済みの Wi-Fi はまだありません。右上の更新アイコンで近くのネットワークを検索し、タップしてパスワードを入力してください。	저장된 Wi-Fi가 아직 없어요. 오른쪽 위 새로고침 아이콘으로 주변 네트워크를 검색하고, 눌러서 비밀번호를 입력하세요.
 还没有应用。在“设置”里配对宿主后从宿主同步，或者把 .tpk 包放进 TF 卡的 Apps/.inbox 文件夹，再回到桌面就会自动安装。	No apps yet. Pair with a host in Settings and sync from it, or put a .tpk package in the Apps/.inbox folder on the SD card and return to the home screen to install it automatically.	アプリがまだありません。「設定」でホストとペアリングして同期するか、.tpk パッケージをSDカードの Apps/.inbox フォルダに入れてホームに戻ると、自動でインストールされます。	아직 앱이 없어요. “설정”에서 호스트와 페어링해 동기화하거나, .tpk 패키지를 SD 카드의 Apps/.inbox 폴더에 넣고 홈 화면으로 돌아오면 자동으로 설치돼요.
 还没有最近用过的应用。	No recently used apps yet.	最近使ったアプリはまだありません。	최근에 사용한 앱이 아직 없어요.
 这一章读不出来（%s）	Can't read this chapter (%s)	この章を読み込めません（%s）	이 장을 읽을 수 없어요 (%s)
 这一页解不开	Can't decode this page	このページをデコードできません	이 페이지를 디코딩할 수 없어요
 这个文件夹里没有图片	No pictures in this folder	このフォルダに画像はありません	이 폴더에 사진이 없어요
+这个方向排不下	Doesn't fit this way	この向きでは収まりません	이 방향에서는 들어가지 않아요
 这个目录现在不收文件	This folder isn't accepting files now	このフォルダは現在ファイルを受け付けていません	이 폴더는 지금 파일을 받지 않아요
 这张图删不掉	Couldn't delete this image	この画像を削除できません	이 이미지를 삭제할 수 없어요
 这张图存不进 TF 卡	Couldn't save this image to the SD card	この画像をSDカードに保存できません	이 이미지를 SD 카드에 저장할 수 없어요
@@ -808,11 +839,13 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 这本书里没有内容	This book has no content	この本には内容がありません	이 책에 내용이 없어요
 进展慢了点，别着急。	Progress is slow. Don't worry.	進みは遅めですが、焦らずに。	진행이 조금 느려요. 조급해하지 마요.
 连 GitHub 查最新固件，要先连上 Wi-Fi。只查不装，固件请到网页上刷。	Checks GitHub for the latest firmware; needs Wi-Fi. Only checks, doesn’t install; flash firmware from the web page.	GitHub で最新ファームウェアを確認します（Wi-Fi 接続が必要）。確認のみでインストールはしません。書き込みはウェブページで行ってください。	GitHub에서 최신 펌웨어를 확인해요 (Wi-Fi 연결 필요). 확인만 하고 설치는 하지 않아요. 펌웨어는 웹페이지에서 설치하세요.
+连上 Wi-Fi 后先比版本，新的就下到备用区、校验通过再切过去；不用连电脑。			
 连上了 Wi-Fi 但没拿到地址	Connected to Wi-Fi but got no IP address	Wi-Fiに接続しましたが、IPアドレスを取得できません	Wi-Fi에 연결됐지만 IP 주소를 받지 못했어요
 连不上 GitHub，稍后再试	Can't reach GitHub. Try again later	GitHubに接続できません。後でもう一度お試しください	GitHub에 연결할 수 없어요. 잠시 후 다시 시도하세요
 连不上 Wi-Fi（密码不对或信号太弱）	Can't connect to Wi-Fi (wrong password or weak signal)	Wi-Fiに接続できません（パスワードが違うか電波が弱い）	Wi-Fi에 연결할 수 없어요 (비밀번호 오류 또는 약한 신호)
 连不上 Wi-Fi，改开设备热点…	Can't connect to Wi-Fi. Starting device hotspot…	Wi-Fiに接続できません。デバイスのホットスポットを開始します…	Wi-Fi에 연결할 수 없어요. 기기 핫스팟을 켜는 중…
 连不上宿主	Can't reach host	ホストに接続できません	호스트에 연결할 수 없어요
+连不上更新镜像			
 连不上，再试一次	Can’t connect. Try again	接続できません。もう一度お試しください	연결할 수 없어요. 다시 시도하세요
 连不上：%s	Can't connect: %s	接続できません：%s	연결할 수 없어요: %s
 连接	Connect	接続	연결
@@ -842,6 +875,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 重启后换成新字体。	The new font applies after a restart.	再起動すると新しいフォントになります。	다시 시작하면 새 글꼴이 적용돼요.
 重复图片 · 点击查看	Repeated image · tap to view	重複画像 · タップで表示	중복 이미지 · 눌러서 보기
 重新提起兴趣，接受邀请。	Your interest returns. Accept the invitation.	興味を取り戻し、誘いに応じましょう。	다시 흥미를 찾고 초대를 받아들여요.
+重试			
 锁屏上显示今天的塔罗牌，每天一张	Show today’s tarot card on the lock screen, one per day	ロック画面に今日のタロットカードを1日1枚表示	잠금 화면에 오늘의 타로 카드를 하루 한 장 표시
 锁屏不用壁纸了	Lock screen wallpaper removed	ロック画面の壁紙をなしにしました	잠금 화면 배경을 없앴어요
 锁屏后拿起设备就亮屏，放着不动不会醒	Wakes when you pick it up while locked; stays asleep when left still	ロック中に持ち上げると復帰し、置いたままなら復帰しません	잠금 중 기기를 들면 켜지고, 가만히 두면 깨지 않아요
@@ -850,6 +884,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 锁屏时	When locked	ロック時	잠금 시
 锁屏时{mode}	On lock: {mode}	ロック時：{mode}	잠금 시: {mode}
 锁屏时自动熄灭，唤醒后恢复。	Turns off when locked and back on when woken.	ロック時に消灯し、復帰すると元に戻ります。	잠그면 꺼지고 깨우면 다시 켜져요.
+镜像本身不对			
 长久的积累带来安稳。	Long-term saving brings security.	長年の積み重ねが安定をもたらします。	오랜 축적이 안정을 가져와요.
 长按电源键约 1 秒开机	Hold the power button about 1 s to turn on	電源ボタンを約1秒長押しで起動	전원 버튼을 약 1초 눌러 켜기
 闹钟、计时、游戏等应用发出的声音	Sounds from alarm, timer, game and other apps	アラーム、タイマー、ゲームなどのアプリの音	알람, 타이머, 게임 등 앱에서 나는 소리

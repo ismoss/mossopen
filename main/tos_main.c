@@ -69,6 +69,22 @@ static const char* TAG = "tos";
 #define SWIPE_PX 100
 #define TAP_SLOP 40
 
+// 阅读横屏时触摸报点仍是竖屏逻辑坐标，先换算到横屏逻辑；屏下三键条（按竖屏坐标）不换算。
+// In landscape reading, touch reports are still portrait-logical; map them into the landscape grid. The key strip
+// below the screen keeps portrait coordinates and is not mapped.
+static void map_touch_landscape(uint16_t* x, uint16_t* y) {
+    const enum EpdRotation r = epd_get_rotation();
+    if (r == EPD_ROT_LANDSCAPE) {
+        const int hx = *y, hy = epd_height() - 1 - (int)*x;
+        *x = (uint16_t)hx;
+        *y = (uint16_t)hy;
+    } else if (r == EPD_ROT_INVERTED_LANDSCAPE) {
+        const int hx = epd_width() - 1 - (int)*y, hy = (int)*x;
+        *x = (uint16_t)hx;
+        *y = (uint16_t)hy;
+    }
+}
+
 // 内置应用只有桌面；其他应用装在 TF 卡 Apps/ 下。/ The launcher is the only built-in app; others are installed under
 // Apps/ on the TF card.
 extern const char launcher_js[] asm("_binary_launcher_js_start");
@@ -1020,20 +1036,24 @@ static void ui_run(void) {
             if (t.touched && !down) {
                 down = true;
                 touch_click(power.touch_sound);
-                x0 = lx = t.x;
-                y0 = ly = t.y;
                 const int k = tos_board_key_hit(t.x, t.y);
                 on_key_strip = k >= 0;
+                uint16_t ux = t.x, uy = t.y;
+                if (!on_key_strip) map_touch_landscape(&ux, &uy);
+                x0 = lx = ux;
+                y0 = ly = uy;
                 key_down = k;
                 key_down_ms = now;
                 key_held = false;
                 // 中键等松手（短按 Home）或按满 0.5 秒（整屏刷新）。/ The middle key waits for the release (Home)
                 // or a 0.5 s hold (full refresh).
                 if (on_key_strip && k != TOS_KEY_HOME) on_key(k);
-                else if (!on_key_strip) present(tos_ui_press(t.x, t.y));
+                else if (!on_key_strip) present(tos_ui_press(ux, uy));
             } else if (t.touched) {
-                lx = t.x;
-                ly = t.y;
+                uint16_t ux = t.x, uy = t.y;
+                if (!on_key_strip) map_touch_landscape(&ux, &uy);
+                lx = ux;
+                ly = uy;
             } else if (down) {
                 down = false;
                 if (on_key_strip && key_down == TOS_KEY_HOME && !key_held) to_launcher(NULL);

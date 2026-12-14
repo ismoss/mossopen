@@ -56,6 +56,7 @@
 #include "esp_timer.h"
 #include "zip_reader.h"
 #include "tos_i18n.h"
+#include "tos_read_marks.h"
 #include "tos_ui_priv.h"
 #include "ttf_font.h"
 
@@ -65,12 +66,59 @@ static const char* TAG = "tos_read";
 #define W tui_w()
 #define H tui_h()
 
+/* ---- 阅读方向 / Reading orientation ---- */
+
+// 阅读方向不随书：竖屏、横屏·右、横屏·左三档，存在卡上，下次打开沿用。
+// Reading orientation is global, not per book: portrait, landscape right and landscape left, kept on the card.
+#define ROT_FILE "/sdcard/TreaderOS/reader.rot"
+static int s_rot = EPD_ROT_INVERTED_PORTRAIT;
+
+static bool rot_is_landscape(int rot) {
+    return rot == EPD_ROT_LANDSCAPE || rot == EPD_ROT_INVERTED_LANDSCAPE;
+}
+
+static const char* rot_name(int rot) {
+    switch (rot) {
+        case EPD_ROT_INVERTED_LANDSCAPE: return T("横屏右");
+        case EPD_ROT_LANDSCAPE: return T("横屏左");
+        default: return T("竖屏");
+    }
+}
+
+static void rot_load(void) {
+    s_rot = EPD_ROT_INVERTED_PORTRAIT;
+    FILE* f = fopen(ROT_FILE, "rb");
+    if (!f) return;
+    const int v = fgetc(f);
+    fclose(f);
+    if (v == EPD_ROT_INVERTED_LANDSCAPE || v == EPD_ROT_LANDSCAPE) s_rot = v;
+}
+
+static void rot_save(void) {
+    FILE* f = fopen(ROT_FILE, "wb");
+    if (!f) return;
+    fputc(s_rot, f);
+    fclose(f);
+}
+
+// UI 的宽高跟着面板旋转走；正文重排必须在改完宽高之后。
+// The UI width/height follow the panel rotation; body re-layout must happen after the sizes change.
+static void rot_dims(void) {
+    tos_ui_init(tui_fb(), epd_rotated_display_width(), epd_rotated_display_height());
+}
+
+static void rot_restore_portrait(void) {
+    s_rot = EPD_ROT_INVERTED_PORTRAIT;
+    epd_set_rotation(EPD_ROT_INVERTED_PORTRAIT);
+    rot_dims();
+}
+
 #define PX_MIN 28
 #define PX_MAX 72   // 和 Treader 一样大 / As large as Treader's
 #define TOC_ROWS 12
 #define SETTLE_EVERY 10   // 翻这么多页整屏 GC16 一次清残影 / A full GC16 every this many turns to clear ghosting
 
-typedef enum { V_PAGE, V_BAR, V_TOC, V_MENU, V_DELETE, V_TYPESET } view_t;
+typedef enum { V_PAGE, V_BAR, V_TOC, V_MENU, V_DELETE, V_TYPESET, V_MARKS } view_t;
 
 /* ---- 排版样式（照 Treader）/ Typesetting style (after Treader) ---- */
 
@@ -181,6 +229,7 @@ void tos_ui_read_index_forget(const char* book) {
     char name[96];
     idx_name(book, name, sizeof(name));
     remove(name);
+    tos_read_marks_forget(book);
 }
 
 void tos_ui_read_index_sweep(void) { idx_prune(); }
@@ -246,6 +295,11 @@ static struct {
     int action;            // 退出时：-1 上一话 1 下一话 0 普通返回 / On exit: -1 previous, 1 next, 0 plain back
     char save_dir[400];    // 存图目录，空就不显示“存图” / Save folder; empty hides "存图"
     bool saved;            // 这一页已经存过 / This page has been saved
+    // 书签 / Bookmarks
+    tos_read_mark_t marks[TOS_READ_MARKS_MAX];
+    int nmarks;
+    int mark_first;
+    char book[400];        // 当前书路径，书签文件按它命名 / Open book path; names its bookmark file
 } R;
 
 // 书名和页码在顶上一条，底下只留一道细进度线；正文的高度和以前一样（只是整体往下挪），分页位置不变。/ The title and
@@ -255,6 +309,21 @@ static int footer_h(void) { return S(56); }
 static EpdRect body_rect(void) {
     const int m = MARGIN_PX[s_style[2]];
     return (EpdRect){m, footer_h() + 8, W - 2 * m, H - footer_h() - 8 - 24};
+}
+
+/* ---- 书签 / Bookmarks ---- */
+
+// 把这一页的起始位置记成一条书签（这一页已经有就不重复）并存盘。/ Record this page's start as a bookmark (not twice
+// for the same page) and save it.
+static bool marks_add(void) {
+    const size_t off = book_layout_page_start_offset(R.page);
+    for (int i = 0; i < R.nmarks; i++)
+        if (R.marks[i].chapter == (uint32_t)R.chapter && R.marks[i].offset == (uint32_t)off) return false;
+    if (R.nmarks >= TOS_READ_MARKS_MAX) return false;
+    R.marks[R.nmarks].chapter = (uint32_t)R.chapter;
+    R.marks[R.nmarks].offset = (uint32_t)off;
+    R.nmarks++;
+    return tos_read_marks_save(R.book, R.marks, R.nmarks);
 }
 
 /* ---- 插图 / Inline pictures ---- */
@@ -431,6 +500,34 @@ static bool load_chapter(size_t chapter, size_t offset, bool last) {
         snprintf(R.title, sizeof(R.title), T("第 %u 节"), (unsigned)chapter + 1);
     R.moved = true;
     return true;
+}
+
+// 换一个阅读方向：按当前页起始位置重排并回到同一页；新方向排不下就回旧方向。
+// Switch the reading orientation: re-layout from the current page start and stay on that page; fall back when it
+// does not fit.
+static tread_result_t rot_step(bool* settle) {
+    const int prev = s_rot;
+    const int next = prev == EPD_ROT_INVERTED_PORTRAIT ? EPD_ROT_INVERTED_LANDSCAPE
+                     : prev == EPD_ROT_INVERTED_LANDSCAPE ? EPD_ROT_LANDSCAPE
+                                                           : EPD_ROT_INVERTED_PORTRAIT;
+    const size_t off = R.on && !R.comic ? book_layout_page_start_offset(R.page) : 0;
+    s_rot = next;
+    epd_set_rotation((enum EpdRotation)next);
+    rot_dims();
+    pre_drop();
+    if (R.on && !R.comic && !load_chapter(R.chapter, off, false)) {
+        s_rot = prev;
+        epd_set_rotation((enum EpdRotation)prev);
+        rot_dims();
+        (void)load_chapter(R.chapter, off, false);
+        R.note = T("这个方向排不下");
+        tread_draw();
+        return TREAD_REDRAW;
+    }
+    rot_save();
+    tread_draw();
+    if (settle) *settle = true;
+    return TREAD_REDRAW;
 }
 
 /* ---- 后台目录 / Background index ---- */
@@ -855,16 +952,23 @@ int tread_action(void) { return R.action; }
 
 bool tread_open(const char* path, size_t chapter, size_t offset, int px, const char* save_dir) {
     memset(&R, 0, sizeof(R));
+    snprintf(R.book, sizeof(R.book), "%s", path);
     pre_drop();
     R.rtl = s_next_rtl;
     R.has_prev = s_next_prev;
     R.has_next = s_next_next;
     s_next_rtl = s_next_prev = s_next_next = false;
     if (save_dir) snprintf(R.save_dir, sizeof(R.save_dir), "%s", save_dir);
+    // 先应用保存的方向，后面的排版按新宽高算；失败分支统一恢复竖屏。
+    // Apply the saved orientation first so pagination uses the new sizes; failure paths restore portrait.
+    rot_load();
+    epd_set_rotation((enum EpdRotation)s_rot);
+    rot_dims();
     const char* dot = strrchr(path, '.');
     if (dot && (!strcasecmp(dot, ".cbz") || !strcasecmp(dot, ".zip"))) {
         if (!comic_open(path, offset)) {
             comic_free();
+            rot_restore_portrait();
             return false;
         }
         R.on = true;
@@ -876,6 +980,7 @@ bool tread_open(const char* path, size_t chapter, size_t offset, int px, const c
     if (dir || (dot && (!strcasecmp(dot, ".jpg") || !strcasecmp(dot, ".jpeg") || !strcasecmp(dot, ".png")))) {
         if (!picture_open(path, offset)) {
             comic_free();
+            rot_restore_portrait();
             return false;
         }
         R.on = true;
@@ -898,20 +1003,24 @@ bool tread_open(const char* path, size_t chapter, size_t offset, int px, const c
     const int64_t t_index = esp_timer_get_time();
     if (err != ESP_OK) {
         snprintf(R.error, sizeof(R.error), T("打不开这本书（%s）"), esp_err_to_name(err));
+        rot_restore_portrait();
         return false;
     }
     R.chapters = book_chapter_count();
     if (!R.chapters) {
         book_close();
         snprintf(R.error, sizeof(R.error), "%s", T("这本书里没有内容"));
+        rot_restore_portrait();
         return false;
     }
     if (chapter >= R.chapters) chapter = 0, offset = 0;
     if (!load_chapter(chapter, offset, false)) {
         book_close();
+        rot_restore_portrait();
         return false;
     }
     R.on = true;
+    R.nmarks = tos_read_marks_load(R.book, R.marks, TOS_READ_MARKS_MAX);
     ESP_LOGI(TAG, "open %s: %u chapters, chapter %u page %u (index %lld ms, first page %lld ms)", path,
              (unsigned)R.chapters, (unsigned)R.chapter, (unsigned)R.page, (long long)((t_index - t_open) / 1000),
              (long long)((esp_timer_get_time() - t_index) / 1000));
@@ -954,6 +1063,9 @@ void tread_position(size_t* chapter, size_t* offset, int* pct, int* px) {
 void tread_close(void) {
     if (!R.on) return;
     R.on = false;
+    // 阅读页退出一律回竖屏，随后由应用/桌面按竖屏重绘。
+    // Leaving the reader always returns to portrait; the app/launcher redraws at that size.
+    rot_restore_portrait();
     pre_free();   // 备用缓冲区只在阅读页开着时有 / The spare buffer lives only while the reader is open
     if (R.comic) {
         comic_free();
@@ -1009,6 +1121,13 @@ static EpdRect tool_btn(int i) {
     const int gap = S(14), w = (W - 64 - 3 * gap) / 4;
     return (EpdRect){32 + i * (w + gap), b.y + S(110), w, S(72)};
 }
+static EpdRect mark_btn(void) { return (EpdRect){W - 32 - S(120), S(30), S(120), S(56)}; }
+// 方向按钮：漫画没有书签，方向按钮就占最右；书里排在书签左边。
+// Orientation button: comics have no bookmark button, so it takes the right edge; in books it sits left of it.
+static EpdRect rot_btn(void) {
+    if (R.comic) return mark_btn();
+    return (EpdRect){W - 32 - S(120) - S(12) - S(120), S(30), S(120), S(56)};
+}
 
 static void draw_bar(void) {
     const EpdRect t = bar_top(), b = bar_bottom();
@@ -1019,9 +1138,22 @@ static void draw_bar(void) {
     char buf[160];
     tui_bold(true);
     const int x = back.x + back.width + S(4);
-    tui_text(x, S(36), S(36), tui_fit(R.title, S(36), W - 32 - x, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT, TUI_BLACK,
+    const int tw = W - 32 - x - S(16) - S(120) - (R.comic ? 0 : S(12) + S(120));
+    tui_text(x, S(36), S(36), tui_fit(R.title, S(36), tw, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT, TUI_BLACK,
              TUI_WHITE, false);
     tui_bold(false);
+    {
+        const EpdRect r = rot_btn();
+        tui_stroke_round(r, r.height / 2, S(2), TUI_BLACK, TUI_WHITE);
+        tui_text(r.x + r.width / 2, r.y + (r.height - S(24)) / 2, S(24), rot_name(s_rot), EPD_DRAW_ALIGN_CENTER,
+                 TUI_BLACK, TUI_WHITE, true);
+    }
+    if (!R.comic) {
+        const EpdRect m = mark_btn();
+        tui_stroke_round(m, m.height / 2, S(2), TUI_BLACK, TUI_WHITE);
+        tui_text(m.x + m.width / 2, m.y + (m.height - S(28)) / 2, S(26), T("书签"), EPD_DRAW_ALIGN_CENTER, TUI_BLACK,
+                 TUI_WHITE, true);
+    }
     tui_fill(b, TUI_WHITE);
     tui_fill((EpdRect){0, b.y, W, 2}, TUI_LINE);
     // 两行之间一道细线；按钮不描边，只写字（单色 Material 风格）。/ A hairline between the two rows; buttons are
@@ -1095,13 +1227,23 @@ static void draw_bar(void) {
 
 /* ---- 排版面板 / Typesetting panel ---- */
 
-static int ts_row_h(void) { return S(84); }
+// 排版面板按屏高收缩：竖屏还是 84，横屏按可用高度均分，避免面板超出屏幕。
+// The typesetting panel shrinks with the screen: 84 in portrait, shared evenly in landscape so it never overflows.
+static int ts_row_h(void) {
+    const int avail = H - S(130) - S(110);
+    const int h = avail / TYPESET_ROWS;
+    return h < S(84) ? (h > 1 ? h : 1) : S(84);
+}
+static int ts_pill_h(void) {
+    const int h = ts_row_h() - S(16);
+    return h > S(30) ? h : S(30);
+}
 static EpdRect ts_panel(void) { return (EpdRect){0, H - S(130) - TYPESET_ROWS * ts_row_h() - S(110), W, TYPESET_ROWS * ts_row_h() + S(110)}; }
 static int ts_choices(int row) { return row < 3 ? 3 : 2; }
 static EpdRect ts_pill(int row, int opt) {
     const EpdRect p = ts_panel();
     const int n = ts_choices(row), gap = S(12), x0 = S(200), w = (W - 32 - x0 - gap * (n - 1)) / n;
-    return (EpdRect){x0 + opt * (w + gap), p.y + S(96) + row * ts_row_h(), w, S(60)};
+    return (EpdRect){x0 + opt * (w + gap), p.y + S(96) + row * ts_row_h(), w, ts_pill_h()};
 }
 static EpdRect ts_done(void) {
     const EpdRect p = ts_panel();
@@ -1189,6 +1331,55 @@ static void draw_toc(void) {
     tui_text(W / 2, py + S(40), S(28), pager, EPD_DRAW_ALIGN_CENTER, TUI_BLACK, TUI_WHITE, true);
 }
 
+/* ---- 书签列表 / Bookmark list ---- */
+
+static EpdRect mark_add_rect(void) {
+    const int w = ttf_text_width_px(S(26), T("加书签")) + S(40);
+    return (EpdRect){W - 32 - w, S(30), w, S(56)};
+}
+static EpdRect mark_del_rect(int i) {
+    const int rh = toc_row_h();
+    const int w = ttf_text_width_px(S(24), T("删除")) + S(24);
+    return (EpdRect){W - 32 - w, S(110) + i * rh + (rh - S(44)) / 2, w, S(44)};
+}
+
+static void draw_marks(void) {
+    tui_fill((EpdRect){0, 0, W, H}, TUI_WHITE);
+    const EpdRect back = tui_back_rect();
+    tui_chevron(back.x + S(24), S(30) + back.height / 2, S(36), -1, S(4), TUI_BLACK);
+    tui_bold(true);
+    tui_text(back.x + back.width + S(4), S(36), S(36), T("书签"), EPD_DRAW_ALIGN_LEFT, TUI_BLACK, TUI_WHITE, false);
+    tui_bold(false);
+    const EpdRect a = mark_add_rect();
+    tui_stroke_round(a, a.height / 2, S(2), TUI_BLACK, TUI_WHITE);
+    tui_text(a.x + a.width / 2, a.y + (a.height - S(28)) / 2, S(26), T("加书签"), EPD_DRAW_ALIGN_CENTER, TUI_BLACK,
+             TUI_WHITE, true);
+    if (!R.nmarks) {
+        tui_text(W / 2, H / 2 - S(20), S(30), T("还没有书签"), EPD_DRAW_ALIGN_CENTER, TUI_GRAY, TUI_WHITE, false);
+        return;
+    }
+    const int rh = toc_row_h(), top = S(110);
+    char title[96], buf[160];
+    for (int i = 0; i < TOC_ROWS && R.mark_first + i < R.nmarks; i++) {
+        const tos_read_mark_t* m = &R.marks[R.mark_first + i];
+        if (book_chapter_title(m->chapter, title, sizeof(title)) != ESP_OK || !title[0])
+            snprintf(title, sizeof(title), T("第 %u 节"), (unsigned)m->chapter + 1);
+        const int y = top + i * rh;
+        tui_text(32, y + (rh - S(30)) / 2, S(30), tui_fit(title, S(30), W - 64 - S(120), buf, sizeof(buf)),
+                 EPD_DRAW_ALIGN_LEFT, TUI_BLACK, TUI_WHITE, false);
+        const EpdRect d = mark_del_rect(i);
+        tui_text(d.x + d.width / 2, d.y + (d.height - S(24)) / 2, S(24), T("删除"), EPD_DRAW_ALIGN_CENTER, TUI_GRAY,
+                 TUI_WHITE, false);
+        tui_fill((EpdRect){32, y + rh - 1, W - 64, 1}, TUI_LINE);
+    }
+    char pager[32];
+    snprintf(pager, sizeof(pager), "%d / %d", R.mark_first / TOC_ROWS + 1, (R.nmarks + TOC_ROWS - 1) / TOC_ROWS);
+    const int py = H - S(110);
+    tui_chevron(32 + S(40), py + S(55), S(28), -1, S(4), R.mark_first > 0 ? TUI_BLACK : TUI_LINE);
+    tui_chevron(W - 32 - S(40), py + S(55), S(28), 1, S(4), R.mark_first + TOC_ROWS < R.nmarks ? TUI_BLACK : TUI_LINE);
+    tui_text(W / 2, py + S(40), S(28), pager, EPD_DRAW_ALIGN_CENTER, TUI_BLACK, TUI_WHITE, true);
+}
+
 // 按住图片的菜单（取消 / 删除 / 设为壁纸）和删除确认（取消 / 删除），都从底部弹出。/ The hold menu (cancel / delete /
 // set as wallpaper) and the delete confirmation (cancel / delete), both rising from the bottom.
 static int panel_buttons(void) { return R.view == V_MENU ? 3 : 2; }
@@ -1236,6 +1427,11 @@ static void draw_note(const char* s) {
 void tread_draw(void) {
     if (R.view == V_TOC) {
         draw_toc();
+        return;
+    }
+    if (R.view == V_MARKS) {
+        draw_marks();
+        if (R.note) draw_note(R.note);
         return;
     }
     if (pre_take()) {
@@ -1437,6 +1633,7 @@ static void set_px(int px) {
 
 tread_result_t tread_back(void) {
     if (R.view == V_PAGE) return TREAD_EXIT;
+    if (R.view == V_MARKS) R.note = NULL;
     R.view = V_PAGE;
     tread_draw();
     return TREAD_REDRAW;
@@ -1514,9 +1711,60 @@ tread_result_t tread_tap(int x, int y, bool* settle) {
         tread_draw();
         return TREAD_REDRAW;
     }
+    if (R.view == V_MARKS) {
+        if (y < S(110)) {
+            if (x < W / 3) {
+                R.note = NULL;
+                R.view = V_PAGE;
+                tread_draw();
+                return TREAD_REDRAW;
+            }
+            if (in_rect(mark_add_rect(), x, y)) {
+                R.note = marks_add() ? T("已加书签") : T("书签已满或加不上");
+                tread_draw();
+                return TREAD_REDRAW;
+            }
+            return TREAD_NONE;
+        }
+        if (y >= H - S(110)) {
+            const int step = x < W / 2 ? -TOC_ROWS : TOC_ROWS;
+            const int next = R.mark_first + step;
+            if (next < 0 || next >= R.nmarks) return TREAD_NONE;
+            R.mark_first = next;
+            R.note = NULL;
+            draw_marks();
+            return TREAD_REDRAW;
+        }
+        const int i = (y - S(110)) / toc_row_h();
+        const int k = R.mark_first + i;
+        if (i < 0 || i >= TOC_ROWS || k >= R.nmarks) return TREAD_NONE;
+        if (in_rect(mark_del_rect(i), x, y)) {
+            memmove(&R.marks[k], &R.marks[k + 1], (size_t)(R.nmarks - k - 1) * sizeof(R.marks[0]));
+            R.nmarks--;
+            if (R.mark_first >= R.nmarks) R.mark_first = R.nmarks > 0 ? (R.nmarks - 1) / TOC_ROWS * TOC_ROWS : 0;
+            tos_read_marks_save(R.book, R.marks, R.nmarks);
+            R.note = T("已删书签");
+            tread_draw();
+            return TREAD_REDRAW;
+        }
+        if (!load_chapter(R.marks[k].chapter, R.marks[k].offset, false)) return TREAD_NONE;
+        R.note = NULL;
+        R.view = V_PAGE;
+        *settle = true;
+        tread_draw();
+        return TREAD_REDRAW;
+    }
     if (R.view == V_BAR) {
         if (in_rect(bar_top(), x, y)) {
             if (x < W / 3) return TREAD_EXIT;
+            if (in_rect(rot_btn(), x, y)) return rot_step(settle);
+            if (!R.comic && in_rect(mark_btn(), x, y)) {
+                R.view = V_MARKS;
+                R.mark_first = 0;
+                R.note = NULL;
+                tread_draw();
+                return TREAD_REDRAW;
+            }
             return TREAD_NONE;
         }
         if (in_rect(bar_bottom(), x, y)) {
