@@ -110,6 +110,30 @@ static const char* qidian_host(const char* path) {
     if (strstr(path, "/call/cover")) return "{\"result\":{\"blob\":null}}";
     return NULL;
 }
+// 阅读（书源应用）用的宿主回答：搜索（两本，一本三个书源，一个书源出错）、书的详情、书源概况、上传链接。/ Host answers
+// for Legado (the book-source app): a search (two books, one in three sources, one source failing), book details, the
+// source overview and an upload link.
+static const char* legado_host(const char* path) {
+    if (strstr(path, "/call/searchStart")) return "{\"result\":{\"job\":\"j1\",\"total\":5}}";
+    if (strstr(path, "/call/searchPoll"))
+        return "{\"result\":{\"done\":true,\"finished\":5,\"total\":5,\"items\":["
+               "{\"name\":\"山海行记\",\"author\":\"作者甲\",\"n\":3,\"lastChapter\":\"第一千七百章 归来\",\"kind\":\"仙侠\",\"srcs\":["
+               "{\"sid\":\"https://a.test\",\"sname\":\"甲站\",\"bookUrl\":\"https://a.test/b/1\",\"lastChapter\":\"第一千七百章 归来\"},"
+               "{\"sid\":\"https://b.test\",\"sname\":\"乙站\",\"bookUrl\":\"https://b.test/b/1\",\"lastChapter\":\"第一千六百九十九章\"},"
+               "{\"sid\":\"https://c.test\",\"sname\":\"丙接口\",\"bookUrl\":\"https://c.test/b/1\",\"lastChapter\":\"第一千七百章 归来\"}]},"
+               "{\"name\":\"夜行人\",\"author\":\"作者丙\",\"n\":1,\"lastChapter\":\"完本感言\",\"srcs\":["
+               "{\"sid\":\"https://a.test\",\"sname\":\"甲站\",\"bookUrl\":\"https://a.test/b/2\"}]}],"
+               "\"errors\":[{\"name\":\"丁站\",\"sid\":\"https://d.test\",\"why\":\"网站 d.test 超过 15 秒没回应\"}]}}";
+    if (strstr(path, "/call/detail"))
+        return "{\"result\":{\"state\":\"done\",\"info\":{\"chapters\":1700,\"vip\":0,\"first\":\"第一章 出山\",\"lastChapter\":\"第一千七百章 归来\","
+               "\"kind\":\"仙侠\",\"wordCount\":\"512万字\",\"updateTime\":\"2026-12-01\",\"intro\":\"少年离开山村，沿着一张旧地图走遍山海。\"}}}";
+    if (strstr(path, "/call/sources"))
+        return "{\"result\":{\"total\":42,\"enabled\":38,\"ok\":30,\"partial\":8,\"bad\":4,\"groups\":["
+               "{\"name\":\"网页\",\"n\":25,\"on\":24},{\"name\":\"接口\",\"n\":12,\"on\":12},{\"name\":\"未分组\",\"n\":5,\"on\":2}]}}";
+    if (strstr(path, "/call/uploadLink")) return "{\"result\":{\"url\":\"http://192.168.1.20:8090/v1/apps/legado.books/up/abc\"}}";
+    if (strstr(path, "/call/cover")) return "{\"result\":{\"blob\":null}}";
+    return NULL;
+}
 // 查最新固件的回答：0.0.12，发布说明里带 0.0.12、0.0.11、0.0.10 三段更新记录。/ The latest-firmware answer: 0.0.12,
 // with changelog sections 0.0.12, 0.0.11 and 0.0.10 in its notes.
 static const char* release_newer(const char* path) {
@@ -264,6 +288,28 @@ static const char* dqd_host(const char* path) {
     if (strstr(path, "/call/comments"))
         return "{\"result\":{\"total\":13,\"list\":[{\"u\":\"蓝军球迷\",\"n\":25,\"t\":\"12-02 15:03\",\"c\":\"状态回来了，下一场继续首发吧\"},"
                "{\"u\":\"太妃糖\",\"n\":4,\"t\":\"12-02 15:20\",\"c\":\"德比踢得不错，跑动很积极。\\n希望别再出状况了\"}]}}";
+    if (strstr(path, "/call/thumb")) return "{\"result\":{\"blob\":null}}";
+    return NULL;
+}
+// 少数派用的宿主回答：几个分类、一页文章（一篇 Matrix）、一篇纯文字正文和热门评论。/ Host answers for sspai: a few
+// tabs, one page of articles (one from Matrix), a text-only body and hot comments.
+static const char* sspai_host(const char* path) {
+    if (strstr(path, "/call/tabs"))
+        return "{\"result\":{\"tabs\":[{\"id\":\"index\",\"name\":\"推荐\"},{\"id\":\"matrix\",\"name\":\"Matrix\"},"
+               "{\"id\":\"tag:派早报\",\"name\":\"派早报\"},{\"id\":\"tag:应用推荐\",\"name\":\"应用推荐\"},"
+               "{\"id\":\"tag:效率工具\",\"name\":\"效率工具\"}]}}";
+    if (strstr(path, "/call/list"))
+        return "{\"result\":{\"items\":[{\"id\":\"120643\",\"title\":\"派早报：民航局将充电宝 3C 要求扩大到境内始发国际航班\","
+               "\"author\":\"少数派编辑部\",\"time\":\"2026-12-14 07:31\",\"comments\":58,\"likes\":18,\"matrix\":false,\"img\":\"\"},"
+               "{\"id\":\"118271\",\"title\":\"我们购买的设备，真的属于我们吗？\",\"author\":\"纳兰音韵\",\"time\":\"2026-12-13 10:48\","
+               "\"comments\":13,\"likes\":39,\"matrix\":true,\"img\":\"\"}],\"next\":20}}";
+    if (strstr(path, "/call/article"))
+        return "{\"result\":{\"state\":\"done\",\"text\":true,\"title\":\"派早报：民航局将充电宝 3C 要求扩大到境内始发国际航班\",\"body\":["
+               "\"【民航局将充电宝 3C 要求扩大到境内始发国际航班】\","
+               "\"新规拟将 3C 认证管控从境内航班扩至境内始发的国际（地区）航班。\","
+               "\"【一款新手机发布】\",\"测试用的第二条正文。\"]}}";
+    if (strstr(path, "/call/comments"))
+        return "{\"result\":{\"total\":1,\"hot\":true,\"list\":[{\"u\":\"BlueFish\",\"n\":3,\"t\":\"12-14 10:02\",\"c\":\"测试用的一条热门评论\"}]}}";
     if (strstr(path, "/call/thumb")) return "{\"result\":{\"blob\":null}}";
     return NULL;
 }
@@ -597,6 +643,18 @@ static void settle_net(void) {
         tos_js_tick();
         pump();
     }
+}
+
+// 等到屏幕上出现这段文字（应用用 setTimeout 隔几秒问一次宿主）。/ Wait until this text shows (apps ask the host every few
+// seconds with setTimeout).
+static bool wait_text(const char* text, int ms) {
+    int x, y;
+    for (int t = 0; t < ms; t += 50) {
+        settle_net();
+        if (tos_ui_find_text(text, &x, &y)) return true;
+        usleep(50 * 1000);
+    }
+    return false;
 }
 
 // 在屏幕上某一点点一下（阅读页用）。/ Tap one point on the screen (for the reading page).
@@ -2280,6 +2338,96 @@ int main(int argc, char** argv) {
         check("cancelling the search keeps the shelf", on("qidian.books") && !tos_ui_kbd_active());
     }
 
+    // 阅读（书源应用）：空书架、搜索（键盘）、合并后的结果和出错的书源、详情（书源、章节、简介）、选书源、书源概况、
+    // 手机上传的二维码。/ Legado (the book-source app): the empty shelf, search (keyboard), merged results and failed
+    // sources, details (source, chapters, intro), picking a source, the source overview and the phone-upload QR code.
+    {
+        int x, y;
+        put_inbox("legado.books-current.tpk");
+        launcher();
+        open_app("legado.books");
+        settle_net();
+        check("legado opens", on("legado.books"));
+        shot("legado_shelf");
+        {
+            static const char* const want[] = {"搜索", "检查更新", "书源", "列表", "管理书架"};
+            at_scales("legado_shelf", want, 5);
+        }
+        g_net_answer = legado_host;
+        tap_text("搜索");
+        check("legado search asks with the keyboard", tos_ui_kbd_active());
+        type_keys("shanhai\n");
+        pump();
+        check("search results arrive", wait_text("山海行记", 4000));
+        shot("legado_search");
+        check("merged results say how many sources", tos_ui_has_text("3 个书源") && tos_ui_has_text("1 个书源出错"));
+        tap_text("1 个书源出错");
+        shot("legado_errors");
+        check("the failed source says why", tos_ui_has_text("超过 15 秒没回应"));
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        tap_text("山海行记");
+        check("the detail shows the chapters", wait_text("加入书架并下载", 4000));
+        shot("legado_detail");
+        tap_text("书源");
+        pump();
+        shot("legado_pick_source");
+        check("all three sources can be picked", tos_ui_has_text("乙站") && tos_ui_has_text("丙接口"));
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        check("back returns to the shelf", tos_ui_find_text("管理书架", &x, &y));
+        tap_text("书源");
+        check("the source overview shows groups", wait_text("网页", 2000));
+        shot("legado_sources");
+        tap_text("手机上传书源");
+        settle_net();
+        shot("legado_upload");
+        check("the upload page shows how long the code lasts", tos_ui_has_text("30 分钟内有效，只能传一次。"));
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        g_net_answer = NULL;
+        check("back from the sources keeps legado", on("legado.books"));
+    }
+
+    // 少数派：分类、文章卡片（Matrix 标出来）、加载更多、点开一篇纯文字（派早报的小标题）、热门评论的说明、返回。
+    // sspai: tabs, article cards (Matrix marked), load more, a text-only article (the morning brief's subheadings),
+    // the hot-comments note, and back.
+    {
+        int x, y;
+        put_inbox("sspai.posts-current.tpk");
+        launcher();
+        g_net_answer = sspai_host;
+        open_app("sspai.posts");
+        settle_net();
+        settle_net();
+        check("sspai opens", on("sspai.posts"));
+        shot("sspai_list");
+        check("the tabs and article cards show", tos_ui_find_text("Matrix", &x, &y) && tos_ui_has_text("我们购买的设备"));
+        check("a Matrix article is marked and counts show", tos_ui_has_text("2026-12-13 10:48 · Matrix") && tos_ui_has_text("评论 58 · 赞 18"));
+        check("more can be loaded", find_any("加载更多"));
+        while (tos_ui_page() > 0) tos_ui_turn(-1);
+        tap_text("少数派编辑部");
+        settle_net();
+        settle_net();
+        shot("sspai_article");
+        check("a text-only article shows its body with subheadings", tos_ui_has_text("【一款新手机发布】") && tos_ui_find_text("评论 58", &x, &y));
+        tap_text("评论 58");
+        shot("sspai_comments");
+        check("hot comments are listed with a note", tos_ui_has_text("测试用的一条热门评论") && tos_ui_has_text("不登录只看得到热门评论。"));
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        check("back returns to the sspai list", tos_ui_has_text("我们购买的设备"));
+        tos_js_event((tos_event_t){TOS_H_BACK, 0});
+        pump();
+        g_net_answer = NULL;
+    }
+
     // 懂球帝：分类、新闻卡片（视频标出来）、加载更多、点开一篇进等待页、返回。/ Dongqiudi: tabs, news cards (videos
     // marked), load more, opening one into the waiting page, and back.
     {
@@ -3874,6 +4022,106 @@ int main(int argc, char** argv) {
             check("the wallpaper reaches the top and bottom rows (no white bars)", top > W / 4 && bottom > W / 4);
         }
         check("a missing wallpaper falls back", !tos_ui_draw_wallpaper("/sdcard/pictures/none.png"));
+        // 桌面背景（0.0.37 起）：设置 › 显示 › 桌面背景点一张就设上；桌面首页铺满背景，状态栏、底栏留白，图标名字垫白底；
+        // “不用背景”改回白底。/ Desktop background (firmware 0.0.37+): a tap in Settings › Display › 桌面背景 sets it; the
+        // launcher home fills with it, the status and bottom bars stay white and icon names sit on white; "不用背景"
+        // goes back to white.
+        {
+            tap_xy(40, 50);
+            // 桌面今日塔罗新装默认关；先打开它，再设背景：塔罗自动关掉并弹窗说明。/ The launcher tarot is off on a
+            // fresh install; turn it on, then set a background: the tarot turns off with a note.
+            int fx, fy;
+            tap_find("桌面今日塔罗");
+            check("turning the tarot on alone raises no note", !tos_ui_has_dialog());
+            tap_find("桌面背景");
+            shot("desk_list");
+            tap_text("comic-test-1");
+            check("setting a background with the tarot on says the tarot was turned off",
+                  tos_ui_has_dialog() && tos_ui_find_text("知道了", &fx, &fy));
+            shot("desk_clash_set");
+            tap_text("知道了");
+            tos_net_status(&st);
+            check("the desktop background is saved", !strcmp(st.desktop, "测试/comic-test-1.png") && st.desktop_fade == 1);
+            // 有背景时塔罗开关锁住，点了弹窗说不能同时打开。/ With a background the tarot switch is locked and a tap
+            // explains that both cannot be on.
+            tap_xy(40, 50);
+            check("the display page opens without a note", !tos_ui_has_dialog());
+            tap_find("桌面今日塔罗");
+            check("trying to turn the tarot on explains the clash", tos_ui_has_dialog() && tos_ui_find_text("知道了", &fx, &fy));
+            shot("desk_clash_tarot");
+            tap_text("知道了");
+            tap_find("桌面背景");
+            check("setting it builds the desktop cache", access("/sdcard/TreaderOS/desktop.tws", F_OK) == 0);
+            shot("desk_set");
+            launcher();
+            shot("desk_home");
+            int body = 0, status = 0, bar = 0;
+            for (int x = 0; x < W; x++) {
+                body += fb_px(x, H / 2) < 0xE0;
+                status += fb_px(x, 2) < 0xF0;
+                bar += fb_px(x, H - 4) < 0xF0;
+            }
+            check("the launcher home shows the background", body > W / 4);
+            check("the status bar and bottom bar stay white", status == 0 && bar == 0);
+            check("the background sits in memory while the launcher runs", tos_ui_desktop_fb(NULL) != NULL);
+            tos_js_stop();
+            check("stopping the launcher drops the background from memory", tos_ui_desktop_fb(NULL) == NULL);
+            launcher();
+            body = 0;
+            for (int x = 0; x < W; x++) body += fb_px(x, H / 2) < 0xE0;
+            check("the launcher reads the background back when it starts again", body > W / 4);
+            tap_text("设置");
+            tap_text("显示");
+            tap_find("桌面背景");
+            tap_text("当前背景");   // 这一行的“不用背景”胶囊 / The row's "不用背景" pill
+            tos_net_status(&st);
+            check("no background clears it", !st.desktop[0]);
+            launcher();
+            body = 0;
+            for (int x = 0; x < W; x++) body += fb_px(x, H / 2) < 0xE0;
+            check("the launcher home is white again", body < W / 8);
+            // 图多（超过 120 张）时先列文件夹，点进去才是网格；返回回到文件夹列表。/ With many pictures (over 120)
+            // the folders come first and a tap opens that folder's grid; back returns to the folder list.
+            {
+                size_t n = 0;
+                FILE* in = fopen("/sdcard/pictures/测试/comic-test-1.png", "rb");
+                static uint8_t png[1 << 20];
+                if (in) {
+                    n = fread(png, 1, sizeof(png), in);
+                    fclose(in);
+                }
+                mkdir("/sdcard/pictures/多图", 0755);
+                for (int i = 0; i < 125; i++) {
+                    char p[96];
+                    snprintf(p, sizeof(p), "/sdcard/pictures/多图/p-%03d.png", i);
+                    FILE* o = fopen(p, "wb");
+                    if (o) {
+                        fwrite(png, 1, n, o);
+                        fclose(o);
+                    }
+                }
+                tap_text("设置");
+                tap_text("显示");
+                tap_find("桌面背景");
+                shot("desk_folders");
+                check("many pictures list the folders first", tos_ui_find_text("多图", &fx, &fy) && !tos_ui_find_text("comic-test-1", &fx, &fy));
+                tap_text("多图");
+                check("a folder opens its own grid", tos_ui_find_text("p-000", &fx, &fy) && !tos_ui_find_text("comic-test-1", &fx, &fy));
+                shot("desk_folder_grid");
+                tap_xy(40, 50);
+                check("back returns to the folder list", tos_ui_find_text("多图", &fx, &fy));
+                for (int i = 0; i < 125; i++) {
+                    char p[96];
+                    snprintf(p, sizeof(p), "/sdcard/pictures/多图/p-%03d.png", i);
+                    remove(p);
+                }
+                rmdir("/sdcard/pictures/多图");
+                launcher();
+            }
+            tap_text("设置");
+            tap_text("显示");
+            tap_find("锁屏壁纸");
+        }
         // 显示页上壁纸名再长，“锁屏壁纸”几个字也看得见。/ However long the wallpaper name, the display page still
         // shows "锁屏壁纸".
         {
@@ -4174,17 +4422,27 @@ int main(int argc, char** argv) {
         tos_present_t o;
         tos_ui_release(true, &o);
         check("the held press turns no page", tos_ui_read_position().offset == 2);
-        tap_xy(531, 1108);   // 设为壁纸 / Set as wallpaper
+        tap_xy(413, 1108);   // 设为锁屏 / Set as lock wallpaper
         tos_net_status_t st;
         tos_net_status(&st);
         check("set as wallpaper saves it", !strcmp(st.wallpaper, "图库测试/pic-3.png"));
         shot("gallery_wallpaper_set");
+        // 设为桌面（0.0.37 起）：系统存进设置、做好桌面背景缓存。/ Set as desktop (firmware 0.0.37+): the system saves it and
+        // builds the desktop cache.
+        tos_ui_press(W / 2, H / 3);
+        tos_ui_read_hold();
+        tos_ui_release(true, &o);
+        tap_xy(556, 1108);   // 设为桌面 / Set as desktop
+        tos_net_status(&st);
+        check("set as desktop saves it", !strcmp(st.desktop, "图库测试/pic-3.png"));
+        check("set as desktop builds the desktop cache", exists("/sdcard/TreaderOS/desktop.tws"));
+        shot("gallery_desktop_set");
         // 删除：菜单 → 确认 → 删掉第三张、停在第二张；它是壁纸，壁纸跟着清掉。/ Delete: menu, confirm, the third
         // picture goes and the second shows; it was the wallpaper, so the wallpaper clears too.
         tos_ui_press(W / 2, H / 3);
         tos_ui_read_hold();
         tos_ui_release(true, &o);
-        tap_xy(341, 1108);   // 删除 / Delete
+        tap_xy(270, 1108);   // 删除 / Delete
         shot("gallery_delete_confirm");
         check("delete asks first", exists("/sdcard/pictures/图库测试/pic-3.png"));
         tap_xy(485, 1108);   // 确认删除 / Confirm
@@ -4192,12 +4450,13 @@ int main(int argc, char** argv) {
         check("the viewer moves to the remaining picture", tos_ui_read_active() && tos_ui_read_position().offset == 1);
         tos_net_status(&st);
         check("deleting the wallpaper picture clears the wallpaper", !st.wallpaper[0]);
+        check("deleting the desktop picture clears the desktop background", !st.desktop[0]);
         shot("gallery_deleted");
         // 取消删除不删。/ Cancelling a delete keeps the picture.
         tos_ui_press(W / 2, H / 3);
         tos_ui_read_hold();
         tos_ui_release(true, &o);
-        tap_xy(341, 1108);
+        tap_xy(270, 1108);
         tap_xy(199, 1108);   // 取消 / Cancel
         check("cancel keeps the picture", exists("/sdcard/pictures/图库测试/pic-2.png") && tos_ui_read_active());
         tap_xy(W / 2, H / 2);

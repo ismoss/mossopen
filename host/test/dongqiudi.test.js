@@ -188,6 +188,18 @@ test("a text-only article skips the EPUB, and comments are text without IP", asy
   await assert.rejects(dq.comments(ctx, { id: "x" }));
 });
 
+test("per-article comment caches and error notes do not pile up", async () => {
+  const { ctx, kv, files } = makeCtx(fakeDqd());
+  await dq.comments(ctx, { id: "301" });
+  assert.ok(files.has("c_cm301.json"));
+  kv.cms["301"] -= 2 * 86400e3;
+  kv.errors = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [String(i), "x"]));
+  await dq.comments(ctx, { id: "301" });
+  assert.equal(Object.keys(kv.errors).length, 50);
+  // 过期的那份删掉后重新取了一份，记录的时间是新的。/ The stale copy was removed and fetched again with a new time.
+  assert.ok(Date.now() - kv.cms["301"] < 60e3);
+});
+
 test("the hot tab's day groups are read as one list", async () => {
   const { ctx } = makeCtx(fakeDqd());
   const r = await dq.list(ctx, { tab: "104" });

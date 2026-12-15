@@ -58,15 +58,22 @@ typedef struct {
     char last_error[160];   ///< 最近一次联网失败的原因（给人看）/ Last network failure (for people)
     int scale;              ///< config.json 里的显示大小，0 没设 / Display size in config.json, 0 when unset
     char wallpaper[200];    ///< 锁屏壁纸，pictures/ 下的相对路径，空是不用 / Lock wallpaper under pictures/, empty for none
+    char desktop[200];      ///< 桌面背景（0.0.37 起），pictures/ 下的相对路径，空是不用 / Desktop background (firmware 0.0.37+)
+    int desktop_fade;       ///< 桌面背景淡化：0 不淡、1 淡一些、2 很淡（默认 1）/ Background fade: 0 none, 1 lighter, 2 much lighter
     char font[160];         ///< 设置里选的字体：空是没选过（用 fonts/ 里排第一的），"builtin" 内置，否则卡上路径 /
                             ///< The font picked in Settings: empty when never picked (the first in fonts/), "builtin",
                             ///< or a card path
     int lock_idle;          ///< 不碰几分钟自动锁屏，0 从不（没设是 2）/ Minutes idle before an automatic lock, 0 never (2 when unset)
     int lock_mode;          ///< 锁屏：0 浅睡、1 关机、2 深睡 / Locking: 0 light sleep, 1 power off, 2 deep sleep
+    int lock_style;         ///< 锁屏样式：0 阅读票根、1 壁纸锁屏、2 书架拼贴、3 透明 PNG 书封、4 关闭锁屏、5 极简时钟（默认 1）
+                            ///< Lock style: 0 ticket, 1 wallpaper, 2 shelf collage, 3 transparent PNG cover, 4 off, 5 minimal clock (1 by default)
+    int main_refresh;       ///< 主页刷新模式：0 普通、1 快刷、2 水波纹（默认 0）/ Main refresh mode: 0 normal, 1 fast, 2 ripple (0 by default)
     int text_depth;         ///< 文字深浅：0 标准、1 深、2 更深 / Text darkness: 0 standard, 1 dark, 2 darker
     int text_size;          ///< 正文字号：0 小、1 标准、2 大、3 特大（默认 1）/ Body text size: 0 small, 1 standard,
                             ///< 2 large, 3 extra large (1 by default)
     bool pickup_wake;       ///< 浅睡锁屏时拿起就唤醒（默认关）/ Lift to wake from the light-sleep lock (off by default)
+    int wake_presses;       ///< 双击解锁：1 单次、2 双击（默认 1）/ Unlock presses: 1 single, 2 double (1 by default)
+    bool home_full;         ///< 首页强刷：每次回到首页整屏 GC16（默认关）/ Full GC16 refresh when entering the home page (off by default)
     bool time_auto;         ///< 联网时自动校时（默认开）/ Sync the clock when online (on by default)
     int tz;                 ///< 时区序号，见 tos_time.h（默认 0）/ Zone index, see tos_time.h (0 by default)
     bool tarot;             ///< 锁屏显示今日塔罗（默认关）/ Show the daily tarot on the lock screen (off by default)
@@ -75,6 +82,7 @@ typedef struct {
     bool sound;             ///< 应用可以发声（默认开）/ Apps may make sounds (on by default)
     bool touch_sound;       ///< 触摸音（默认关）/ Touch click sound (off by default)
     int volume;             ///< 音量：1 低、2 中、3 高（默认 2）/ Volume: 1 low, 2 medium, 3 high (2 by default)
+    char signature[64];     ///< 状态栏签名，空是不显示 / Status-bar signature, empty for none
     bool frontlight_enabled;
     int frontlight_brightness, frontlight_warmth; ///< 0..100, default 50
 } tos_net_status_t;
@@ -92,13 +100,19 @@ typedef struct {
     bool clear_wifi;
     int scale;   ///< 显示大小百分比，0 不改 / Display size percent, 0 to keep
     const char* wallpaper;   ///< 锁屏壁纸（pictures/ 下的相对路径），NULL 不改，"" 不用 / Lock wallpaper under pictures/; NULL keeps, "" clears
+    const char* desktop;     ///< 桌面背景，NULL 不改，"" 不用 / Desktop background; NULL keeps, "" clears
+    int desktop_fade;        ///< 桌面背景淡化：0 不改，n 存成 n-1（0～2）/ Background fade: 0 keeps, n stores n-1 (0-2)
     const char* font;        ///< 字体："builtin" 或卡上路径，NULL 不改，重启生效 / Font: "builtin" or a card path; NULL keeps; applies on restart
     int lock_idle;           ///< 自动锁屏分钟数：-1 不改，0 从不 / Auto-lock minutes: -1 keeps, 0 never
     int lock_mode;           ///< 锁屏：-1 不改，0 浅睡，1 关机，2 深睡 / Locking: -1 keeps, 0 light, 1 off, 2 deep
+    int lock_style;          ///< 锁屏样式：-1 不改，0–5 照 mossread 的六档 / Lock style: -1 keeps, 0-5 as mossread's six styles
+    int main_refresh;        ///< 主页刷新模式：0 不改，1 普通，2 快刷，3 水波纹 / Main refresh mode: 0 keeps, 1 normal, 2 fast, 3 ripple
     int text_depth;          ///< 文字深浅：0 不改，1 标准，2 深，3 更深（存成 0～2）/ Text darkness: 0 keeps, 1 standard,
                              ///< 2 dark, 3 darker (stored as 0-2)
     int text_size;           ///< 正文字号：0 不改，n 存成 n-1（0～3）/ Body text size: 0 keeps, n stores n-1 (0-3)
     int pickup;              ///< 抬起唤醒：0 不改，1 关，2 开 / Lift to wake: 0 keeps, 1 off, 2 on
+    int wake_presses;        ///< 双击解锁：0 不改，1 单次，2 双击 / Unlock presses: 0 keeps, 1 single, 2 double
+    int home_full;           ///< 首页强刷：0 不改，1 关，2 开 / Home full refresh: 0 keeps, 1 off, 2 on
     int time_auto;           ///< 自动校时：0 不改，1 关，2 开 / Auto time: 0 keeps, 1 off, 2 on
     int tz;                  ///< 时区：0 不改，n 是第 n-1 个 / Zone: 0 keeps, n is zone n-1
     int tarot;               ///< 今日塔罗：0 不改，1 关，2 开 / Daily tarot: 0 keeps, 1 off, 2 on
@@ -107,6 +121,7 @@ typedef struct {
     int sound;               ///< 声音：0 不改，1 关，2 开 / Sound: 0 keeps, 1 off, 2 on
     int touch_sound;         ///< 触摸音：0 不改，1 关，2 开 / Touch sound: 0 keeps, 1 off, 2 on
     int volume;              ///< 音量：0 不改，1 低、2 中、3 高 / Volume: 0 keeps, 1 low, 2 medium, 3 high
+    const char* signature;   ///< 状态栏签名，NULL 不改，"" 清除 / Status-bar signature: NULL keeps, "" clears
     int wifi_always;         ///< Wi-Fi 常开：0 不改，1 关，2 开 / Wi-Fi always on: 0 keeps, 1 off, 2 on
     int frontlight_enabled;   ///< 0 keeps, 1 off, 2 on
     int frontlight_brightness, frontlight_warmth; ///< 0 keeps, n stores n-1 (1..101)

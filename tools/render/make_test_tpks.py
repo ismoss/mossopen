@@ -40,7 +40,7 @@ for d in sorted([*Path("apps").iterdir(), *Path("tools/render/test-apps").iterdi
         pack(d, OUT)
 # 测试用到的官方应用另存一份不带版本号的，测试按名字取，升版本不用改测试。/ Official apps the test uses also get a copy
 # without the version, which the test opens by name, so a version bump needs no test change.
-for app_id in ("douban.movies", "xhs.notes", "weibo.posts", "x.posts", "hupu.bbs", "tomato.books", "webtoon.comics", "jjwxc.books", "qidian.books", "dongqiudi.news", "arxiv.papers", "weread.web", "weather.now", "tools.calendar", "tools.map", "tools.pdf", "flight.status", "demo.board",
+for app_id in ("douban.movies", "xhs.notes", "weibo.posts", "x.posts", "hupu.bbs", "tomato.books", "webtoon.comics", "jjwxc.books", "qidian.books", "legado.books", "dongqiudi.news", "sspai.posts", "arxiv.papers", "weread.web", "weather.now", "tools.calendar", "tools.map", "tools.pdf", "flight.status", "demo.board",
                "library.books", "library.comics", "library.pictures", "library.files", "library.todo", "tools.tvremote"):
     (OUT / f"{app_id}-current.tpk").write_bytes(next(OUT.glob(f"{app_id}-[0-9]*.tpk")).read_bytes())
 

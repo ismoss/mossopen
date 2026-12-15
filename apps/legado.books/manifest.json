@@ -1,0 +1,49 @@
+{
+  "id": "legado.books",
+  "name": {
+    "zh": "阅读",
+    "en": "Legado",
+    "ja": "Legado",
+    "ko": "Legado"
+  },
+  "description": {
+    "zh": "导入 Legado（阅读）格式的书源，搜书、看目录，宿主整本下成 TXT 放进书库，追更。书源是别人写的规则和脚本，只导入信得过的；书源 JS 在隔离环境里跑，不许访问局域网",
+    "en": "Import Legado book sources to search, browse contents and download whole books as TXT with updates. Sources are others' scripts: import only trusted ones; their JS runs sandboxed, kept off your LAN",
+    "ja": "Legado 形式の書籍ソースを読み込み、検索・目次・TXT 一括ダウンロードと更新。ソースは他人のスクリプトなので信頼できるものだけを。JS は隔離環境で実行し、LAN には接続させません",
+    "ko": "Legado 형식 도서 소스를 가져와 검색, 목차, TXT 통째 다운로드와 업데이트. 소스는 남이 쓴 스크립트이니 믿을 수 있는 것만 가져오세요. JS는 격리 환경에서 실행되고 LAN에는 접근하지 못해요"
+  },
+  "version": "0.1.4",
+  "icon": "assets/icon.png",
+  "runtime": 1,
+  "permissions": ["storage", "remote", "library"],
+  "memory": "1M",
+  "remote": {
+    "functions": ["searchStart", "searchPoll", "searchStop", "detail", "download", "release", "remove", "updates", "cover", "coverDone", "sources", "sourceToggle", "sourceDelete", "uploadLink", "cancel"]
+  },
+  "upload": {
+    "functions": ["ingest"]
+  },
+  "panel": {
+    "functions": ["importText", "importUrl", "pullSubOne", "removeSub", "setFilter", "toggleSource", "removeSource", "removeBad", "testSource"]
+  },
+  "server": {
+    "hosts": ["*"]
+  },
+  "settings": [
+    { "key": "s1", "type": "section", "label": {"zh": "请求书源网站", "en": "Requests to source sites", "ja": "ソースのサイトへのリクエスト", "ko": "소스 사이트 요청"} },
+    { "key": "gapMs", "type": "number", "default": 0, "min": 0, "max": 10000, "label": {"zh": "同一个书源两次请求至少隔（毫秒）", "en": "Minimum gap between requests to one source (ms)", "ja": "同じソースへのリクエスト間隔の最小値（ミリ秒）", "ko": "같은 소스 요청 사이 최소 간격(밀리초)"}, "help": {"zh": "书源自己写了 concurrentRate 的按两者中慢的那个", "en": "Sources with their own concurrentRate use the slower of the two", "ja": "ソースに concurrentRate があれば遅いほうに従います", "ko": "소스에 concurrentRate가 있으면 둘 중 느린 쪽을 따라요"} },
+    { "key": "threads", "type": "number", "default": 8, "min": 1, "max": 16, "label": {"zh": "下载时同时下几章", "en": "Chapters downloaded at once", "ja": "同時にダウンロードする章数", "ko": "동시에 다운로드할 장 수"}, "help": {"zh": "越多越快；书源网站限速或封禁时调小", "en": "More is faster; lower it if a site throttles or blocks you", "ja": "多いほど速くなります。サイトに制限・ブロックされたら減らしてください", "ko": "많을수록 빨라요. 사이트가 속도를 제한하거나 막으면 줄이세요"} },
+    { "key": "parallel", "type": "number", "default": 6, "min": 1, "max": 16, "label": {"zh": "搜索时同时搜几个书源", "en": "Sources searched at once", "ja": "同時に検索するソース数", "ko": "동시에 검색할 소스 수"} },
+    { "key": "timeoutSec", "type": "number", "default": 15, "min": 3, "max": 60, "label": {"zh": "一个网页等多久（秒）", "en": "Wait per page (seconds)", "ja": "1 ページの待ち時間（秒）", "ko": "페이지 하나 기다리는 시간(초)"} },
+    { "key": "searchSec", "type": "number", "default": 30, "min": 5, "max": 120, "label": {"zh": "一个书源搜多久算超时（秒）", "en": "Search time-out per source (seconds)", "ja": "1 ソースの検索タイムアウト（秒）", "ko": "소스 하나 검색 제한 시간(초)"} },
+    { "key": "s2", "type": "section", "label": {"zh": "自动", "en": "Automatic", "ja": "自動", "ko": "자동"} },
+    { "key": "auto", "type": "bool", "default": true, "label": {"zh": "宿主按时查书架上的书有没有更新，并先把新章取下来", "en": "Check shelf books for updates on a timer and fetch new chapters", "ja": "本棚の本の更新を定期的に確認し、新しい章を先に取得", "ko": "책장 책 업데이트를 주기적으로 확인하고 새 장을 미리 받기"} },
+    { "key": "everyMin", "type": "number", "default": 720, "min": 120, "max": 10080, "label": {"zh": "查更新的间隔（分钟）", "en": "Update check interval (minutes)", "ja": "更新確認の間隔（分）", "ko": "업데이트 확인 간격(분)"} },
+    { "key": "subs", "type": "bool", "default": true, "label": {"zh": "每天更新订阅的书源", "en": "Refresh subscribed sources daily", "ja": "購読したソースを毎日更新", "ko": "구독한 소스를 매일 업데이트"} },
+    { "key": "subsMin", "type": "number", "default": 1440, "min": 60, "max": 10080, "label": {"zh": "更新订阅的间隔（分钟）", "en": "Subscription refresh interval (minutes)", "ja": "購読更新の間隔（分）", "ko": "구독 업데이트 간격(분)"} }
+  ],
+  "schedule": [
+    { "fn": "autoUpdate", "label": {"zh": "追更", "en": "Updates", "ja": "更新確認", "ko": "업데이트"}, "every": {"min": "everyMin", "max": "everyMin"}, "on": "auto" },
+    { "fn": "pullSubs", "label": {"zh": "更新订阅的书源", "en": "Refresh subscriptions", "ja": "購読の更新", "ko": "구독 업데이트"}, "every": "subsMin", "on": "subs" }
+  ]
+}

@@ -179,6 +179,11 @@ function storeText(v) {
   return (v && typeof v === "object" ? v[lang] || v.en || v.zh : v) || "";
 }
 
+// server.hosts 里的 "*" 表示能访问任何网站。/ "*" in server.hosts means any website.
+function hostName(h) {
+  return h === "*" ? t("任何网站") : h;
+}
+
 // keepMsg：安装或检查更新之后重读列表，保留刚才的结果提示。/ keepMsg: reloading after an install or update check keeps
 // the result message.
 async function loadStore(keepMsg) {
@@ -219,7 +224,7 @@ function storeCard(a) {
       a.state !== "none" && el("span", { class: "tag" }, a.state === "same" ? t("已安装") : t("已安装 {version}", { version: a.installed })),
       a.host && el("span", { class: "tag" }, t("有服务器部分")),
       ...a.permissions.map((p) => el("span", { class: "tag" }, t("权限 {name}", { name: p }))),
-      ...a.hosts.map((h) => el("span", { class: "tag" }, t("访问 {host}", { host: h })))),
+      ...a.hosts.map((h) => el("span", { class: "tag" }, t("访问 {host}", { host: hostName(h) })))),
     st.note && el("p", { class: "muted" }, t(st.note)));
 }
 
@@ -234,7 +239,7 @@ async function storeInstall(a, btn) {
       const author = a.author ? t("（作者 {name}）", { name: a.author }) : "";
       lines.push(el("p", {}, a.host ? t("这是社区应用{author}，它的服务器部分会在这台宿主上运行。", { author }) : t("这是社区应用{author}。", { author })));
       if (a.permissions.length) lines.push(el("p", { class: "muted" }, t("权限：") + a.permissions.join(t("、"))));
-      if (a.hosts.length) lines.push(el("p", { class: "muted" }, t("会访问：") + a.hosts.join(t("、"))));
+      if (a.hosts.length) lines.push(el("p", { class: "muted" }, t("会访问：") + a.hosts.map(hostName).join(t("、"))));
     }
     if (!(await dialog(t("安装 {name}", { name: storeText(a.name) || a.id }), lines, t("安装")))) return;
   }
@@ -487,7 +492,7 @@ async function loadApps() {
           a.disabled && el("span", { class: "tag" }, t("已停用")),
           a.hasServer && el("span", { class: "tag" }, t("有服务器部分")),
           ...a.permissions.map((p) => el("span", { class: "tag" }, t("权限 {name}", { name: p }))),
-          ...a.hosts.map((h) => el("span", { class: "tag" }, t("访问 {host}", { host: h })))),
+          ...a.hosts.map((h) => el("span", { class: "tag" }, t("访问 {host}", { host: hostName(h) })))),
         a.hasServer && priorityRow(a),
         a.functions.length ? el("p", { class: "muted" }, t("设备可调用：") + a.functions.join(t("、"))) : null,
         el("p", { class: "muted" }, t("保留的版本：") + a.versions.map((v) => t("{version}（{short}）", { version: v.version || "?", short: v.short })).join(t("，"))))),

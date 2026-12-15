@@ -23,7 +23,7 @@
  * decoded, filling the screen (aspect kept, small images enlarged); turning and the toolbar work as for books and the
  * position is the page number.
  *
- * 看 pictures/ 里的图时按住：弹出菜单“删除 / 设为壁纸”，删除再确认一次；删了接着看下一张，删光了就关掉。
+ * 看 pictures/ 里的图时按住：弹出菜单“删除 / 设为锁屏 / 设为桌面”，删除再确认一次；删了接着看下一张，删光了就关掉。
  * Holding a picture in pictures/ raises a menu (delete / set as wallpaper); delete asks once more, then shows the next
  * picture, closing once none is left.
  *
@@ -1380,9 +1380,9 @@ static void draw_marks(void) {
     tui_text(W / 2, py + S(40), S(28), pager, EPD_DRAW_ALIGN_CENTER, TUI_BLACK, TUI_WHITE, true);
 }
 
-// 按住图片的菜单（取消 / 删除 / 设为壁纸）和删除确认（取消 / 删除），都从底部弹出。/ The hold menu (cancel / delete /
+// 按住图片的菜单（取消 / 删除 / 设为锁屏 / 设为桌面）和删除确认（取消 / 删除），都从底部弹出。/ The hold menu (cancel / delete /
 // set as wallpaper) and the delete confirmation (cancel / delete), both rising from the bottom.
-static int panel_buttons(void) { return R.view == V_MENU ? 3 : 2; }
+static int panel_buttons(void) { return R.view == V_MENU ? 4 : 2; }
 static EpdRect panel_rect(void) { return (EpdRect){32, H - S(300), W - 64, S(260)}; }
 static EpdRect panel_btn(int i) {
     const EpdRect p = panel_rect();
@@ -1402,9 +1402,9 @@ static void draw_panel(void) {
     tui_text(p.x + S(32), p.y + S(28), S(34), menu ? tui_fit(name, S(34), p.width - S(64), buf, sizeof(buf)) : T("删掉这张图？"),
              EPD_DRAW_ALIGN_LEFT, TUI_BLACK, TUI_WHITE, false);
     tui_bold(false);
-    tui_text(p.x + S(32), p.y + S(88), S(26), menu ? T("删除，或者设成锁屏壁纸。") : T("从 TF 卡上删掉，删了找不回来。"),
+    tui_text(p.x + S(32), p.y + S(88), S(26), menu ? T("删除，或者设成锁屏壁纸、桌面背景。") : T("从 TF 卡上删掉，删了找不回来。"),
              EPD_DRAW_ALIGN_LEFT, TUI_GRAY, TUI_WHITE, false);
-    static const char* const MENU[3] = {N_("取消"), N_("删除"), N_("设为壁纸")};
+    static const char* const MENU[4] = {N_("取消"), N_("删除"), N_("设为锁屏"), N_("设为桌面")};
     static const char* const CONFIRM[2] = {N_("取消"), N_("删除")};
     const int n = panel_buttons();
     for (int i = 0; i < n; i++) {
@@ -1642,13 +1642,13 @@ tread_result_t tread_back(void) {
 tread_result_t tread_tap(int x, int y, bool* settle) {
     *settle = false;
     if (R.view == V_MENU) {
-        // 菜单：“设为壁纸”交给系统去存，“删除”再问一次，点别处都算取消。/ Menu: "设为壁纸" goes to the system to
+        // 菜单：“设为锁屏”“设为桌面”交给系统去存，“删除”再问一次，点别处都算取消。/ Menu: "设为壁纸" goes to the system to
         // save, "删除" asks once more, anywhere else cancels.
-        const bool set = in_rect(panel_btn(2), x, y), del = in_rect(panel_btn(1), x, y);
+        const bool set = in_rect(panel_btn(2), x, y), desk = in_rect(panel_btn(3), x, y), del = in_rect(panel_btn(1), x, y);
         R.view = del ? V_DELETE : V_PAGE;
-        R.note = set ? T("已设为锁屏壁纸") : NULL;
+        R.note = set ? T("已设为锁屏壁纸") : desk ? T("已设为桌面背景") : NULL;
         tread_draw();
-        return set ? TREAD_WALLPAPER : TREAD_REDRAW;
+        return set ? TREAD_WALLPAPER : desk ? TREAD_DESKTOP : TREAD_REDRAW;
     }
     if (R.view == V_DELETE) {
         const bool del = in_rect(panel_btn(1), x, y);

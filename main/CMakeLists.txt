@@ -6,6 +6,7 @@ idf_component_register(
         "tos_fonts.c"
         "tos_crash.c"
         "heap_diag.c"
+        "lock_pin.c"
     INCLUDE_DIRS "."
     EMBED_TXTFILES
         "apps/launcher.js"

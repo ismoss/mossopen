@@ -27,7 +27,7 @@ import { Settings } from "./settings.js";
 import { Store } from "./store.js";
 import { Tunnel, viaTunnel } from "./tunnel.js";
 
-export const VERSION = "0.4.13";
+export const VERSION = "0.4.15";
 const PANEL_DIR = fileURLToPath(new URL("../panel/", import.meta.url));
 const NOVNC_DIR = fileURLToPath(new URL("../node_modules/@novnc/novnc/", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8" };

@@ -16,7 +16,7 @@
 #include "tos_net.h"
 #include "tos_ota.h"
 
-static tos_net_status_t s_st = {.lock_idle = 2, .text_size = 1, .time_auto = true, .sound = true, .volume = 2,
+static tos_net_status_t s_st = {.desktop_fade = 1, .lock_idle = 2, .text_size = 1, .time_auto = true, .sound = true, .volume = 2,
                               .frontlight_brightness=50, .frontlight_warmth=50};
 
 static int s_seq, s_ready[16], s_n, s_scan_job, s_link_job[16], s_link_mode[16], s_link_n;
@@ -105,6 +105,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     }
     if (c->scale) s_st.scale = c->scale;
     if (c->wallpaper) snprintf(s_st.wallpaper, sizeof(s_st.wallpaper), "%s", c->wallpaper);
+    if (c->desktop) snprintf(s_st.desktop, sizeof(s_st.desktop), "%s", c->desktop);
+    if (c->desktop_fade > 0) s_st.desktop_fade = c->desktop_fade - 1;
     if (c->font) snprintf(s_st.font, sizeof(s_st.font), "%s", c->font);
     if (c->lock_idle >= 0) s_st.lock_idle = c->lock_idle;
     if (c->lock_mode >= 0) s_st.lock_mode = c->lock_mode;

@@ -12,6 +12,9 @@ ESP32-S31 microcontrollers. The system
 only handles the hardware, the display and running apps; **books, comics, Tomato, WeRead, Xiaohongshu, Weibo, X and
 everything else are apps you install, update and remove on their own**.
 
+> **致谢 / Thanks**：感谢开放系统 [TreaderOS](https://github.com/bidabrain/treaderos) 的作者和贡献者——mossopen 是它的二改；也感谢 [Kiiko厂长 / wegooo-cell](https://github.com/wegooo-cell/read-pico-reader) 与 kiikoread 贡献者，小纸 Pico 上的很多技术基础来自他们。
+> Thanks to the authors and contributors of the open system [TreaderOS](https://github.com/bidabrain/treaderos), of which mossopen is a fork, and to Kiiko厂长 / wegooo-cell and the kiikoread contributors, whose work is the technical foundation for much of what runs on Read Pico.
+
 | 设备 / Device | 芯片 / Chip | 说明 / Notes |
 | --- | --- | --- |
 | 小纸 Pico（Read Pico） | ESP32-S3 | [板型说明 / Board notes](boards/read-pico/README.md) |

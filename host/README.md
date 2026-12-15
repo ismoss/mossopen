@@ -326,7 +326,7 @@ Put `server.js` in the package; exported functions listed in `manifest.remote.fu
 | `ctx` | 说明 / Meaning |
 | --- | --- |
 | `ctx.settings()` / `ctx.secret(key)` | 面板里填的设置 / settings from the panel |
-| `ctx.fetch(url, opts)` | 重定向自动跟（每一跳都查主机）；只能访问 manifest `server.hosts` 里的域名，以及 `server.settingHosts` 列出的设置项里填的网址的主机（用户自己的服务器）/ only hosts in `server.hosts`, plus the hosts of URLs held by the settings named in `server.settingHosts` (the user's own servers) |
+| `ctx.fetch(url, opts)` | 重定向自动跟（每一跳都查主机）；只能访问 manifest `server.hosts` 里的域名，以及 `server.settingHosts` 列出的设置项里填的网址的主机（用户自己的服务器）；`hosts` 里写 `"*"` 的应用能访问任何网站（0.4.14 起，面板标“任何网站”）/ only hosts in `server.hosts`, plus the hosts of URLs held by the settings named in `server.settingHosts` (the user's own servers); an app whose `hosts` include `"*"` may reach any site (from 0.4.14, marked “any website” in the panel) |
 | `ctx.kv.get/set/delete/keys` | 本应用的键值存储 / the app's key-value store |
 | `ctx.files.read/write/list/remove` | 本应用的文件 / the app's files |
 | `ctx.blob.put(data, type)` / `ctx.blob.remove(ref)` | 存二进制，返回设备下载用的引用（设备用 `remote.save` 存到卡上）；不用了就删 / store binary data, returning the device reference (devices save it to the card with `remote.save`); remove it when no longer needed |

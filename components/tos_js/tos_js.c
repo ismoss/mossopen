@@ -49,6 +49,11 @@
 #include "book_image.h"
 #include "zip_reader.h"
 
+// main/lock_pin.c 的锁屏密码接口（tos_js 只声明）。/ Lock-screen PIN API from main/lock_pin.c.
+bool tos_lock_pin_enabled(void);
+bool tos_lock_pin_verify(const char* pin);
+bool tos_lock_pin_set(const char* old_pin, const char* new_pin);
+
 #ifdef ESP_PLATFORM
 #include "esp_attr.h"
 #include "ff.h"
@@ -141,6 +146,8 @@ static bool heap_open(size_t bytes) {
     return true;
 }
 static void heap_close(void) {
+    // 桌面背景放在原生区里，原生区要作废了。/ The desktop background lives in the native area, which is about to go.
+    tos_ui_desktop_release();
     s_native = NULL;
     if (s_block != s_arena) heap_caps_free(s_block);
     s_block = NULL;
@@ -201,7 +208,10 @@ static bool heap_open(size_t bytes) {
     s_used = s_peak = 0;
     return true;
 }
-static void heap_close(void) { s_heap_size = 0; }
+static void heap_close(void) {
+    tos_ui_desktop_release();
+    s_heap_size = 0;
+}
 // 电脑上系统组件直接用 calloc。/ On the host, system components use calloc directly.
 void* tos_js_native_calloc(size_t n) { return calloc(n ? n : 1, 1); }
 void tos_js_native_free(void* p) { free(p); }
@@ -1042,6 +1052,7 @@ static void build_block(build_t* b, tos_node_t* parent, JSValueConst o) {
         break;
     case TOS_TOGGLE:
         n->num = prop_bool(o, "value");
+        if (prop_bool(o, "locked")) n->flags |= TOS_F_LOCKED;
         n->on_tap = prop_fn(o, "onChange", HK_TOGGLE, n->num);
         break;
     case TOS_PROGRESS: n->num = prop_int(o, "value", 0); break;
@@ -1132,6 +1143,8 @@ static JSValue js_render(JSContext* c, JSValueConst this_val, int argc, JSValueC
     // fullscreen：不要标题栏和状态栏（frame 这类整屏内容），底栏照留。/ fullscreen: no header or status bar (for
     // full-screen content such as a frame); the dock stays.
     if (prop_bool(page, "fullscreen")) root->flags |= TOS_F_FULL;
+    // backdrop：铺桌面背景（只有桌面能用，0.0.37 起）。/ backdrop: draw the desktop background (launcher only, firmware 0.0.37+).
+    if (prop_bool(page, "backdrop") && is_launcher()) root->flags |= TOS_F_BACKDROP;
     JSValue actions = JS_GetPropertyStr(c, page, "actions");
     if (JS_IsArray(actions)) {
         int64_t n = 0;
@@ -1523,6 +1536,10 @@ static JSValue js_restart(JSContext* c, JSValueConst t, int argc, JSValueConst* 
 }
 static JSValue js_power_off(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     return request_system(c, TOS_SYS_POWER_OFF);
+}
+// os.bootloader()：重启进 BOOT 模式（USB 完整刷机用）。/ Restart into BOOT mode for a full USB flash.
+static JSValue js_bootloader(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    return request_system(c, TOS_SYS_BOOTLOADER);
 }
 
 // os.uninstall(id, keepData)。/ os.uninstall(id, keepData).
@@ -3036,6 +3053,103 @@ static JSValue js_display_set_tarot(JSContext* c, JSValueConst t, int argc, JSVa
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
+// os.display.homeFull() 读首页强刷开没开；os.display.setHomeFull(bool) 改并存进 config.json，只有桌面能改。
+// os.display.homeFull() reads whether entering the home page forces a full GC16 refresh; os.display.setHomeFull(bool)
+// changes it and saves it to config.json, launcher only.
+static JSValue js_display_home_full(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewBool(c, st.home_full);
+}
+static JSValue js_display_set_home_full(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .home_full = argc > 0 && JS_ToBool(c, argv[0]) ? 2 : 1};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
+// os.display.lockStyle() 读锁屏样式（1 壁纸、4 关闭、5 极简时钟等 mossread 六档）；os.display.setLockStyle(n) 改并存进
+// config.json，只有桌面能改。/ os.display.lockStyle() reads the lock style (mossread's six values, e.g. 1 wallpaper,
+// 4 off, 5 minimal clock); os.display.setLockStyle(n) changes it and saves to config.json, launcher only.
+static JSValue js_display_lock_style(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewInt32(c, st.lock_style);
+}
+static JSValue js_display_set_lock_style(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t v = -1;
+    if (argc > 0 && JS_ToInt32(c, &v, argv[0]) != 0) return JS_EXCEPTION;
+    if (v < 0 || v > 5) return JS_ThrowTypeError(c, "lockStyle must be 0..5");
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .lock_style = v};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
+// os.display.mainRefresh() 读主页刷新模式（0 普通、1 快刷、2 水波纹）；os.display.setMainRefresh(n) 改并存进
+// config.json，只有桌面能改。/ os.display.mainRefresh() reads the main refresh mode (0 normal, 1 fast, 2 ripple);
+// os.display.setMainRefresh(n) changes it and saves to config.json, launcher only.
+static JSValue js_display_main_refresh(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewInt32(c, st.main_refresh);
+}
+static JSValue js_display_set_main_refresh(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t v = -1;
+    if (argc > 0 && JS_ToInt32(c, &v, argv[0]) != 0) return JS_EXCEPTION;
+    if (v < 0 || v > 2) return JS_ThrowTypeError(c, "mainRefresh must be 0..2");
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .main_refresh = v + 1};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
+// os.display.signature() 读状态栏签名；os.display.setSignature(text) 改并存进 config.json（"" 清除），只有桌面能改。
+// os.display.signature() reads the status-bar signature; os.display.setSignature(text) changes it and saves it to
+// config.json ("" clears it), launcher only.
+static JSValue js_display_signature(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewString(c, st.signature);
+}
+static JSValue js_display_set_signature(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const char* v = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    if (!v) return JS_EXCEPTION;
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .signature = v};
+    const bool ok = tos_net_configure(&cfg) == ESP_OK;
+    JS_FreeCString(c, v);
+    return JS_NewBool(c, ok);
+}
+
+// os.display.lockPin() → bool：有没有设置锁屏密码；os.display.setLockPin(old, new) 设置、修改或清除
+// （new 为 "" 清除，要先验 old），只有桌面能调。/ os.display.lockPin() → bool: whether a lock-screen PIN is set;
+// os.display.setLockPin(old, new) sets, changes or clears it ("" clears; old is checked first), launcher only.
+static JSValue js_display_lock_pin(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    return JS_NewBool(c, tos_lock_pin_enabled());
+}
+static JSValue js_display_set_lock_pin(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const char* oldp = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    const char* newp = argc > 1 ? JS_ToCString(c, argv[1]) : NULL;
+    if (argc > 0 && !oldp) return JS_EXCEPTION;
+    if (argc > 1 && !newp) {
+        if (oldp) JS_FreeCString(c, oldp);
+        return JS_EXCEPTION;
+    }
+    const bool ok = tos_lock_pin_set(oldp ? oldp : "", newp ? newp : "");
+    if (oldp) JS_FreeCString(c, oldp);
+    if (newp) JS_FreeCString(c, newp);
+    return JS_NewBool(c, ok);
+}
+
+// os.display.panelRepair() → bool：整屏 GC16 重画当前页（屏幕修复用），只有桌面能调。
+// os.display.panelRepair() → bool: redraw the current page with a full GC16 (panel repair); launcher only.
+static JSValue js_display_panel_repair(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const tos_present_t p = tos_ui_redraw(TOS_REFRESH_GC16);
+    if (p.mode != TOS_REFRESH_NONE && s_fpresent_n < (int)(sizeof(s_fpresent) / sizeof(s_fpresent[0])))
+        s_fpresent[s_fpresent_n++] = p;
+    return JS_NewBool(c, p.mode != TOS_REFRESH_NONE);
+}
+
 // 声音（固件 0.0.20 起）：板子有发声硬件、设置里开着时 os.sound.available() 为真；os.sound.beep(hz, ms) 响一声，
 // os.sound.play([[hz, ms], ...]) 在后台按顺序放（hz 为 0 是休止，最多 64 个音、每个最长 2 秒），os.sound.stop() 停。
 // 应用退出、锁屏时系统会停掉。os.sound.enabled() / setEnabled(bool) 是设置里的总开关，只有桌面能改。
@@ -3241,6 +3355,62 @@ static JSValue js_wallpaper_set(JSContext* c, JSValueConst t, int argc, JSValueC
     return JS_NewBool(c, ok);
 }
 
+// os.wallpaper.desktop() → {name, fade}：桌面背景（0.0.37 起；pictures/ 下的相对路径，"" 是不用；fade 0 不淡、1 淡一些、
+// 2 很淡）；os.wallpaper.setDesktop(name, fade) 改并存进 config.json，name 给 undefined 不改图。只有桌面能用。
+// os.wallpaper.desktop() → {name, fade}: the desktop background (firmware 0.0.37+; relative to pictures/, "" for none; fade
+// 0 none, 1 lighter, 2 much lighter); os.wallpaper.setDesktop(name, fade) changes and saves them, an undefined name
+// keeps the picture. Launcher only.
+static void desktop_apply(void) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    char path[260] = "";
+    if (st.desktop[0]) snprintf(path, sizeof(path), "/sdcard/pictures/%s", st.desktop);
+    tos_ui_set_desktop(path, st.desktop_fade);
+}
+static JSValue js_desktop_get(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "name", JS_NewString(c, st.desktop));
+    JS_SetPropertyStr(c, o, "fade", JS_NewInt32(c, st.desktop_fade));
+    return o;
+}
+static JSValue js_desktop_set(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t fade = -1;
+    if (argc > 1 && !JS_IsUndefined(argv[1]) && JS_ToInt32(c, &fade, argv[1])) return JS_EXCEPTION;
+    const char* name = argc > 0 && !JS_IsUndefined(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    if (argc > 0 && !JS_IsUndefined(argv[0]) && !name) return JS_EXCEPTION;
+    char in[220], path[400] = "";
+    bool ok = !name || !name[0];
+    if (!ok) {
+        snprintf(in, sizeof(in), "pictures:%s", name);
+        const char* dot = strrchr(name, '.');
+        struct stat st;
+        ok = strlen(name) < 200 && dot && (!strcasecmp(dot, ".jpg") || !strcasecmp(dot, ".jpeg") || !strcasecmp(dot, ".png"))
+             && card_path(c, in, path, sizeof(path)) && stat(path, &st) == 0 && !S_ISDIR(st.st_mode);
+        if (JS_HasException(c)) {
+            JS_FreeCString(c, name);
+            return JS_EXCEPTION;
+        }
+    }
+    if (ok) {
+        const tos_net_config_t cfg = {.desktop = name, .desktop_fade = fade >= 0 && fade <= 2 ? fade + 1 : 0,
+                                      .lock_idle = -1, .lock_mode = -1};
+        ok = tos_net_configure(&cfg) == ESP_OK;
+        // 设的时候就做好整屏缓存（解大图可能要几秒，不算进应用的执行时间）。/ Build the full-screen cache now
+        // (decoding a large picture may take seconds and does not count against the app).
+        if (ok && name && name[0]) {
+            const io_pause_t p = io_pause();
+            ok = tos_ui_desktop_build(path);
+            io_resume(p);
+        }
+        desktop_apply();
+    }
+    if (name) JS_FreeCString(c, name);
+    return JS_NewBool(c, ok);
+}
+
 // os.wallpaper.refresh() → bool：按 config.json 里已经设好的那张壁纸重做锁屏缓存，给覆盖了这张图的应用用（不然要到
 // 下次开机才换）。不收路径、改不了选的是哪张；要 pictures 权限（桌面也能用）。没设壁纸、没卡或图解不开返回 false。
 // os.wallpaper.refresh() → bool: rebuild the lock cache from the wallpaper already set in config.json, for an app
@@ -3262,11 +3432,11 @@ static JSValue js_wallpaper_refresh(JSContext* c, JSValueConst t, int argc, JSVa
     return JS_NewBool(c, ok);
 }
 
-// os.power.get() → {idle, mode, pickup}：自动锁屏分钟（0 从不）、锁屏方式（"sleep" 浅睡 / "deep" 深睡 / "off" 关机）、
-// 浅睡时拿起唤醒；os.power.set({idle, mode, pickup}) 改并存进 config.json。只有桌面能用。/ os.power.get() →
-// {idle, mode, pickup}: auto-lock minutes (0 never), the lock ("sleep" light sleep / "deep" / "off" power off) and
-// lift-to-wake in light sleep; os.power.set({idle, mode, pickup}) changes them and saves to config.json. Launcher
-// only.
+// os.power.get() → {idle, mode, pickup, wakePresses}：自动锁屏分钟（0 从不）、锁屏方式（"sleep" 浅睡 / "deep" 深睡 /
+// "off" 关机）、浅睡时拿起唤醒、双击解锁（1 单次、2 双击）；os.power.set({idle, mode, pickup, wakePresses}) 改并存进
+// config.json。只有桌面能用。/ os.power.get() → {idle, mode, pickup, wakePresses}: auto-lock minutes (0 never), the
+// lock ("sleep" light sleep / "deep" / "off" power off), lift-to-wake in light sleep and unlock presses (1 single,
+// 2 double); os.power.set({idle, mode, pickup, wakePresses}) changes them and saves to config.json. Launcher only.
 static const char* prop_cstr(JSContext* c, JSValueConst o, const char* key);
 static bool (*s_light_get)(bool*,int*,int*);
 static bool (*s_light_set)(bool,int,int);
@@ -3318,6 +3488,7 @@ static JSValue js_power_get(JSContext* c, JSValueConst t, int argc, JSValueConst
     JS_SetPropertyStr(c, o, "idle", JS_NewInt32(c, st.lock_idle));
     JS_SetPropertyStr(c, o, "mode", JS_NewString(c, st.lock_mode == 1 ? "off" : st.lock_mode == 2 ? "deep" : "sleep"));
     JS_SetPropertyStr(c, o, "pickup", JS_NewBool(c, st.pickup_wake));
+    JS_SetPropertyStr(c, o, "wakePresses", JS_NewInt32(c, st.wake_presses));
     return o;
 }
 static JSValue js_power_set(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
@@ -3342,6 +3513,11 @@ static JSValue js_power_set(JSContext* c, JSValueConst t, int argc, JSValueConst
     JSValue pk = JS_GetPropertyStr(c, argv[0], "pickup");
     if (JS_IsBool(pk)) cfg.pickup = JS_ToBool(c, pk) ? 2 : 1;
     JS_FreeValue(c, pk);
+    JSValue wp = JS_GetPropertyStr(c, argv[0], "wakePresses");
+    int32_t presses = 0;
+    if (JS_IsNumber(wp) && !JS_ToInt32(c, &presses, wp) && (presses == 1 || presses == 2))
+        cfg.wake_presses = (int)presses;
+    JS_FreeValue(c, wp);
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
@@ -4426,8 +4602,9 @@ static void install_api(void) {
     put_fn(os, "mem", js_mem, 0);
     put_fn(os, "install", js_install, 0);
     put_fn(os, "uninstall", js_uninstall, 2);
-    put_fn(os, "restart", js_restart, 0);
-    put_fn(os, "powerOff", js_power_off, 0);
+put_fn(os, "restart", js_restart, 0);
+put_fn(os, "powerOff", js_power_off, 0);
+put_fn(os, "bootloader", js_bootloader, 0);
     JSValue host = JS_NewObject(s_ctx);
     put_fn(host, "status", js_host_status, 0);
     put_fn(host, "reload", js_host_reload, 0);
@@ -4444,7 +4621,18 @@ static void install_api(void) {
     put_fn(display, "textSize", js_display_text_size, 0);
     put_fn(display, "setTextSize", js_display_set_text_size, 1);
     put_fn(display, "tarot", js_display_tarot, 0);
-    put_fn(display, "setTarot", js_display_set_tarot, 1);
+put_fn(display, "setTarot", js_display_set_tarot, 1);
+put_fn(display, "homeFull", js_display_home_full, 0);
+put_fn(display, "setHomeFull", js_display_set_home_full, 1);
+    put_fn(display, "lockStyle", js_display_lock_style, 0);
+    put_fn(display, "setLockStyle", js_display_set_lock_style, 1);
+    put_fn(display, "mainRefresh", js_display_main_refresh, 0);
+    put_fn(display, "setMainRefresh", js_display_set_main_refresh, 1);
+    put_fn(display, "signature", js_display_signature, 0);
+    put_fn(display, "setSignature", js_display_set_signature, 1);
+    put_fn(display, "lockPin", js_display_lock_pin, 0);
+    put_fn(display, "setLockPin", js_display_set_lock_pin, 2);
+    put_fn(display, "panelRepair", js_display_panel_repair, 0);
     put_fn(display, "smooth", js_display_smooth, 0);
     put_fn(display, "setSmooth", js_display_set_smooth, 1);
     put_fn(display, "fonts", js_display_fonts, 0);
@@ -4505,6 +4693,8 @@ static void install_api(void) {
     put_fn(wallpaper, "get", js_wallpaper_get, 0);
     put_fn(wallpaper, "set", js_wallpaper_set, 1);
     put_fn(wallpaper, "refresh", js_wallpaper_refresh, 0);
+    put_fn(wallpaper, "desktop", js_desktop_get, 0);
+    put_fn(wallpaper, "setDesktop", js_desktop_set, 2);
     JS_SetPropertyStr(s_ctx, os, "wallpaper", wallpaper);
     put_fn(host, "request", js_host_request, 2);
     put_fn(host, "download", js_host_download, 2);
@@ -4885,6 +5075,18 @@ void tos_js_stop(void) {
 static void wallpaper_check(void) {
     tos_net_status_t st;
     tos_net_status(&st);
+    if (st.desktop[0]) {
+        // 桌面背景那张也删了：改回白底。/ The desktop background was deleted too: back to white.
+        char d[260];
+        struct stat db;
+        snprintf(d, sizeof(d), "/sdcard/pictures/%s", st.desktop);
+        if (stat(d, &db) != 0) {
+            const tos_net_config_t cfg = {.desktop = "", .lock_idle = -1, .lock_mode = -1};
+            ESP_LOGI(TAG, "desktop background %s is gone, cleared", st.desktop);
+            tos_net_configure(&cfg);
+            desktop_apply();
+        }
+    }
     if (!st.wallpaper[0]) return;
     char p[260];
     struct stat sb;
@@ -4920,6 +5122,19 @@ void tos_js_event(tos_event_t ev) {
             const bool saved = tos_net_configure(&cfg) == ESP_OK;
             ESP_LOGI(TAG, "wallpaper %s: %s", p + 17, saved ? "saved" : "not saved");
             if (saved) tos_ui_wallpaper_build(p);
+        }
+        return;
+    }
+    // 看图时长按设桌面背景（0.0.37 起）：同样由系统存、做好缓存。/ Long-press desktop background while viewing (firmware
+    // 0.0.37+): saved and cached by the system as well.
+    if (ev.handler == TOS_H_READ_DESKTOP) {
+        char p[400];
+        if (tos_ui_read_picture(p, sizeof(p)) && !strncmp(p, "/sdcard/pictures/", 17)) {
+            const tos_net_config_t cfg = {.desktop = p + 17, .lock_idle = -1, .lock_mode = -1};
+            const bool saved = tos_net_configure(&cfg) == ESP_OK;
+            ESP_LOGI(TAG, "desktop background %s: %s", p + 17, saved ? "saved" : "not saved");
+            if (saved) tos_ui_desktop_build(p);
+            desktop_apply();
         }
         return;
     }

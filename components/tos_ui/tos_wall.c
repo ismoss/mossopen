@@ -29,6 +29,8 @@
 static const char* TAG = "tos_wall";
 
 #define WALL_FILE "/sdcard/TreaderOS/wallpaper.tws"
+// 桌面背景另存一份，格式一样。/ The desktop background keeps its own cache in the same format.
+#define DESK_FILE "/sdcard/TreaderOS/desktop.tws"
 
 #ifndef ESP_PLATFORM
 // 只给主机测试：上次是不是边解边写成的；设了 skip 就直接走整屏缓冲（用来对比两条路写出的文件一样）。/ Host tests
@@ -193,10 +195,10 @@ static uint8_t* read_all(const char* path, size_t* len) {
 
 // 缓存还对得上这张图吗；对得上就把文件停在像素开头交回去。/ Does the cache still match this picture? If so, return the
 // file positioned at the pixels.
-static FILE* open_cache(const char* path, int w, int h) {
+static FILE* open_cache(const char* file, const char* path, int w, int h) {
     struct stat st;
     if (!path || !path[0] || stat(path, &st) != 0) return NULL;
-    FILE* f = fopen(WALL_FILE, "rb");
+    FILE* f = fopen(file, "rb");
     if (!f) return NULL;
     wall_head_t head;
     const bool ok = fread(&head, sizeof(head), 1, f) == 1 && !memcmp(head.magic, "TWS1", 4) &&
@@ -214,6 +216,7 @@ static FILE* open_cache(const char* path, int w, int h) {
 // 一行一行铺满、抖动、写文件：只多要一行灰度、两行误差和一行输出。/ Fill, dither and write row by row: only one
 // gray row, two error rows and one output row on top.
 typedef struct {
+    const char* file;   // 缓存文件 / The cache file
     FILE* out;
     uint8_t* row;
     uint8_t* packed;
@@ -223,8 +226,8 @@ typedef struct {
     bool ok;
 } writer_t;
 
-static bool writer_open(writer_t* wr, const char* path, const struct stat* st, int W, int H) {
-    *wr = (writer_t){.W = W, .H = H};
+static bool writer_open(writer_t* wr, const char* file, const char* path, const struct stat* st, int W, int H) {
+    *wr = (writer_t){.file = file, .W = W, .H = H};
     wr->row = heap_caps_malloc((size_t)W, PSRAM);
     wr->packed = wr->row ? heap_caps_malloc((size_t)W / 2, PSRAM) : NULL;
     wr->err = wr->packed ? heap_caps_calloc(2 * ((size_t)W + 2), sizeof(int16_t), PSRAM) : NULL;
@@ -233,7 +236,9 @@ static bool writer_open(writer_t* wr, const char* path, const struct stat* st, i
         wall_head_t head = {.magic = {'T', 'W', 'S', '1'}, .src_size = (uint32_t)st->st_size,
                             .src_mtime = (uint32_t)st->st_mtime, .w = (uint16_t)W, .h = (uint16_t)H};
         snprintf(head.src, sizeof(head.src), "%s", path);
-        wr->out = fopen(WALL_FILE ".tmp", "wb");
+        char tmp[64];
+        snprintf(tmp, sizeof(tmp), "%s.tmp", file);
+        wr->out = fopen(tmp, "wb");
         wr->ok = wr->out && fwrite(&head, sizeof(head), 1, wr->out) == 1;
     }
     wr->cur = wr->err ? wr->err + 1 : NULL;
@@ -261,11 +266,13 @@ static bool writer_close(writer_t* wr, bool keep) {
     heap_caps_free(wr->packed);
     heap_caps_free(wr->err);
     if (wr->out) {
+        char tmp[64];
+        snprintf(tmp, sizeof(tmp), "%s.tmp", wr->file);
         if (ok) {
-            remove(WALL_FILE);
-            ok = rename(WALL_FILE ".tmp", WALL_FILE) == 0;
+            remove(wr->file);
+            ok = rename(tmp, wr->file) == 0;
         }
-        if (!ok) remove(WALL_FILE ".tmp");
+        if (!ok) remove(tmp);
     }
     *wr = (writer_t){0};
     return ok;
@@ -288,6 +295,7 @@ typedef struct {
     int sw, sh;
     int done;           // 从 0 起已经齐了的原图行数 / Source rows complete from 0
     bool bad;           // 内存不够、超出滚动范围或写失败 / Out of memory, outside the rolling window or a write failed
+    const char* file;
     const char* path;   // 收到第一个点才开文件（PNG 这类不碰卡）/ The file opens on the first pixel (PNG and the like
     const struct stat* st;  // never touch the card)
     int W, H;
@@ -326,7 +334,7 @@ static void stream_put(void* user, unsigned x, unsigned y, uint8_t v, unsigned w
         s->sh = (int)h;
         s->ring = heap_caps_malloc((size_t)w * RING_ROWS, PSRAM);
         s->count = s->ring ? heap_caps_calloc(h, sizeof(uint16_t), PSRAM) : NULL;
-        if (!s->count || w > 65535 || !writer_open(s->wr, s->path, s->st, s->W, s->H)) {
+        if (!s->count || w > 65535 || !writer_open(s->wr, s->file, s->path, s->st, s->W, s->H)) {
             s->bad = true;
             return;
         }
@@ -355,9 +363,10 @@ static void stream_put(void* user, unsigned x, unsigned y, uint8_t v, unsigned w
 // 边解边写整张；成功时缓存已经写好。PNG、渐进 JPEG 和超出滚动范围的返回 false，什么也没换。/ Decode and write the
 // whole picture in one pass; on success the cache is written. PNG, progressive JPEG and anything outside the rolling
 // window return false with nothing replaced.
-static bool build_streamed(const uint8_t* data, size_t len, const char* path, const struct stat* st, int W, int H) {
+static bool build_streamed(const char* file, const uint8_t* data, size_t len, const char* path, const struct stat* st, int W,
+                           int H) {
     writer_t wr = {0};
-    stream_t s = {.wr = &wr, .path = path, .st = st, .W = W, .H = H};
+    stream_t s = {.wr = &wr, .file = file, .path = path, .st = st, .W = W, .H = H};
     uint16_t w = 0, h = 0;
     bool ok = book_image_draw_cover(data, len, (unsigned)W, (unsigned)H, stream_put, &s, &w, &h) && w && h && s.ring &&
               !s.bad && w == s.sw && h == s.sh;
@@ -388,19 +397,20 @@ static bool build_streamed(const uint8_t* data, size_t len, const char* path, co
 }
 
 // 整张图在内存里时一次写完。/ Write it all at once when the whole picture is in memory.
-static bool build_whole(const uint8_t* gray, int w, int h, const char* path, const struct stat* st, int W, int H) {
+static bool build_whole(const char* file, const uint8_t* gray, int w, int h, const char* path, const struct stat* st, int W,
+                        int H) {
     writer_t wr;
     const whole_t g = {gray, w};
-    if (writer_open(&wr, path, st, W, H))
+    if (writer_open(&wr, file, path, st, W, H))
         for (int y = 0; y < H; y++) writer_row(&wr, whole_row, &g, w, h);
     return writer_close(&wr, true);
 }
 
 // force：不看缓存头对不对得上，照样重做（应用覆盖了同一张图，大小和修改时间可能都没变）。/ force: rebuild even when the
 // cache header still matches (an app overwrote the same picture, possibly with the same size and mtime).
-static bool wallpaper_build(const char* path, bool force) {
+static bool wallpaper_build(const char* file, const char* path, bool force) {
     const int W = tui_w(), H = tui_h();
-    FILE* hit = force ? NULL : open_cache(path, W, H);
+    FILE* hit = force ? NULL : open_cache(file, path, W, H);
     if (hit) {
         fclose(hit);
         return true;
@@ -415,7 +425,7 @@ static bool wallpaper_build(const char* path, bool force) {
     // runs or a picture is open). Failing that it is collected into a full-screen buffer (borrowed from the app area
     // when common PSRAM falls short); PNG and progressive JPEG can only decode whole, retrying once after freeing the
     // thumbnail cache.
-    bool ok = data && !SKIP_STREAM && build_streamed(data, len, path, &st, W, H);
+    bool ok = data && !SKIP_STREAM && build_streamed(file, data, len, path, &st, W, H);
     if (!ok && data) {
         uint8_t* gray = NULL;
         uint16_t w = 0, h = 0;
@@ -437,7 +447,7 @@ static bool wallpaper_build(const char* path, bool force) {
             }
         }
         if (!got) ESP_LOGW(TAG, "wallpaper %s: cannot decode (%s)", path, book_image_last_error());
-        ok = got && build_whole(gray, w, h, path, &st, W, H);
+        ok = got && build_whole(file, gray, w, h, path, &st, W, H);
         if (borrowed) book_image_big_free(gray);
         else free(gray);
     }
@@ -446,9 +456,13 @@ static bool wallpaper_build(const char* path, bool force) {
     return ok;
 }
 
-bool tos_ui_wallpaper_build(const char* path) { return wallpaper_build(path, false); }
+bool tos_ui_wallpaper_build(const char* path) { return wallpaper_build(WALL_FILE, path, false); }
 
-bool tos_ui_wallpaper_rebuild(const char* path) { return wallpaper_build(path, true); }
+bool tos_ui_wallpaper_rebuild(const char* path) { return wallpaper_build(WALL_FILE, path, true); }
+
+bool tos_ui_desktop_build(const char* path) { return wallpaper_build(DESK_FILE, path, false); }
+
+bool tos_ui_desktop_rebuild(const char* path) { return wallpaper_build(DESK_FILE, path, true); }
 
 // 画壁纸时顺手记下每 32×32 格的平均亮度，锁屏文字按底下的亮度选黑字白边或白字黑边（照 Treader 的锁屏）。
 // While drawing, the average brightness of each 32x32 cell is noted, so lock text picks black on a white outline or
@@ -472,12 +486,14 @@ int tos_ui_wallpaper_lum(int x0, int y0, int x1, int y1) {
     return n ? (int)(sum / n) : -1;
 }
 
-bool tos_ui_draw_wallpaper(const char* path) {
-    s_lum_ok = false;
+// 把缓存画进帧缓冲；lum 为真时顺手记下各格亮度（锁屏用）。/ Draw a cache into the framebuffer; with lum, note each
+// cell's brightness on the way (for the lock screen).
+static bool draw_cache(const char* file, const char* path, bool lum) {
+    if (lum) s_lum_ok = false;
     const int W = tui_w(), H = tui_h();
     // 只画缓存，不解码：锁屏时内存最紧，解码放在设壁纸和开机时。/ Draw the cache only, never decode: memory is
     // tightest when locking, so decoding happens when setting the wallpaper and at boot.
-    FILE* f = open_cache(path, W, H);
+    FILE* f = open_cache(file, path, W, H);
     if (!f) {
         ESP_LOGW(TAG, "wallpaper %s: no cache", path ? path : "");
         return false;
@@ -530,15 +546,24 @@ bool tos_ui_draw_wallpaper(const char* path) {
                 }
             }
         // rows 等于 LUM_CELL，一批正好一行格子。/ rows equals LUM_CELL, so one batch is one row of cells.
-        if (y / LUM_CELL < LUM_H)
+        if (lum && y / LUM_CELL < LUM_H)
             for (int c = 0; c < LUM_W; c++) {
                 const int cw = W - c * LUM_CELL < LUM_CELL ? W - c * LUM_CELL : LUM_CELL;
                 const uint32_t cnt = cw > 0 ? (uint32_t)cw * n : 0;
                 s_lum[y / LUM_CELL][c] = (uint8_t)(cnt ? sums[c] / cnt : 255);
             }
     }
-    s_lum_ok = ok;
+    if (lum) s_lum_ok = ok;
     heap_caps_free(buf);
     fclose(f);
+    return ok;
+}
+
+bool tos_ui_draw_wallpaper(const char* path) { return draw_cache(WALL_FILE, path, true); }
+
+bool tos_ui_desktop_draw_into(const char* path, uint8_t* fb) {
+    uint8_t* old = tui_swap_fb(fb);
+    const bool ok = draw_cache(DESK_FILE, path, false);
+    tui_swap_fb(old);
     return ok;
 }

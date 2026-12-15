@@ -1,0 +1,28 @@
+{
+  "id": "sspai.posts",
+  "name": { "zh": "少数派", "en": "sspai" },
+  "description": { "zh": "少数派文章：首页推荐、Matrix 社区和派早报、应用推荐、效率工具等栏目，带图的正文做成电子书看、纯文字直接看，热门评论；按需取，不用登录（会员文章看不了）", "en": "sspai articles: home picks, Matrix and columns such as the morning brief; picture articles as e-books, text ones shown directly, hot comments; on demand, no sign-in (no member-only articles)" },
+  "version": "0.1.0",
+  "icon": "assets/icon.png",
+  "runtime": 1,
+  "permissions": ["storage", "remote"],
+  "memory": "1M",
+  "remote": {
+    "functions": ["tabs", "list", "article", "comments", "release", "thumb", "thumbs", "thumbDone"]
+  },
+  "server": {
+    "hosts": ["sspai.com"]
+  },
+  "settings": [
+    { "key": "s1", "type": "section", "label": "文章" },
+    { "key": "maxImages", "type": "number", "label": "每篇文章最多放几张图", "default": 30, "min": 1, "max": 80 },
+    { "key": "postTtl", "type": "number", "label": "文章在宿主上缓存多久（分钟）", "default": 30, "min": 5, "max": 1440 },
+    { "key": "keepPosts", "type": "number", "label": "宿主上最多缓存几篇文章", "default": 100, "min": 10, "max": 1000 },
+    { "key": "keepMB", "type": "number", "label": "宿主上文章缓存最多多大（MB）", "default": 200, "min": 20, "max": 5000 },
+    { "key": "s2", "type": "section", "label": "列表" },
+    { "key": "listTtl", "type": "number", "label": "列表在宿主上缓存多久（分钟）", "default": 5, "min": 1, "max": 60 }
+  ],
+  "panel": {
+    "functions": ["clearCache"]
+  }
+}

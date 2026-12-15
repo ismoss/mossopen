@@ -316,7 +316,7 @@ function openModal(a) {
     [T("需要宿主", "Needs a host"), a.host ? T("要，联网部分在宿主上跑", "Yes, the online part runs on the host") : T("不用，只在设备上跑", "No, device only")],
     [T("权限", "Permissions"), a.permissions.map(perm).join(" / ") || "—"],
   ];
-  if (a.hosts.length || a.userHosts) rows.push([T("会访问", "Reaches"), a.hosts.join(", ") + (a.userHosts ? (a.hosts.length ? "，" : "") + T("以及你在设置里填的地址", "plus addresses you set") : "")]);
+  if (a.hosts.length || a.userHosts) rows.push([T("会访问", "Reaches"), a.hosts.map((h) => (h === "*" ? T("任何网站", "any website") : h)).join(", ") + (a.userHosts ? (a.hosts.length ? "，" : "") + T("以及你在设置里填的地址", "plus addresses you set") : "")]);
   if (a.clients && a.clients.android) rows.push([T("手机客户端", "Phone client"), T("要另装安卓客户端（下面的按钮）", "Needs the Android client (button below)")]);
   rows.push([T("大小", "Size"), size(a.size)], [T("内容哈希", "Content hash"), a.hash]);
   if (a.updated) rows.push([T("更新", "Updated"), a.updated]);

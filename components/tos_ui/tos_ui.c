@@ -409,6 +409,87 @@ static void fill(EpdRect r, uint8_t c) {
 }
 
 // 圆角矩形：逐行算缩进。/ Rounded rectangle: inset per row.
+/* ---- 桌面背景（0.0.37 起）/ Desktop background (firmware 0.0.37+) ---- */
+
+static char s_desk_path[208];
+static int s_desk_fade;
+static uint8_t* s_desk_fb;      // 帧缓冲排布的整屏背景，常驻 PSRAM / The full-screen background in framebuffer layout
+static bool s_desk_failed;      // 这张读不出来，换图前不再试 / This one failed to load; not retried until it changes
+static bool s_backdrop;         // 正在画的这一页铺了背景 / The page being drawn has the background
+static void* (*s_desk_alloc)(size_t);
+static void (*s_desk_release)(void*);
+static void (*s_desk_fb_free)(void*);   // s_desk_fb 用哪个放 / How s_desk_fb is freed
+static int s_desk_gen;          // 换一次背景加一 / Bumped on every background change
+// 屏上那一页有没有背景、是哪一张：和要画的不一样时整屏刷，局部刷只会刷到格子。/ Whether the page on screen has the
+// background, and which: when it differs from what is drawn, refresh the whole screen (a partial refresh only covers
+// the boxes).
+static bool s_shown_backdrop;
+static int s_shown_gen;
+
+void tos_ui_set_desktop(const char* path, int fade) {
+    const char* p = path ? path : "";
+    if (!strcmp(p, s_desk_path) && fade == s_desk_fade && (s_desk_fb || s_desk_failed || !p[0])) return;
+    snprintf(s_desk_path, sizeof(s_desk_path), "%s", p);
+    s_desk_fade = fade < 0 ? 0 : fade > 2 ? 2 : fade;
+    tos_ui_desktop_release();
+    s_desk_gen++;
+}
+
+void tos_ui_set_desktop_alloc(void* (*alloc)(size_t), void (*release)(void*)) {
+    s_desk_alloc = alloc;
+    s_desk_release = release;
+}
+
+void tos_ui_desktop_release(void) {
+    if (s_desk_fb && s_desk_fb_free) s_desk_fb_free(s_desk_fb);
+    s_desk_fb = NULL;
+    s_desk_failed = false;   // 下一个应用的内存可能够 / The next app's memory may suffice
+}
+
+static void heap_free_fb(void* p) { heap_caps_free(p); }
+
+bool tos_ui_desktop_shown(void) { return s_shown_backdrop; }
+
+const uint8_t* tos_ui_desktop_fb(int* gen) {
+    if (gen) *gen = s_desk_gen;
+    return s_desk_fb;
+}
+
+// 要用时才读缓存；淡化在读进来时做：灰度往白里收（1 留六成深浅，2 留三成五）。/ The cache is read when first needed;
+// fading happens as it loads, pulling grays toward white (1 keeps 60% of the depth, 2 keeps 35%).
+bool tos_ui_desktop_load_into(uint8_t* fb) {
+    if (!s_desk_path[0] || !fb || !s_w || !tos_ui_desktop_draw_into(s_desk_path, fb)) return false;
+    const size_t n = (size_t)s_w * (size_t)s_h / 2;
+    if (s_desk_fade) {
+        const int keep = s_desk_fade == 1 ? 60 : 35;
+        uint8_t lut[256];
+        for (int b = 0; b < 256; b++) {
+            const int hi = 15 - ((15 - (b >> 4)) * keep + 50) / 100, lo = 15 - ((15 - (b & 0x0F)) * keep + 50) / 100;
+            lut[b] = (uint8_t)((hi << 4) | lo);
+        }
+        for (size_t i = 0; i < n; i++) fb[i] = lut[fb[i]];
+    }
+    return true;
+}
+
+// 要画铺背景的页面（只有桌面）时才读进来，放在桌面的原生区里；桌面停了跟着放掉。/ Read in only when a page with the
+// background (the launcher's) is drawn, into the launcher's native area; dropped when the launcher stops.
+static bool desk_ensure(void) {
+    if (!s_desk_path[0] || s_desk_failed || !s_fb) return false;
+    if (s_desk_fb) return true;
+    const size_t n = (size_t)s_w * (size_t)s_h / 2;
+    s_desk_fb = s_desk_alloc ? s_desk_alloc(n) : heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    s_desk_fb_free = s_desk_alloc ? s_desk_release : heap_free_fb;
+    if (!s_desk_fb || !tos_ui_desktop_load_into(s_desk_fb)) {
+        ESP_LOGW(TAG, "desktop background %s: cannot load (%s)", s_desk_path, s_desk_fb ? "no cache" : "no memory");
+        if (s_desk_fb) s_desk_fb_free(s_desk_fb);
+        s_desk_fb = NULL;
+        s_desk_failed = true;
+        return false;
+    }
+    return true;
+}
+
 static int corner_inset(int dy, int h, int rad) {
     int d = -1;
     if (dy < rad) d = rad - dy;
@@ -1541,7 +1622,12 @@ static void draw_box(const frame_t* f, const box_t* b) {
         // black track with a large white thumb on the right; off is a gray outlined track with a small gray thumb on
         // the left.
         const int rad = r.height / 2;
-        if (n->num) {
+        if (n->flags & TOS_F_LOCKED) {
+            // 锁住：浅灰轨道、浅灰圆点，看得出现在开不了。/ Locked: a pale track and thumb, plainly unavailable now.
+            const int k = r.height - S(24);
+            stroke_round(r, rad, S(3), INK_LINE, INK_WHITE);
+            fill_round((EpdRect){r.x + S(12), r.y + S(12), k, k}, k / 2, INK_LINE);
+        } else if (n->num) {
             const int k = r.height - S(12);
             fill_round(r, rad, INK_BLACK);
             fill_round((EpdRect){r.x + r.width - S(6) - k, r.y + S(6), k, k}, k / 2, INK_WHITE);
@@ -1561,8 +1647,13 @@ static void draw_box(const frame_t* f, const box_t* b) {
             fill_round(badge, S(16), INK_BLACK);
             text_at(badge.x + bw / 2, badge.y + S(5), S(20), n->sub, EPD_DRAW_ALIGN_CENTER, INK_WHITE, INK_BLACK, true);
         }
-        text_at(r.x + r.width / 2, r.y + d + S(10), S(24), fit(n->text, S(24), r.width - S(8), buf, sizeof(buf)),
-                EPD_DRAW_ALIGN_CENTER, INK_BLACK, INK_WHITE, false);
+        const char* name = fit(n->text, S(24), r.width - S(8), buf, sizeof(buf));
+        // 铺了背景：名字垫一块白底胶囊。/ Over the background: the name sits on a white pill.
+        if (s_backdrop && name && name[0]) {
+            const int nw = ttf_text_width_px(S(24), name) + S(20);
+            fill_round((EpdRect){r.x + (r.width - nw) / 2, r.y + d + S(5), nw, S(36)}, S(18), INK_WHITE);
+        }
+        text_at(r.x + r.width / 2, r.y + d + S(10), S(24), name, EPD_DRAW_ALIGN_CENTER, INK_BLACK, INK_WHITE, false);
         return;
     }
     case BX_DOCK: {
@@ -1645,17 +1736,19 @@ static void draw_box(const frame_t* f, const box_t* b) {
     case TOS_ROW: draw_row(b); return;
     case TOS_POST: draw_post(b); return;
     case TOS_TAROT: tos_ui_draw_tarot_strip(r); return;
-    case TOS_TOGGLE:
+    case TOS_TOGGLE: {
+        const bool locked = n->flags & TOS_F_LOCKED;
         if (n->sub) {
             text_at(r.x, r.y + S(16), S(32), fit(n->text, S(32), r.width, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT,
-                    INK_BLACK, INK_WHITE, false);
+                    locked ? INK_GRAY : INK_BLACK, INK_WHITE, false);
             text_at(r.x, r.y + S(60), S(24), fit(n->sub, S(24), r.width, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT,
-                    INK_SUB, INK_WHITE, false);
+                    locked ? INK_GRAY : INK_SUB, INK_WHITE, false);
         } else {
             text_at(r.x, r.y + (r.height - S(34)) / 2, S(32), fit(n->text, S(32), r.width, buf, sizeof(buf)),
-                    EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE, false);
+                    EPD_DRAW_ALIGN_LEFT, locked ? INK_GRAY : INK_BLACK, INK_WHITE, false);
         }
         return;
+    }
     case TOS_BUTTON: {
         // Material 3 按钮：主按钮实心黑（filled），其余浅灰底（tonal），都不要框；变灰的是更浅的底、灰字。
         // Material 3 buttons: the primary solid black (filled), the rest light gray (tonal), no outlines; disabled
@@ -1773,8 +1866,11 @@ static void draw_header(const tos_node_t* page) {
     }
     const int title_right = s_act_count ? s_act_r[s_act_count - 1].x - S(16) : s_w - MARGIN;
     bold(true);
-    text_at(x, S(44), S(46), fit(page->text, S(46), title_right - x, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT, INK_BLACK,
-            INK_WHITE, false);
+    const char* title = fit(page->text, S(46), title_right - x, buf, sizeof(buf));
+    // 铺了背景：标题垫一块白底胶囊。/ Over the background: the title sits on a white pill.
+    if (s_backdrop && title && title[0])
+        fill_round((EpdRect){x - S(18), S(34), ttf_text_width_px(S(46), title) + S(36), S(70)}, S(35), INK_WHITE);
+    text_at(x, S(44), S(46), title, EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE, false);
     bold(false);
     for (int i = 0; i < s_act_count; i++) {
         const EpdRect r = s_act_r[i];
@@ -1888,27 +1984,20 @@ static void draw_status(void) {
         text_at(bx - S(8), y + (h - px) / 2 - S(2), px, label, EPD_DRAW_ALIGN_RIGHT, INK_BLACK, INK_WHITE, true);
         right = bx - S(8) - ttf_text_width_px(px, label) - S(20);
     }
-    // Wi-Fi 常开时画四格信号条：已连按信号填 1~4 格，未连画空框；关掉常开就不画。/ With Wi-Fi always on, four signal
-    // bars: 1-4 filled by strength while online, hollow frames while offline; nothing when always-on is off.
+    // Wi-Fi 常开时画 Wi-Fi 图标：连上是黑、没连是灰；关掉常开就不画。原来画的是四格信号条，长得像手机信号。
+    // With Wi-Fi always on draw the Wi-Fi glyph: black while online, gray when not; nothing when always-on is off.
+    // It used to draw four signal bars, which read as a phone's cellular signal.
     if (s_status.wifi_always) {
-        const int bw = S(5), gap = S(3), base = y + h - S(3);
-        const int x0 = right - (4 * bw + 3 * gap);
-        int lvl = 0;
-        if (s_status.wifi_rssi > -127) {
-            const int r = s_status.wifi_rssi;
-            lvl = r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
-        }
-        const int t = S(1) < 1 ? 1 : S(1);
-        for (int i = 0; i < 4; i++) {
-            const int bh = S(5) + i * S(4);
-            const EpdRect bar = {x0 + i * (bw + gap), base - bh, bw, bh};
-            fill(bar, INK_BLACK);
-            if (i >= lvl) fill((EpdRect){bar.x + t, bar.y + t, bw - 2 * t, bh - 2 * t}, INK_WHITE);
-        }
-        right = x0 - S(10);
+        const int gw = S(24);
+        const int cx = right - gw / 2 - S(2);
+        ticon_glyph(cx, y + h / 2, gw, "wifi", s_status.wifi_rssi > -127 ? INK_BLACK : INK_LINE);
+        right = cx - gw / 2 - S(10);
     }
     if (s_status.net[0]) text_at(right, y + (h - px) / 2 - S(2), px, s_status.net, EPD_DRAW_ALIGN_RIGHT, INK_BLACK,
                                  INK_WHITE, true);
+    // 状态栏签名：设了才画，固定在中间。/ Status-bar signature: drawn only when set, centred.
+    if (s_status.signature[0]) text_at(s_w / 2, y + (h - px) / 2 - S(2), px, s_status.signature,
+                                        EPD_DRAW_ALIGN_CENTER, INK_BLACK, INK_WHITE, true);
     if (s_status.clock[0]) text_at(MARGIN, y + (h - px) / 2 - S(2), px, s_status.clock, EPD_DRAW_ALIGN_LEFT,
                                    INK_BLACK, INK_WHITE, true);
 }
@@ -1958,8 +2047,20 @@ static void px_set(int x, int y, uint8_t v) {
 }
 
 static void draw_frame(frame_t* f) {
-    fill((EpdRect){0, 0, s_w, s_h}, INK_WHITE);
     const tos_node_t* page = f->tree ? f->tree->root : NULL;
+    s_backdrop = page && (page->flags & TOS_F_BACKDROP) && desk_ensure();
+    if (s_backdrop) {
+        // 背景铺满，状态栏和底栏留白条：它们照旧只用黑白，时间、电量还能 DU 单独刷。/ The background fills the screen
+        // with white strips left for the status bar and the bottom bar: they stay black and white, so the clock and
+        // battery can still refresh alone with DU.
+        memcpy(s_fb, s_desk_fb, (size_t)s_w * (size_t)s_h / 2);
+        if (!s_full) {
+            fill(status_rect(), INK_WHITE);
+            fill((EpdRect){0, s_h - bar_h(), s_w, bar_h()}, INK_WHITE);
+        }
+    } else {
+        fill((EpdRect){0, 0, s_w, s_h}, INK_WHITE);
+    }
     header_layout(page);
     if (!s_scroll) {
         if (s_full) {
@@ -2005,6 +2106,7 @@ int tui_w(void) { return s_w; }
 int tui_h(void) { return s_h; }
 int tui_header_h(void) { return header_h(); }
 uint8_t* tui_fb(void) { return s_fb; }
+bool tui_backdrop(void) { return s_backdrop; }
 // 预读下一页时临时画到备用缓冲区，画完换回来。/ Prefetching the next page draws into a spare buffer for a moment, then
 // switches back.
 uint8_t* tui_swap_fb(uint8_t* fb) {
@@ -2314,6 +2416,11 @@ tos_present_t tos_ui_commit(tos_tree_t* tree, tos_commit_t how) {
     else if (s_force_full) p = full(TOS_REFRESH_GL16);
     else if (how == TOS_COMMIT_NAV) p = full(TOS_REFRESH_GL16);
     else p = diff();
+    if ((s_backdrop || s_shown_backdrop) && (s_backdrop != s_shown_backdrop || s_desk_gen != s_shown_gen) &&
+        !(p.mode != TOS_REFRESH_NONE && p.area.width >= s_w && p.area.height >= s_h))
+        p = full(TOS_REFRESH_GL16);
+    s_shown_backdrop = s_backdrop;
+    s_shown_gen = s_desk_gen;
     s_toast = (EpdRect){0};
     if (p.mode != TOS_REFRESH_NONE && p.area.width >= s_w && p.area.height >= s_h) {
         // 整屏刷：底部那条照现在的样子上屏。/ A whole-screen refresh: the bar goes up as it is now.
@@ -2341,6 +2448,8 @@ tos_present_t tos_ui_redraw(tos_refresh_t mode) {
         draw_frame(&s_cur);
         s_bar_dock = s_dock;
         s_bar_page = s_page;
+        s_shown_backdrop = s_backdrop;
+        s_shown_gen = s_desk_gen;
     }
     s_pending = (EpdRect){0};
     s_toast = (EpdRect){0};
@@ -2696,6 +2805,14 @@ boxes:
     if (!s_pressed_kind) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
     s_mark_gray = false;
     s_frame_long = false;
+    // 整页滚动的页面按在格子上只记下“可能点了这一格”，不画按下态：手指落下多是滚动的起点，
+    // 滚动的时候不该把指尖下面那块选中。真是轻点，松手时照样执行。
+    // On a scrolling page a press on a box only records the possible tap and paints no pressed state:
+    // the finger usually lands to start a scroll, and a scroll must not select the spot under it.
+    if (s_scroll && s_pressed_kind == 1) {
+        s_pressed_mark = (EpdRect){0};
+        return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    }
     if (s_pressed && s_pressed->role == BX_FRAME) {
         // frame：记下逻辑坐标；按下点周围一小块按设置反色或画框（只用黑白，DU 刷）。/ Frame: note the logical
         // position; a small square around the touch is inverted or outlined as set (black and white only, DU).
@@ -2850,6 +2967,9 @@ static tos_event_t read_release(bool inside, tos_present_t* out) {
         } else if (r == TREAD_WALLPAPER) {
             p = full(TOS_REFRESH_GL16);
             ev.handler = TOS_H_READ_WALLPAPER;
+        } else if (r == TREAD_DESKTOP) {
+            p = full(TOS_REFRESH_GL16);
+            ev.handler = TOS_H_READ_DESKTOP;
         } else if (r == TREAD_DELETED) {
             p = full(TOS_REFRESH_GL16);
             ev.handler = TOS_H_READ_DELETED;

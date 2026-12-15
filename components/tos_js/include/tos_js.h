@@ -154,6 +154,7 @@ typedef enum {
     TOS_SYS_NONE = 0,
     TOS_SYS_RESTART,    ///< 重启 / Restart
     TOS_SYS_POWER_OFF,  ///< 关机 / Power off
+    TOS_SYS_BOOTLOADER, ///< 进入 BOOT 模式 / Enter BOOT mode
 } tos_sys_t;
 tos_sys_t tos_js_take_system(void);
 

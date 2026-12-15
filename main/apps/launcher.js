@@ -31,6 +31,9 @@ let pairing = null;         // {code, pairId} 配对中 / Pairing in progress
 let pollTimer = 0;
 let busy = "";              // 正在做的事 / What is in progress
 let note = "";              // 上一次操作的结果 / Outcome of the last action
+let resetConfirm = false;   // 恢复出厂设置待确认 / Factory reset awaiting confirmation
+let pinNew = null;          // 锁屏密码改密码时已验过的当前密码 / Verified current PIN while changing
+let backupConfirm = false;  // 恢复配置待确认 / Restore backup awaiting confirmation
 let nearby = null;          // 扫描到的网络 / Scanned networks
 let scanning = false;
 let picking = null;         // 壁纸页上点了的那张 / Picture tapped on the wallpaper page
@@ -47,6 +50,11 @@ const IDLE_MIN = [1, 2, 5, 10, 0];
 const LOCK_MODES = ["sleep", "deep", "off"];
 const LOCK_NAMES = [N_("浅睡"), N_("深睡"), N_("关机")];
 const LOCK_NOTES = [N_("短按电源键，回到当前页。"), N_("断电，再短按开机。"), N_("断电，长按约 1 秒开机。")];
+const LOCK_STYLES = [
+  [1, N_("壁纸锁屏"), N_("用 TF 卡里的壁纸，没选就显示 TreaderOS")],
+  [5, N_("极简时钟"), N_("大号时间与日期")],
+  [4, N_("关闭锁屏"), N_("不显示锁屏画面，短按电源键直接回到原页")],
+];
 const IDLE_NAMES = [N_("1 分钟"), N_("2 分钟"), N_("5 分钟"), N_("10 分钟"), N_("从不")];
 const SCALES = [100, 115, 130];
 const SCALE_NAMES = [N_("正常"), N_("大"), N_("特大")];
@@ -61,6 +69,10 @@ function badge(a) {
 function go(p) {
   page = p;
   note = "";
+  if (p !== "set_factory") resetConfirm = false;
+  if (p !== "set_config") backupConfirm = false;
+  picCache = null;   // 换页面就重新扫图 / A page change rescans the pictures
+  picFolder = null;
   draw();
 }
 
@@ -77,12 +89,48 @@ function greeting() {
   return h >= 5 && h < 11 ? t("早上好") : h >= 11 && h < 13 ? t("中午好") : h >= 13 && h < 18 ? t("下午好") : t("晚上好");
 }
 
+// 桌面今日塔罗和桌面背景不能同时开（塔罗横条让翻页时图标错位、残影很重）：有背景就算关，存的开关也跟着关掉
+// （图库长按设的背景不经过桌面，这里补上）。新装默认关。/ The launcher tarot and the desktop background cannot both be
+// on (the tarot strip shifts icons between pages and ghosts badly): with a background it counts as off and the saved
+// switch is turned off too (a background set by a long press in the gallery bypasses the launcher, so it is caught
+// here). Off by default on a fresh install.
+function deskName() { return os.wallpaper.desktop ? os.wallpaper.desktop().name : ""; }
+function homeTarotOn() {
+  if (!storage.get("homeTarot", false)) return false;
+  if (!deskName()) return true;
+  storage.set("homeTarot", false);
+  return false;
+}
+let clash = "";   // 想同时打开时弹的说明："tarot" 在开塔罗、"desk" 刚设背景关掉了塔罗 / The clash note to show
+
+function clashDialog() {
+  if (!clash) return undefined;
+  return {
+    title: clash === "desk" ? t("已关掉桌面今日塔罗") : t("不能同时打开"),
+    text: clash === "desk"
+      ? t("桌面背景和桌面今日塔罗不能同时打开，设了背景就把塔罗关了。要用塔罗，先在“桌面背景”里选“不用背景”。")
+      : t("桌面背景和桌面今日塔罗不能同时打开：塔罗横条会让翻页时图标错位、残影很重。要打开塔罗，先在“桌面背景”里选“不用背景”。"),
+    buttons: [{ text: t("知道了"), primary: true, onTap() { clash = ""; draw(); } }],
+  };
+}
+
+// 设桌面背景：塔罗开着就关掉，并弹窗说明。/ Set the desktop background: turn the tarot off if on, and say so.
+function setDesk(name) {
+  const tarot = storage.get("homeTarot", false);
+  const ok = os.wallpaper.setDesktop(name);
+  if (ok && name && tarot) {
+    storage.set("homeTarot", false);
+    clash = "desk";
+  }
+  return ok;
+}
+
 function homePage() {
   const apps = orderedApps();
   const body = [];
   // 今日塔罗横条（设置 › 显示里可以关）；没抽过牌时系统不画。/ The daily tarot strip (switchable in Settings ›
   // Display); the system draws nothing when there is no card.
-  if (storage.get("homeTarot", true)) body.push({ type: "tarot" });
+  if (homeTarotOn()) body.push({ type: "tarot" });
   if (!apps.length) {
     body.push({ type: "text", text: t("还没有应用。在“设置”里配对宿主后从宿主同步，或者把 .tpk 包放进 TF 卡的 Apps/.inbox 文件夹，再回到桌面就会自动安装。") });
   }
@@ -100,7 +148,9 @@ function homePage() {
     text: results.map((r) => (r.ok ? t("{id} {version} 装好了", { id: r.id, version: r.version }) : t("{file} 没装上：{error}", { file: r.file, error: r.error }))).join("\n"),
     buttons: [{ text: t("知道了"), primary: true, onTap() { results = []; draw(); } }],
   };
-  ui.render({ title: greeting(), body, dock: dock(), dialog });
+  // backdrop：铺设置里选的桌面背景（0.0.37 起），没选就照旧白底。/ backdrop: the desktop background picked in
+  // Settings (firmware 0.0.37+); plain white when none.
+  ui.render({ title: greeting(), body, dock: dock(), dialog, backdrop: true });
 }
 
 // 底栏：Wi-Fi、前光（板子有前光才有）、应用、设置。前光点一下开关，灯泡空心是关、实心是开；亮度是 0 时开灯先调到
@@ -359,14 +409,16 @@ const VOLUME_NAMES = [N_("低"), N_("中"), N_("高")];
 
 /* ---- 设置：整页滚动 / Settings: one scrolling page ---- */
 
-// 设置改成一整页滚动，分四组：显示 / 网络 / 阅读 / 系统。684×1216 的版面：标题栏 132+8，底栏 88+8，
-// 中间正文区 980 px（140~1120）。块高：section 60、tabs 72、row 80（带 sub 104）、toggle 88（带 sub 104）；
-// 一屏约 9 个普通块，这一页二十来个块约两屏，所以用整页滚动。进入时标题变了走 TOS_COMMIT_NAV → 整屏 GL16 一次；
-// 一次手势只推一格（tos_ui_scroll_by 差分刷正文区，题头与底栏不动），松手不再补刷。
-// Settings is one scrolling page grouped 顯示 / 网络 / 阅读 / 系统. On 684×1216 the body is 980 px (140~1120);
-// section 60, tabs 72, row 80 (104 with sub), toggle 88 (104 with sub): about nine blocks a screen and about two
-// screens here, so it scrolls. Entering (title changes) is one full GL16 via TOS_COMMIT_NAV; one gesture moves one
-// notch (tos_ui_scroll_by diffs the body only, header and bar untouched) and releasing draws nothing more.
+// 设置改成一整页滚动，分组和顺序照 mossread 的设置主页：连接与时间 / 显示 / 个性化功能 / 桌面 / 升级和恢复。
+// 684×1216 的版面：标题栏 132+8，底栏 88+8，中间正文区 980 px（140~1120）。块高：section 60、tabs 72、
+// row 80（带 sub 104）、toggle 88（带 sub 104）；一屏约 9 个普通块，这一页二十来个块约两屏，所以用整页滚动。
+// 进入时标题变了走 TOS_COMMIT_NAV → 整屏 GL16 一次；一次手势只推一格（tos_ui_scroll_by 差分刷正文区，题头
+// 与底栏不动），松手不再补刷。
+// Settings is one scrolling page grouped 连接与时间 / 显示 / 个性化功能 / 桌面 / 升级和恢复 after mossread's
+// settings home. On 684×1216 the body is 980 px (140~1120); section 60, tabs 72, row 80 (104 with sub), toggle
+// 88 (104 with sub): about nine blocks a screen and about two screens here, so it scrolls. Entering (title changes)
+// is one full GL16 via TOS_COMMIT_NAV; one gesture moves one notch (tos_ui_scroll_by diffs the body only, header and
+// bar untouched) and releasing draws nothing more.
 function settingsPage() {
   const st = os.host.status();
   const info = os.info();
@@ -375,6 +427,28 @@ function settingsPage() {
   const host = st.host.replace(/^https?:\/\//, "");
   const idle = t(IDLE_NAMES[Math.max(0, IDLE_MIN.indexOf(pw.idle))]);
   const body = [];
+
+  // ---- 连接与时间 / Connection & time ----
+  body.push({ type: "section", text: t("连接与时间") });
+  body.push({ type: "row", text: "Wi-Fi", value: st.ssid || t("未连接"), chevron: true, onTap() { go("wifi"); } });
+  body.push({
+    type: "toggle",
+    text: t("Wi-Fi 常开"),
+    sub: st.wifiAlways ? t("一直连着，随时可以联网；掉线会自动重连") : t("空闲 30 秒断开，省电；需要联网时才连"),
+    value: st.wifiAlways,
+    onChange() { note = os.host.configure({ wifiAlways: !st.wifiAlways }) ? t("已保存") : t("写不进 TF 卡"); draw(); },
+  });
+  if (os.bt && os.bt.supported()) {
+    const bt = os.bt.state();
+    body.push({
+      type: "row",
+      text: t("蓝牙"),
+      sub: !bt.on ? t("关闭") : bt.connected ? t("已连接 · {name}", { name: bt.name }) : bt.connecting ? t("正在连接 {name}", { name: bt.name }) : t("已打开"),
+      chevron: true,
+      onTap() { go("set_bt"); },
+    });
+  }
+  body.push({ type: "row", text: t("时间与时区"), sub: timeSummary(), chevron: true, onTap() { go("set_time"); } });
 
   // ---- 显示 / Display ----
   body.push({ type: "section", text: t("显示") });
@@ -388,55 +462,10 @@ function settingsPage() {
     const fl = os.frontlight.get();
     body.push({ type: "row", text: t("前光"), value: fl.enabled ? fl.brightness + "%" : t("关闭"), chevron: true, onTap() { go("frontlight"); } });
   }
-  body.push({ type: "row", text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
-  const tarot = os.display.tarot();
-  body.push({
-    type: "toggle",
-    text: t("今日塔罗"),
-    sub: t("锁屏上显示今天的塔罗牌，每天一张"),
-    value: tarot,
-    onChange() { os.display.setTarot(!tarot); draw(); },
-  });
-  const homeTarot = storage.get("homeTarot", true);
-  body.push({
-    type: "toggle",
-    text: t("桌面今日塔罗"),
-    sub: t("桌面顶上显示今天的牌，和锁屏同一张"),
-    value: homeTarot,
-    onChange() { storage.set("homeTarot", !homeTarot); draw(); },
-  });
-  body.push({ type: "row", text: t("桌面排列"), value: t("{n} 个应用", { n: orderedApps().length }), chevron: true, onTap() { go("order"); } });
-
-  // ---- 网络 / Network ----
-  body.push({ type: "section", text: t("网络") });
-  body.push({
-    type: "toggle",
-    text: t("Wi-Fi 常开"),
-    sub: st.wifiAlways ? t("一直连着，随时可以联网；掉线会自动重连") : t("空闲 30 秒断开，省电；需要联网时才连"),
-    value: st.wifiAlways,
-    onChange() { note = os.host.configure({ wifiAlways: !st.wifiAlways }) ? t("已保存") : t("写不进 TF 卡"); draw(); },
-  });
-  body.push({ type: "row", text: "Wi-Fi", value: st.ssid || t("未连接"), chevron: true, onTap() { go("wifi"); } });
-  body.push({
-    type: "row",
-    text: t("宿主"),
-    sub: st.paired ? t("已配对 · {host}", { host }) : st.hasHost ? t("未配对 · {host}", { host }) : t("还没填宿主地址"),
-    chevron: true,
-    onTap() { go("set_host"); },
-  });
-  if (os.bt && os.bt.supported()) {
-    const bt = os.bt.state();
-    body.push({
-      type: "row",
-      text: t("蓝牙"),
-      sub: !bt.on ? t("关闭") : bt.connected ? t("已连接 · {name}", { name: bt.name }) : bt.connecting ? t("正在连接 {name}", { name: bt.name }) : t("已打开"),
-      chevron: true,
-      onTap() { go("set_bt"); },
-    });
+  if (os.display.fonts) {
+    const f = fontChoice();
+    body.push({ type: "row", text: t("字体"), value: f.want === "builtin" ? t("内置") : fontName(f.want), chevron: true, onTap() { go("font"); } });
   }
-
-  // ---- 阅读 / Reading ----
-  body.push({ type: "section", text: t("阅读") });
   if (os.display.textSize) {
     body.push({
       type: "tabs",
@@ -459,13 +488,22 @@ function settingsPage() {
     value: smooth,
     onChange() { os.display.setSmooth(!smooth); draw(); },
   });
-  if (os.display.fonts) {
-    const f = fontChoice();
-    body.push({ type: "row", text: t("字体"), value: f.want === "builtin" ? t("内置") : fontName(f.want), chevron: true, onTap() { go("font"); } });
-  }
-
-  // ---- 系统 / System ----
-  body.push({ type: "section", text: t("系统") });
+  const mrCur = os.display.mainRefresh();
+  body.push({
+    type: "row",
+    text: t("主页刷新模式"),
+    value: t(["普通", "快刷", "水波纹"][mrCur] || "普通"),
+    chevron: true,
+    onTap() { go("set_mainrefresh"); },
+  });
+  const homeFull = os.display.homeFull ? os.display.homeFull() : false;
+  body.push({
+    type: "toggle",
+    text: t("首页强刷"),
+    sub: t("每次回到首页整屏刷新一次，残影更少（稍慢）"),
+    value: homeFull,
+    onChange() { os.display.setHomeFull(!homeFull); draw(); },
+  });
   body.push({
     type: "row",
     text: t("睡眠与锁屏"),
@@ -475,14 +513,62 @@ function settingsPage() {
     chevron: true,
     onTap() { go("set_sleep"); },
   });
-  body.push({ type: "row", text: t("时间与时区"), sub: timeSummary(), chevron: true, onTap() { go("set_time"); } });
+
+  // ---- 个性化功能 / Personalisation ----
+  body.push({ type: "section", text: t("个性化功能") });
+  body.push({ type: "row", text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
+  if (os.wallpaper.desktop) {
+    const dk = os.wallpaper.desktop().name;
+    body.push({ type: "row", text: t("桌面背景"), value: dk ? dk.split("/").pop() : t("不用"), chevron: true, onTap() { go("desk"); } });
+  }
   body.push({
     type: "row",
-    text: t("语言"),
-    sub: (LANGS.find((l) => l[0] === os.lang()) || LANGS[0])[1],
+    text: t("锁屏样式"),
+    value: t((LOCK_STYLES.find((x) => x[0] === os.display.lockStyle()) || LOCK_STYLES[0])[1]),
     chevron: true,
-    onTap() { go("set_lang"); },
+    onTap() { go("set_lockstyle"); },
   });
+  body.push({ type: "row", text: t("锁屏密码"), value: os.display.lockPin() ? t("已开启") : t("已关闭"), chevron: true, onTap() { pinNew = null; go("set_lockpin"); } });
+  body.push({ type: "row", text: t("状态栏签名"), value: os.display.signature() || t("未设置"), chevron: true, onTap() { go("set_signature"); } });
+  const tarot = os.display.tarot();
+  body.push({
+    type: "toggle",
+    text: t("今日塔罗"),
+    sub: t("锁屏上显示今天的塔罗牌，每天一张"),
+    value: tarot,
+    onChange() { os.display.setTarot(!tarot); draw(); },
+  });
+  const desk = deskName();
+  const homeTarot = homeTarotOn();
+  body.push({
+    type: "toggle",
+    text: t("桌面今日塔罗"),
+    sub: desk ? t("用了桌面背景时不能打开") : t("桌面顶上显示今天的牌，和锁屏同一张"),
+    value: homeTarot,
+    locked: !!desk,
+    onChange() {
+      if (deskName()) clash = "tarot";
+      else storage.set("homeTarot", !homeTarot);
+      draw();
+    },
+  });
+
+  // ---- 桌面 / Desktop ----
+  body.push({ type: "section", text: t("桌面") });
+  body.push({ type: "row", text: t("桌面排列"), value: t("{n} 个应用", { n: orderedApps().length }), chevron: true, onTap() { go("order"); } });
+  body.push({
+    type: "row",
+    text: t("宿主"),
+    sub: st.paired ? t("已配对 · {host}", { host }) : st.hasHost ? t("未配对 · {host}", { host }) : t("还没填宿主地址"),
+    chevron: true,
+    onTap() { go("set_host"); },
+  });
+
+  // ---- 升级和恢复 / Update & restore ----
+  body.push({ type: "section", text: t("升级和恢复") });
+  if (info.firmwareUpdates !== false) {
+    body.push({ type: "row", text: t("系统更新"), sub: t("当前版本 {version}", { version: info.version }), chevron: true, onTap() { go("update"); } });
+  }
   if (os.sound && os.sound.supported()) {
     const parts = [];
     parts.push(t("应用提示音{state}", { state: os.sound.enabled() ? t("开") : t("关") }));
@@ -490,11 +576,13 @@ function settingsPage() {
     parts.push(t("音量{level}", { level: t(VOLUME_NAMES[os.sound.volume() - 1]) }));
     body.push({ type: "row", text: t("声音"), sub: parts.join(" · "), chevron: true, onTap() { go("set_sound"); } });
   }
-  // 升级是和睡眠、语言并列的一件系统事，不是“关于”的子项。/ Updating is a system matter of its own, not a sub-item
-  // of About.
-  if (info.firmwareUpdates !== false) {
-    body.push({ type: "row", text: t("系统更新"), sub: t("当前版本 {version}", { version: info.version }), chevron: true, onTap() { go("update"); } });
-  }
+  body.push({
+    type: "row",
+    text: t("语言"),
+    sub: (LANGS.find((l) => l[0] === os.lang()) || LANGS[0])[1],
+    chevron: true,
+    onTap() { go("set_lang"); },
+  });
   body.push({
     type: "row",
     text: t("关于 TreaderOS"),
@@ -502,8 +590,169 @@ function settingsPage() {
     chevron: true,
     onTap() { go("set_about"); },
   });
+  body.push({ type: "row", text: t("屏幕修复"), sub: t("整屏重画清残影；若条纹仍在可再做一次"), chevron: true, onTap() { go("set_repair"); } });
+  body.push({ type: "row", text: t("保存与恢复"), sub: t("备份个性化设置到 TF 卡"), chevron: true, onTap() { go("set_config"); } });
+  body.push({ type: "row", text: t("BOOT 刷机"), sub: t("用 USB 连接电脑，再打开官网刷机页"), chevron: true, onTap() { go("set_boot"); } });
+  body.push({ type: "row", text: t("恢复出厂设置"), sub: t("清除全部设置并重启"), chevron: true, onTap() { go("set_factory"); } });
+  body.push({ type: "row", text: t("内存诊断"), sub: t("堆内存用量与峰值"), chevron: true, onTap() { go("set_mem"); } });
 
-  ui.render({ title: t("设置"), back: true, body }, { scroll: true });
+  ui.render({ title: t("设置"), back: true, body, dialog: clashDialog() }, { scroll: true });
+}
+
+// 状态栏签名：状态栏中间显示的那行字，留空则隐藏。/ Status-bar signature: the centred text, empty to hide.
+function signaturePage() {
+  const body = [
+    { type: "text", text: t("状态栏中间显示，留空则隐藏") },
+    {
+      type: "input",
+      text: t("状态栏签名"),
+      value: os.display.signature(),
+      placeholder: t("留空则隐藏"),
+      chinese: true,
+      onSubmit(v) { note = os.display.setSignature(v.trim()) ? t("已保存") : t("写不进 TF 卡"); draw(); },
+    },
+  ];
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("状态栏签名"), back: true, body });
+}
+
+// 锁屏密码：4 位数字，只存加盐哈希（TF 卡 TreaderOS/lock_pin.txt）。/ Lock-screen PIN: 4 digits, salted hash only.
+function lockPinSave(oldPin, v) {
+  if (!/^[0-9]{4}$/.test(v)) return t("要 4 位数字");
+  return os.display.setLockPin(oldPin, v) ? t("已保存") : t("保存失败");
+}
+function lockPinPage() {
+  const on = os.display.lockPin();
+  const body = [];
+  if (!on) {
+    body.push({ type: "text", text: t("设置 4 位数字密码，锁屏后要输入才能解锁。") });
+    body.push({ type: "input", text: t("新密码"), value: "", placeholder: t("4 位数字"), chinese: false, onSubmit(v) {
+      note = lockPinSave("", v); draw();
+    } });
+  } else if (!pinNew) {
+    body.push({ type: "text", text: t("已开启。输入当前密码后可修改或关闭。") });
+    body.push({ type: "input", text: t("当前密码"), value: "", placeholder: t("4 位数字"), chinese: false, onSubmit(v) {
+      if (os.display.setLockPin(v, v)) { pinNew = v; note = ""; draw(); }
+      else { note = t("密码不对"); draw(); }
+    } });
+  } else {
+    body.push({ type: "text", text: t("当前密码已确认。") });
+    body.push({ type: "input", text: t("新密码"), value: "", placeholder: t("4 位数字"), chinese: false, onSubmit(v) {
+      note = lockPinSave(pinNew, v); pinNew = null; draw();
+    } });
+    body.push({ type: "button", text: t("关闭锁屏密码"), onTap() {
+      note = os.display.setLockPin(pinNew, "") ? t("已关闭") : t("操作失败"); pinNew = null; draw();
+    } });
+  }
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("锁屏密码"), back: true, body });
+}
+
+// 屏幕修复：整屏 GC16 重画一次。/ Panel repair: one full-screen GC16 redraw.
+function repairPage() {
+  const body = [
+    { type: "text", text: t("整屏重画清残影，约需几秒。若条纹仍在可再做一次。") },
+    { type: "button", text: t("开始屏幕修复"), primary: true, onTap() { note = os.display.panelRepair() ? t("屏幕修复中…") : t("屏幕修复没成功"); draw(); } },
+  ];
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("屏幕修复"), back: true, body });
+}
+
+// 内存诊断：堆用量一眼。/ Memory diagnostics: heap usage at a glance.
+function memPage() {
+  const m = os.mem();
+  const kb = (n) => Math.round(n / 1024);
+  const free = Math.max(0, m.heap - m.used);
+  const body = [
+    { type: "row", text: t("总堆"), value: kb(m.heap) + " KB" },
+    { type: "row", text: t("已用"), value: kb(m.used) + " KB" },
+    { type: "row", text: t("空闲"), value: kb(free) + " KB" },
+    { type: "row", text: t("峰值"), value: kb(m.peak) + " KB" },
+    { type: "text", text: t("空闲低于 24 KB 偏紧，高于 60 KB 健康。") },
+  ];
+  ui.render({ title: t("内存诊断"), back: true, body });
+}
+
+// BOOT 刷机：进 BOOT 模式跑 USB 完整刷机。/ BOOT mode for a full USB flash.
+function bootPage() {
+  const body = [
+    { type: "text", text: t("进入 BOOT 模式，用于官网完整刷机或故障恢复。") },
+    { type: "button", text: t("进入 BOOT 模式"), primary: true, onTap() { note = t("正在进入 BOOT 模式…"); draw(); os.bootloader(); } },
+  ];
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("BOOT 刷机"), back: true, body });
+}
+
+// 恢复出厂设置：删掉 config.json 再重启，回到初始状态。/ Factory reset: drop config.json and restart to defaults.
+function factoryResetPage() {
+  const body = [
+    { type: "text", text: t("清除全部设置并重启。确认后无法撤销。") },
+  ];
+  if (resetConfirm) {
+    body.push({ type: "button", text: t("确认恢复并重启"), primary: true, onTap() {
+      note = os.fs.remove("/sdcard/TreaderOS/config.json") ? t("正在恢复出厂设置…") : t("清除设置失败");
+      draw();
+      if (note === t("正在恢复出厂设置…")) os.restart();
+    } });
+  } else {
+    body.push({ type: "button", text: t("恢复出厂设置"), onTap() { resetConfirm = true; draw(); } });
+  }
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("恢复出厂设置"), back: true, body });
+}
+
+// 保存与恢复：整份 config.json 存到 TF 卡根目录，换机后再读回来。/ Config backup to the card root and back.
+function configBackupPage() {
+  const path = "/sdcard/TreaderOS-config-backup.json";
+  const body = [
+    { type: "text", text: t("换机或刷机后，快速恢复个性化设置。") },
+    { type: "button", text: t("保存当前配置到 TF 卡"), onTap() {
+      const s = os.fs.readText("/sdcard/TreaderOS/config.json");
+      note = s && os.fs.writeText(path, s) ? t("已保存到 TF 卡") : t("保存失败");
+      draw();
+    } },
+    { type: "button", text: backupConfirm ? t("再次点按，确认恢复配置") : t("从 TF 卡恢复配置"), onTap() {
+      if (!backupConfirm) { backupConfirm = true; draw(); return; }
+      const s = os.fs.readText(path);
+      if (!s) { note = t("TF 卡上没有备份"); draw(); return; }
+      note = os.fs.writeText("/sdcard/TreaderOS/config.json", s) ? t("正在恢复配置…") : t("恢复失败");
+      draw();
+      if (note === t("正在恢复配置…")) os.restart();
+    } },
+    { type: "text", text: t("包含阅读记录、设备资料和已存 WiFi。") },
+    { type: "text", text: t("备份含 WiFi 密码，请妥善保管 TF 卡。") },
+  ];
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("保存与恢复"), back: true, body });
+}
+
+// 主页刷新模式：照 mossread 的三档（普通 / 快刷 / 水波纹）。/ Main refresh mode: mossread's three options.
+function mainRefreshPage() {
+  const cur = os.display.mainRefresh();
+  const modes = [[0, "普通", "保留灰阶层次，兼顾画面清晰度"], [1, "快刷", "黑白快刷，翻页更快"], [2, "水波纹", "以水波纹切换页面，保留灰阶"]];
+  const body = modes.map(([v, name, sub]) => ({
+    type: "row",
+    text: t(name),
+    sub: t(sub),
+    check: cur === v,
+    onTap() { os.display.setMainRefresh(v); draw(); },
+  }));
+  body.push({ type: "text", text: t("作用于桌面、书架、文件管理和设置页面。") });
+  ui.render({ title: t("主页刷新模式"), back: true, body });
+}
+
+// 锁屏样式：用 mossread 的六档数值，本系统支持其中三档 / Lock style: mossread's six values, three supported here.
+function lockStylePage() {
+  const cur = os.display.lockStyle();
+  const body = LOCK_STYLES.map(([v, name, sub]) => ({
+    type: "row",
+    text: t(name),
+    sub: t(sub),
+    check: cur === v,
+    onTap() { os.display.setLockStyle(v); draw(); },
+  }));
+  body.push({ type: "text", text: t("阅读票根、书架拼贴、透明 PNG 书封依赖阅读器，本系统未提供。") });
+  ui.render({ title: t("锁屏样式"), back: true, body });
 }
 
 // 语言：四选一，选了马上生效（系统界面立刻换，打开的应用下次打开时换）。/ Language: one of four, effective at once
@@ -849,6 +1098,13 @@ function sleepPage() {
     sub: pw.mode === "sleep" ? t("锁屏后拿起设备就亮屏，放着不动不会醒") : t("只在“锁屏时”选浅睡时有效"),
     value: !!pw.pickup,
     onChange() { os.power.set({ pickup: !pw.pickup }); draw(); },
+  });
+  body.push({
+    type: "toggle",
+    text: t("双击解锁"),
+    sub: t("浅睡锁屏时按电源键两次才解锁"),
+    value: pw.wakePresses === 2,
+    onChange() { os.power.set({ wakePresses: pw.wakePresses === 2 ? 1 : 2 }); draw(); },
   });
   ui.render({ title: t("睡眠与锁屏"), back: true, body });
 }
@@ -1272,7 +1528,43 @@ const PIC = /\.(jpe?g|png)$/i;
 
 // 卡上 pictures/ 里的图：根上的和下一层文件夹里的（应用存图各用一个文件夹）。/ Pictures in pictures/ on the card: at
 // the top and one folder down (each app saves into its own folder).
+// 进页面扫一次就记住，点格子、换淡化不再重扫；上传、删除后作废。/ Scanned once per page visit and kept, so taps and
+// fade changes do not rescan; uploads and deletes drop it.
+let picCache = null;
+// 图多时先选文件夹：null 是文件夹列表（或图少时全部），"" 是直接放在 pictures 里的，其余是文件夹名。/ With many
+// pictures a folder is picked first: null is the folder list (or everything when few), "" the ones directly in
+// pictures, anything else a folder name.
+let picFolder = null;
+const PIC_FOLDERS_AT = 120;
+
 function pictures() {
+  if (!picCache) picCache = scanPictures();
+  return picCache;
+}
+
+function picDir(name) {
+  const i = name.lastIndexOf("/");
+  return i < 0 ? "" : name.slice(0, i);
+}
+
+// 图少时整个网格；图多时没选文件夹就列文件夹（带张数），选了只建这个文件夹的格子，JS 里不会一次堆上千个格子。
+// Few pictures: one grid. Many: without a folder picked, list the folders (with counts); with one, build cells for
+// that folder only, so the JS heap never holds thousands of cells at once.
+function pictureChoices(body, cell) {
+  const list = pictures();
+  if (list.length > PIC_FOLDERS_AT && picFolder === null) {
+    const counts = new Map();
+    for (const n of list) counts.set(picDir(n), (counts.get(picDir(n)) || 0) + 1);
+    body.push({ type: "text", text: t("一共 {n} 张图，先选文件夹。", { n: list.length }) });
+    for (const [dir, n] of [...counts].sort((a, b) => (a[0] === "" ? 1 : b[0] === "" ? -1 : a[0] < b[0] ? -1 : 1)))
+      body.push({ type: "row", text: dir || t("其它"), value: t("{n} 张", { n }), chevron: true, onTap() { picFolder = dir; draw(); } });
+    return;
+  }
+  const shown = picFolder === null ? list : list.filter((n) => picDir(n) === picFolder);
+  body.push({ type: "grid", cells: shown.map(cell) });
+}
+
+function scanPictures() {
   const out = [];
   for (const e of fs.list("pictures:")) {
     if (e.dir) {
@@ -1292,6 +1584,7 @@ let delArm = false;   // 删除点过一次，等确认 / Delete tapped once, wa
 async function uploadPictures() {
   const r = await ui.transfer({ title: t("手机上传壁纸"), folders: [{ path: "pictures:", label: t("图片"), exts: [".jpg", ".jpeg", ".png"] }] });
   note = r.count ? t("收到 {n} 张图，点一张设为壁纸", { n: r.count }) : "";
+  picCache = null;
   draw();
 }
 
@@ -1300,6 +1593,10 @@ function deletePicture(name) {
   if (!fs.remove("pictures:" + name)) note = t("删不掉（图不在了，或者卡写不进）");
   else if (wasCurrent) note = os.wallpaper.set("") ? t("已删除，锁屏改回 TreaderOS") : t("已删除");
   else note = t("已删除");
+  // 删的是桌面背景：桌面改回白底。/ The desktop background was deleted: back to white.
+  if (name === deskName()) os.wallpaper.setDesktop("");
+  picCache = null;
+  if (picFolder !== null && !pictures().some((n) => picDir(n) === picFolder)) picFolder = null;
 }
 
 function wallpaperPage() {
@@ -1321,15 +1618,12 @@ function wallpaperPage() {
   if (!list.length)
     body.push({ type: "text", text: t("卡上的 pictures 文件夹里还没有图。点下面“手机上传”用手机浏览器传上来；也可以在小红书、微博、X 看图时点“存图”，或者用电脑把 JPEG、PNG 拷进去。竖的、和屏幕一样大（684×1216）的图最合适。") });
   else
-    body.push({
-      type: "grid",
-      cells: list.map((name) => ({
-        text: name.split("/").pop().replace(PIC, ""),
-        badge: name === cur ? t("当前") : undefined,
-        image: "pictures:" + name,
-        onTap() { picking = name; delArm = false; draw(); },
-      })),
-    });
+    pictureChoices(body, (name) => ({
+      text: name.split("/").pop().replace(PIC, ""),
+      badge: name === cur ? t("当前") : undefined,
+      image: "pictures:" + name,
+      onTap() { picking = name; delArm = false; draw(); },
+    }));
   const dialog = picking && {
     title: picking.split("/").pop(),
     text: (picking === cur ? t("这是现在的锁屏壁纸。") : "") +
@@ -1357,6 +1651,48 @@ function wallpaperPage() {
   ui.render({ title: t("锁屏壁纸"), back: true, body, dialog, dock: [{ text: t("手机上传"), icon: "wifi", onTap: uploadPictures }] });
 }
 
+/* ---- 桌面背景（0.0.37 起）/ Desktop background (firmware 0.0.37+) ---- */
+
+const FADE_NAMES = [N_("不淡化"), N_("淡一些"), N_("很淡")];
+
+// 上面是当前背景和“不用背景”、淡化程度，下面是 pictures 里的图，点一张直接设上。/ The current background with "no
+// background" and the fade on top, then the pictures; a tap sets one straight away.
+function deskPage() {
+  const d = os.wallpaper.desktop();
+  const list = pictures();
+  const body = [];
+  body.push({
+    type: "row",
+    text: t("当前背景"),
+    sub: d.name ? d.name.split("/").pop() : t("不用背景（白底）"),
+    pill: d.name ? t("不用背景") : undefined,
+    onTap() {
+      if (!d.name) return;
+      note = os.wallpaper.setDesktop("") ? t("桌面改回白底了") : t("写不进 TF 卡");
+      draw();
+    },
+  });
+  body.push({ type: "section", text: t("淡化") });
+  body.push({
+    type: "tabs",
+    items: FADE_NAMES.map((s) => t(s)),
+    value: d.fade,
+    onChange(i) { os.wallpaper.setDesktop(undefined, i); draw(); },
+  });
+  body.push({ type: "text", text: t("背景只铺在桌面首页，状态栏和底栏留白；淡一些图标和名字更清楚。") });
+  if (note) body.push({ type: "text", text: note });
+  if (!list.length)
+    body.push({ type: "text", text: t("卡上的 pictures 文件夹里还没有图。点下面“手机上传”用手机浏览器传上来；也可以在小红书、微博、X 看图时点“存图”，或者用电脑把 JPEG、PNG 拷进去。竖的、和屏幕一样大（684×1216）的图最合适。") });
+  else
+    pictureChoices(body, (name) => ({
+      text: name.split("/").pop().replace(PIC, ""),
+      badge: name === d.name ? t("当前") : undefined,
+      image: "pictures:" + name,
+      onTap() { note = setDesk(name) ? t("桌面背景已换好") : t("没设上（图不在了，或者卡写不进）"); draw(); },
+    }));
+  ui.render({ title: t("桌面背景"), back: true, body, dialog: clashDialog(), dock: [{ text: t("手机上传"), icon: "wifi", onTap: uploadPictures }] });
+}
+
 function draw() {
   // 离开蓝牙的两页就不再盯状态；离开搜索页就停止搜索。/ Leaving the two Bluetooth pages stops watching; leaving the
   // search page stops searching.
@@ -1375,12 +1711,22 @@ function draw() {
   else if (page === "bt_scan") btScanPage();
   else if (page === "bt_dev") btDevPage();
   else if (page === "set_about") aboutPage();
+  else if (page === "set_signature") signaturePage();
+  else if (page === "set_lockpin") lockPinPage();
+  else if (page === "set_mem") memPage();
+else if (page === "set_repair") repairPage();
+else if (page === "set_config") configBackupPage();
+else if (page === "set_lockstyle") lockStylePage();
+ else if (page === "set_mainrefresh") mainRefreshPage();
+else if (page === "set_boot") bootPage();
+else if (page === "set_factory") factoryResetPage();
   else if (page === "set_time") timePage();
   else if (page === "set_tz") zonePage();
   else if (page === "set_tset") tsetPage();
   else if (page === "wifi") wifiPage();
   else if (page === "update") updatePage();
   else if (page === "wallpaper") wallpaperPage();
+  else if (page === "desk") deskPage();
   else if (page === "font") fontPage();
   else if (page === "order") orderPage();
   else if (page === "recents") recentsPage();
@@ -1393,13 +1739,15 @@ app.onBack(() => {
   else if (netPick) netPick = null;
   else if (forgetting) forgetting = null;
   else if (picking) { picking = null; delArm = false; }
+  else if (clash) clash = "";
+  else if ((page === "wallpaper" || page === "desk") && picFolder !== null) picFolder = null;
   else if (moving) moving = null;
   else if (pairing) stopPairing();
   else if (btForget) btForget = null;
   else if (btHostForget) btHostForget = null;
   else if ((page === "set_bt" || page === "bt_dev") && os.bt.state().learning) { btLearning = 0; os.bt.learn(0); }
   else if (page === "bt_scan" || page === "bt_dev") { page = "set_bt"; btPick = null; }
-  else if (page === "wallpaper" || page === "font" || page === "order" || page === "frontlight" || page === "update") page = "settings";
+  else if (page === "wallpaper" || page === "desk" || page === "font" || page === "order" || page === "frontlight" || page === "update") page = "settings";
   else if (page === "set_tz" || page === "set_tset") page = "set_time";
   else if (page.startsWith("set_")) page = "settings";
   else if (page !== "home") page = "home";

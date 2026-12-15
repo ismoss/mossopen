@@ -118,7 +118,7 @@ apps/my.hello/
 | `memory` | JS 堆大小，如 `"1M"`、`"1.5M"`、`"768K"`；不写是 1.5 MB。一般 1M 够用 |
 | `remote.functions` | `server.js` 里允许设备调用的函数名（不在列表里的调不到） |
 | `remote.cache` | `{"函数名": "7d"}`：这些函数的结果在设备上缓存，离线时 `remote.call` 用缓存回答 |
-| `server.hosts` | `server.js` 能访问的外网域名（含子域名），其它一律拦住；规则、换了图床怎么办、它管不到的地方见 4.1 |
+| `server.hosts` | `server.js` 能访问的外网域名（含子域名），其它一律拦住；写 `"*"` 是任何网站（只给事先不知道要访问哪些网站的应用）；规则、换了图床怎么办、它管不到的地方见 4.1 |
 | `server.settingHosts` | 设置里填地址的键名：那个地址的主机也放行（比如用户自己的下载器地址） |
 | `settings` | 宿主面板“设置”里的字段：`{key, type, label, default, help}`，类型见 5.1 |
 | `panel.functions` | 应用在宿主面板上有自己的一页：`server.js` 导出 `panel(ctx)` 给积木，这里列按钮能调的函数（见 5.2） |
@@ -702,6 +702,13 @@ Key points: wrap your own UI text in `t()` (Chinese stays the key) and ship `i18
 - 重定向由宿主自己跟，最多 5 跳，每一跳都重新检查域名：跳到没声明的域名也会被拦。
 - 只认 `http` 和 `https`。
 
+**事先不知道网站的应用：`"*"`**（宿主 0.4.14、安卓宿主 0.1.19 起）
+
+- 有的应用要访问哪些网站由用户决定，开发时没法列出来，比如用户自己导入书源的阅读类应用：一个书源一个网站，随时会加新的。这种应用写 `"hosts": ["*"]`，`ctx.fetch` 就放行任何网站（仍只认 `http` 和 `https`）。
+- 应用商店和宿主面板会把它标成“任何网站”，社区应用安装前的确认框里也写着。
+- 只在确实列不出来时用。网站固定的应用照样如实列域名，不要图省事写 `"*"`。
+- 写了 `"*"` 不等于什么都不用管：这类应用往往要运行别人写的规则或脚本（比如书源里的 JS）。这些代码要放在应用自己做的隔离环境里跑，只给它规定好的几个函数（取网页、解析、存取变量），不能让它碰到 Node 的文件、网络功能和 `ctx`，否则一个恶意书源就能读到宿主上的数据。
+
 **被拦住时**
 
 `ctx.fetch` 抛错，信息是 `fetch blocked: <域名> is not in manifest.server.hosts`。建议在 `catch` 里用 `ctx.warn` 记下来，再把原因带给设备（比如 `{ blob: null, why: e.message }`），设备上 `console.log` 一下，串口日志里就能直接看到是哪个域名。
@@ -744,7 +751,7 @@ export async function search(ctx, { q }) {
 
 | 接口 | 说明 |
 | --- | --- |
-| `ctx.fetch(url, opts)` | 和 `fetch` 一样，只许 `server.hosts` 和设置地址里的主机；重定向自己跟，每一跳都查（见 4.1） |
+| `ctx.fetch(url, opts)` | 和 `fetch` 一样，只许 `server.hosts` 和设置地址里的主机（`hosts` 里有 `"*"` 时任何网站都行）；重定向自己跟，每一跳都查（见 4.1） |
 | `ctx.settings()` / `ctx.secret(key)` | 面板里填的应用设置 |
 | `ctx.kv.get / set / delete / keys` | 应用自己的小 JSON 存储（`Apps/<id>/data/kv.json`） |
 | `ctx.files.read / write / list / remove` | 应用自己的文件夹 `Apps/<id>/data/files/` |
@@ -755,7 +762,7 @@ export async function search(ctx, { q }) {
 | `ctx.image.comicPages(data, {width, height, split, trim})` | 一张漫画图变成设备页：灰度、切白边（`trim`）、横的双页图拆成两页（`split`：`ltr` 先左后右、`rtl` 先右后左、`none` 不拆）、缩进屏幕；返回 JPEG 数组 |
 | `ctx.zip(files)` | 打一个不压缩的 zip（比如 CBZ） |
 | `ctx.unzipFile(name)` | 按需读 `files/` 下的大 zip：`{entries: [{name, size}], read(条目), close()}`，不整个读进内存 |
-| `ctx.upload.create({fn, minutes, maxMB, exts, title})` | 手机上传链接：一次性口令（默认 30 分钟、1 GB、`.cbz`），返回 `{token, path, expires}`；设备把 `ctx.device.base + path` 做成二维码。手机传完文件在 `files/uploads/<口令><扩展名>`，宿主调 `fn(ctx, {file, name, size})`（`ctx.via` 是 `"upload"`），`fn` 要列在 `manifest.upload.functions`。从 Cloudflare 隧道传一次最多 100 MB |
+| `ctx.upload.create({fn, minutes, maxMB, exts, title, text, check})` | 手机上传链接：一次性口令（默认 30 分钟、1 GB、`.cbz`），返回 `{token, path, expires}`；设备把 `ctx.device.base + path` 做成二维码。手机传完文件在 `files/uploads/<口令><扩展名>`，宿主调 `fn(ctx, {file, name, size})`（`ctx.via` 是 `"upload"`），`fn` 要列在 `manifest.upload.functions`。从 Cloudflare 隧道传一次最多 100 MB。可选 `text: {label, placeholder}`（宿主 0.4.15 起）：上传页上面多一个文本框，手机提交的文字存成 `uploads/<口令>.txt`（最多 1 MB），`fn` 多收到 `text: true`；可选 `check: {label, value}`：多一个勾选框，`fn` 收到 `check: true/false`。两项都不写的页面照旧（只有选文件） |
 | `ctx.background(key, fn)` / `ctx.isRunning(key)` | 后台任务（同一个 key 只跑一个），配合“开始 / 查进度 / 取结果”三步 |
 | `ctx.browser.use(async (page, context) => …)` | 用宿主共享的 Chromium（Playwright 的 page），登录状态一直留着；排队使用，队里按宿主面板上给应用设的优先级（低 / 中 / 高，默认低）先后，同级先来先用，正在用的不打断 |
 | `ctx.browser.needHuman(reason, {loginUrl})` / `done()` | 要人登录、过验证码时在面板“远程画面”上提示 |

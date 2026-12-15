@@ -538,6 +538,20 @@ static void blit_nib(const uint8_t* src, int w, int h, int x0, int y0) {
 
 static void blit(const uint8_t* px, int size, int x0, int y0) { blit_nib(px, size, size, x0, y0); }
 
+// 铺了背景时：圆角方块外面的点（中心不在形状里的）不画，露出背景。/ Over a background: dots outside the rounded square
+// (centre not in the shape) are skipped so the background shows.
+static void blit_rounded(const uint8_t* px, int size, int x0, int y0) {
+    const float c = size / 2.0f, half = size * 0.44f, rad = size * 0.26f;
+    uint8_t* fb = tui_fb();
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            const float dx = x + 0.5f - c, dy = y + 0.5f - c;
+            const float ax = fabsf(dx) - (half - rad), ay = fabsf(dy) - (half - rad);
+            if (fabsf(dx) > half || fabsf(dy) > half || (ax > 0 && ay > 0 && ax * ax + ay * ay > rad * rad)) continue;
+            epd_draw_pixel(x0 + x, y0 + y, nib_get(px, (size_t)y * size + x), fb);
+        }
+}
+
 // 图片图标：解成正方形（短边铺满）。/ Picture icon: decoded into a square (the short side fills it).
 static uint8_t* load_square(const char* path, int size, int* w, int* h) {
     FILE* f = fopen(path, "rb");
@@ -579,7 +593,10 @@ void ticon_tile(int x0, int y0, int size, const char* icon, const char* name) {
         ESP_LOGI("tos_icons", "tile %s %d computed in %lld ms", key, size, (long long)((esp_timer_get_time() - t0) / 1000));
         disk_save(t, key, glyph, file);
     }
-    if (t) blit(t->px, size, x0, y0);
+    if (t) {
+        if (tui_backdrop()) blit_rounded(t->px, size, x0, y0);
+        else blit(t->px, size, x0, y0);
+    }
     // 官方图标就是字的（小红书）：在图块上用粗体写。/ Official icons that are wordmarks (Xiaohongshu): bold type on the
     // tile.
     const char* word = file ? NULL : GLYPHS[glyph].tone.word;

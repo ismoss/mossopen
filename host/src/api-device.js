@@ -16,9 +16,11 @@ const SHORT = "(?<short>[0-9a-f]{16})";
 const devLang = (req) => normLang(req.headers["x-device-lang"]);
 const phoneLang = (req) => normLang(req.headers["accept-language"]);
 
-// 手机上传页：一个文件选择、一个进度条，传完说一句。/ The phone upload page: a file picker, a progress bar and a word
-// when done.
-function uploadPage(title, exts, maxMB, lang = "zh") {
+// 手机上传页：一个文件选择、一个进度条，传完说一句。应用要了 text 的，上面多一个文本框（提交的文字当一个 .txt
+// 收）；要了 check 的，多一个勾选框。没要的页面照旧。/ The phone upload page: a file picker, a progress bar and a word
+// when done. Apps asking for text get a text box above it (the text arrives as a .txt); apps asking for check get a
+// checkbox. Pages for other apps are unchanged.
+function uploadPage(title, exts, maxMB, lang = "zh", text = null, check = null) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   // 放进脚本里的字符串（带引号）。/ A string for the inline script (quotes included).
   const js = (s) => JSON.stringify(s).replace(/</g, "\\u003c");
@@ -28,8 +30,14 @@ body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin
 h1{font-size:22px;margin:0 0 8px}p{color:#5d6159;font-size:14px;line-height:1.7}
 label{display:block;border:2px dashed #9a9d94;border-radius:10px;padding:28px 12px;text-align:center;margin:18px 0;background:#fff}
 input{display:none}button{width:100%;padding:14px;border:0;border-radius:10px;background:#1b1c19;color:#fff;font-size:16px}
+textarea{width:100%;box-sizing:border-box;min-height:96px;padding:10px;border:1px solid #9a9d94;border-radius:10px;font-size:15px;margin:6px 0 12px}
+.tl{font-size:15px;font-weight:600;margin-top:12px}.ck{display:flex;gap:8px;align-items:center;border:0;padding:0;margin:4px 0 14px;background:none;text-align:left;font-size:14px}
+.ck input{display:inline;width:20px;height:20px}.or{margin-top:22px;font-weight:600;font-size:15px}
 button:disabled{opacity:.4}progress{width:100%;height:14px;margin-top:16px}#msg{margin-top:12px;font-size:15px}
 </style></head><body><h1>${esc(title || t(lang, "上传文件"))}</h1>
+${text ? `<div class="tl">${esc(text.label || t(lang, "粘贴文字"))}</div><textarea id="tx" placeholder="${esc(text.placeholder || "")}"></textarea>
+${check ? `<label class="ck"><input id="ck" type="checkbox"${check.value ? " checked" : ""}>${esc(check.label)}</label>` : ""}<button id="send">${esc(t(lang, "提交"))}</button>
+<div class="or">${esc(t(lang, "或者传一个文件"))}</div>` : check ? `<label class="ck"><input id="ck" type="checkbox"${check.value ? " checked" : ""}>${esc(check.label)}</label>` : ""}
 <p>${esc(t(lang, "选一个 {exts} 文件（最大 {max} MB）传给宿主。这个页面只能用一次，传完就关掉。", { exts: exts.join(" / "), max: maxMB }))}</p>
 <label id="pick">${esc(t(lang, "点这里选文件"))}<input id="f" type="file" accept="${esc(exts.join(","))}"></label>
 <button id="go" disabled>${esc(t(lang, "上传"))}</button><progress id="bar" max="100" value="0" hidden></progress><div id="msg"></div>
@@ -37,10 +45,16 @@ button:disabled{opacity:.4}progress{width:100%;height:14px;margin-top:16px}#msg{
 const f=document.getElementById("f"),go=document.getElementById("go"),bar=document.getElementById("bar"),msg=document.getElementById("msg");
 f.onchange=()=>{const x=f.files[0];document.getElementById("pick").firstChild.textContent=x?x.name:${js(t(lang, "点这里选文件"))};go.disabled=!x;};
 go.onclick=()=>{const x=f.files[0];if(!x)return;go.disabled=true;bar.hidden=false;msg.textContent=${js(t(lang, "正在上传…"))};
-const r=new XMLHttpRequest();r.open("POST",location.pathname+"?name="+encodeURIComponent(x.name));
+const r=new XMLHttpRequest();r.open("POST",location.pathname+"?name="+encodeURIComponent(x.name)+ck());
 r.upload.onprogress=(e)=>{if(e.lengthComputable){bar.value=e.loaded*100/e.total;msg.textContent=${js(t(lang, "已上传 "))}+Math.round(e.loaded/1048576)+" / "+Math.round(e.total/1048576)+" MB";}};
 r.onload=()=>{let j={};try{j=JSON.parse(r.responseText)}catch(e){}msg.textContent=r.status===200?(j.message||${js(t(lang, "传好了，回到设备上看进度"))}):${js(t(lang, "没传成："))}+(j.error||(r.status===413?${js(t(lang, "文件太大。从外网（隧道）传一次最多 100 MB，连上和宿主同一个 Wi-Fi 再扫码传"))}:r.status));};
 r.onerror=()=>{msg.textContent=${js(t(lang, "网络断了，重新扫码再传"))};go.disabled=false;};r.send(x);};
+function ck(){const c=document.getElementById("ck");return c?"&check="+(c.checked?1:0):"";}
+const send=document.getElementById("send");
+if(send)send.onclick=()=>{const v=document.getElementById("tx").value.trim();if(!v)return;send.disabled=go.disabled=true;msg.textContent=${js(t(lang, "正在提交…"))};
+const r=new XMLHttpRequest();r.open("POST",location.pathname+"?text=1"+ck());
+r.onload=()=>{let j={};try{j=JSON.parse(r.responseText)}catch(e){}msg.textContent=r.status===200?(j.message||${js(t(lang, "传好了，回到设备上看进度"))}):${js(t(lang, "没传成："))}+(j.error||r.status);};
+r.onerror=()=>{msg.textContent=${js(t(lang, "网络断了，重新扫码再传"))};send.disabled=false;};r.setRequestHeader("Content-Type","text/plain; charset=utf-8");r.send(v);};
 </script></body></html>`;
 }
 
@@ -188,18 +202,23 @@ export function deviceApi({ store, devices, runner, keys, logs, lan }) {
           t(lang, "这个上传链接已经用过或过期了，在设备上重新打开上传页扫码。") + "</p>");
       }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end(uploadPage(tok.title, tok.exts, Math.round(tok.maxBytes / 1048576), lang));
+      res.end(uploadPage(tok.title, tok.exts, Math.round(tok.maxBytes / 1048576), lang, tok.text, tok.check));
     }],
     ["POST", new RegExp(`^/v1/apps/${ID}/up/(?<token>[0-9a-f]{32})$`), async (req, res, p) => {
       const lang = phoneLang(req);
       const cur = app(p.id, lang);
       const tok = uploadToken(p.id, p.token);
       if (!tok) throw new HttpError(410, t(lang, "上传链接已经用过或过期了"));
-      const name = String(new URL(req.url, "http://x").searchParams.get("name") || "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 120);
+      const q = new URL(req.url, "http://x").searchParams;
+      // 文本框提交的文字：当一个 .txt 收，最多 1 MB。/ Text from the text box: received as a .txt, at most 1 MB.
+      const typed = q.get("text") === "1";
+      if (typed && !tok.text) throw new HttpError(400, t(lang, "这个上传页不收文字"));
+      const name = typed ? "text.txt" : String(q.get("name") || "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 120);
       const ext = (name.match(/\.[A-Za-z0-9]{1,8}$/) || [""])[0].toLowerCase();
-      if (!name || !tok.exts.includes(ext)) throw new HttpError(400, t(lang, "只能传 {exts} 文件", { exts: tok.exts.join(" / ") }));
+      if (!typed && (!name || !tok.exts.includes(ext))) throw new HttpError(400, t(lang, "只能传 {exts} 文件", { exts: tok.exts.join(" / ") }));
+      const maxBytes = typed ? Math.min(tok.maxBytes, 1048576) : tok.maxBytes;
       const declared = Number(req.headers["content-length"] || 0);
-      if (declared > tok.maxBytes) throw new HttpError(413, t(lang, "文件太大（最大 {max} MB）", { max: Math.round(tok.maxBytes / 1048576) }));
+      if (declared > maxBytes) throw new HttpError(413, t(lang, "文件太大（最大 {max} MB）", { max: Math.max(1, Math.round(maxBytes / 1048576)) }));
       dropToken(p.id, p.token);   // 一次性：开始收就作废 / One-time: void once receiving starts
       mkdirSync(uploadsDir(p.id), { recursive: true });
       const part = join(uploadsDir(p.id), p.token + ".part");
@@ -210,7 +229,7 @@ export function deviceApi({ store, devices, runner, keys, logs, lan }) {
           const out = createWriteStream(part);
           req.on("data", (chunk) => {
             size += chunk.length;
-            if (size > tok.maxBytes) {
+            if (size > maxBytes) {
               req.destroy();
               out.destroy();
               reject(new HttpError(413, t(lang, "文件太大")));
@@ -233,7 +252,10 @@ export function deviceApi({ store, devices, runner, keys, logs, lan }) {
       }
       logs.add(p.id, "info", `upload received: ${name} (${Math.round(size / 1048576)} MB)`);
       try {
-        const result = await runner.call(p.id, cur.short, tok.fn, { file: "uploads/" + p.token + ext, name, size }, { id: "upload", name: "手机" }, "upload", lang);
+        const extra = {};
+        if (tok.text) extra.text = typed;
+        if (tok.check) extra.check = q.has("check") ? q.get("check") === "1" : !!tok.check.value;
+        const result = await runner.call(p.id, cur.short, tok.fn, { file: "uploads/" + p.token + ext, name, size, ...extra }, { id: "upload", name: "手机" }, "upload", lang);
         json(res, 200, { ok: true, message: (result && result.message) || t(lang, "传好了，回到设备上看进度") });
       } catch (e) {
         json(res, e.status || 500, { error: e.message });

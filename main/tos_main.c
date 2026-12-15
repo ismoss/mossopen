@@ -32,6 +32,7 @@
 #include "esp_log.h"
 #include "esp_app_desc.h"
 #include "esp_system.h"
+#include "soc/rtc_cntl_reg.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -55,6 +56,7 @@
 #include "tos_i18n.h"
 #include "book_image.h"
 #include "tos_transfer.h"
+#include "lock_pin.h"
 #include "tos_ui.h"
 #include "ttf_font.h"
 
@@ -120,12 +122,20 @@ static void present(tos_present_t p) {
     // 差别；别的应用和阅读、看图照旧 16 级。/ Page turns (swipe, the bottom arrows or keys) on the launcher use the
     // 8-gray waveform: 30 phases instead of 37, about 70 ms faster a page, with no visible difference on icons and
     // large text; other apps, reading and pictures keep 16 grays.
+    int main_refresh = 0;
+    if (tos_js_current() == &APPS[0]) {
+        tos_net_status_t ns;
+        tos_net_status(&ns);
+        main_refresh = ns.main_refresh;
+    }
     const EpdWaveform* gray8 = p.gray8 && tos_js_current() == &APPS[0] ? tos_board_gray8_waveform() : NULL;
     switch (p.mode) {
     case TOS_REFRESH_DU: err = update_display_area_with(&s_hl, tos_board_waveform(), MODE_DU, p.area); break;
     case TOS_REFRESH_GC16: err = update_display_full(&s_hl); break;
     default:
-        err = gray8   ? update_display_area_with(&s_hl, gray8, MODE_GL16, p.area)
+        err = main_refresh == 1 ? update_display_area_with(&s_hl, tos_board_waveform(), MODE_DU, p.area)
+              : main_refresh == 2 ? update_display_area_with(&s_hl, tos_board_gray8_waveform(), MODE_GL16, p.area)
+              : gray8   ? update_display_area_with(&s_hl, gray8, MODE_GL16, p.area)
               : whole ? update_display_mode(&s_hl, MODE_GL16)
                       : update_display_area_with(&s_hl, tos_board_waveform(), MODE_GL16, p.area);
         break;
@@ -172,6 +182,7 @@ static tos_status_t read_status(void) {
     tos_net_status(&ns);
     st.wifi_always = ns.wifi_always;
     st.wifi_rssi = ns.wifi_rssi;
+    snprintf(st.signature, sizeof(st.signature), "%s", ns.signature);
     if (ns.online) snprintf(st.net, sizeof(st.net), "%.20s", ns.ssid);
     return st;
 }
@@ -328,7 +339,9 @@ static void launch(const tos_js_app_t* app, bool boot) {
     // waking, this one is a whole-page gray refresh where only changed pixels move, with no flash.
     const bool enter = boot && !s_wake_shown;
     s_wake_shown = false;
-    pump(enter ? TOS_COMMIT_ENTER : TOS_COMMIT_NAV);
+    tos_net_status_t hst;
+    tos_net_status(&hst);
+    pump(enter || (home && hst.home_full) ? TOS_COMMIT_ENTER : TOS_COMMIT_NAV);
 }
 
 // TF 卡能不能用（板子负责等探测、重新挂载）。/ Whether the TF card is usable (the board waits for the probe and
@@ -451,6 +464,12 @@ static void do_system(tos_sys_t what) {
     if (what == TOS_SYS_RESTART) {
         system_face("TreaderOS", T("正在重启…"));
         epd_poweroff();
+        esp_restart();
+    }
+    if (what == TOS_SYS_BOOTLOADER) {
+        system_face("TreaderOS", T("正在进入 BOOT 模式…"));
+        epd_poweroff();
+        REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
         esp_restart();
     }
     system_face(T("已关机"), T("长按电源键约 1 秒开机"));
@@ -612,15 +631,19 @@ static bool wake_face_take(uint8_t* dst) {
 #define HOME_FACE_MAX (256 * 1024)
 static uint8_t* s_home_face;
 static size_t s_home_face_len;
+// 铺了桌面背景的首页和背景按位异或后再压：只剩图标、文字那些点，和白底的页面一样小。/ A home page over the desktop
+// background is XORed with the background before packing: only the icons and text remain, as small as a white page.
+static bool s_home_face_xor;
+static int s_home_face_gen;
 
 // 游程：每段两个字节，长度（1–255）和值；dst 为空时只算长度。/ Runs of two bytes each, length (1–255) and value;
 // with dst NULL only the length is counted.
-static size_t rle_pack(const uint8_t* src, size_t n, uint8_t* dst) {
+static size_t rle_pack(const uint8_t* src, const uint8_t* base, size_t n, uint8_t* dst) {
     size_t o = 0;
     for (size_t i = 0; i < n;) {
-        const uint8_t v = src[i];
+        const uint8_t v = base ? (uint8_t)(src[i] ^ base[i]) : src[i];
         size_t run = 1;
-        while (i + run < n && run < 255 && src[i + run] == v) run++;
+        while (i + run < n && run < 255 && (base ? (uint8_t)(src[i + run] ^ base[i + run]) : src[i + run]) == v) run++;
         if (dst) {
             dst[o] = (uint8_t)run;
             dst[o + 1] = v;
@@ -631,11 +654,18 @@ static size_t rle_pack(const uint8_t* src, size_t n, uint8_t* dst) {
     return o;
 }
 
-static bool rle_unpack(const uint8_t* src, size_t len, uint8_t* dst, size_t n) {
+// on_bg 为真时 dst 里已经是背景，解出来的和它按位异或。/ With on_bg, dst already holds the background and the unpacked
+// bytes are XORed onto it.
+static bool rle_unpack(const uint8_t* src, size_t len, bool on_bg, uint8_t* dst, size_t n) {
     size_t o = 0;
     for (size_t i = 0; i + 1 < len; i += 2) {
         if (o + src[i] > n) return false;
-        memset(dst + o, src[i + 1], src[i]);
+        if (on_bg) {
+            if (src[i + 1])
+                for (size_t k = 0; k < src[i]; k++) dst[o + k] ^= src[i + 1];
+        } else {
+            memset(dst + o, src[i + 1], src[i]);
+        }
         o += src[i];
     }
     return o == n;
@@ -649,7 +679,9 @@ static void home_face_drop(void) {
 
 static void home_face_save(void) {
     if (tos_ui_has_dialog()) return;
-    const size_t len = rle_pack(s_hl.back_fb, fb_bytes(), NULL);
+    int gen = 0;
+    const uint8_t* base = tos_ui_desktop_shown() ? tos_ui_desktop_fb(&gen) : NULL;
+    const size_t len = rle_pack(s_hl.back_fb, base, fb_bytes(), NULL);
     home_face_drop();
     if (len > HOME_FACE_MAX) {
         ESP_LOGI(TAG, "home face not kept: %u KB packed", (unsigned)(len / 1024));
@@ -657,13 +689,26 @@ static void home_face_save(void) {
     }
     s_home_face = heap_caps_malloc(len, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_home_face) return;
-    s_home_face_len = rle_pack(s_hl.back_fb, fb_bytes(), s_home_face);
+    s_home_face_len = rle_pack(s_hl.back_fb, base, fb_bytes(), s_home_face);
+    s_home_face_xor = base != NULL;
+    s_home_face_gen = gen;
     ESP_LOGI(TAG, "home face kept: %u KB", (unsigned)(len / 1024));
 }
 
 static void home_face_show(void) {
     if (!s_home_face) return;
-    if (!rle_unpack(s_home_face, s_home_face_len, s_hl.front_fb, fb_bytes())) {
+    // 按背景压的：背景跟着桌面的原生区已经放掉了，先从卡上读回来铺好再异或上去；背景换过了这份就不能用。
+    // Packed against the background: that went with the launcher's native area, so read it back from the card first
+    // and XOR onto it; a background changed since makes this one unusable.
+    if (s_home_face_xor) {
+        int gen = 0;
+        tos_ui_desktop_fb(&gen);
+        if (gen != s_home_face_gen || !tos_ui_desktop_load_into(s_hl.front_fb)) {
+            home_face_drop();
+            return;
+        }
+    }
+    if (!rle_unpack(s_home_face, s_home_face_len, s_home_face_xor, s_hl.front_fb, fb_bytes())) {
         home_face_drop();
         return;
     }
@@ -727,6 +772,23 @@ static void draw_lock_face(bool deep) {
     epd_hl_set_all_white(&s_hl);
     tos_net_status_t st;
     tos_net_status(&st);
+    const int style = st.lock_style >= 0 && st.lock_style <= 5 ? st.lock_style : 1;
+    if (style == 4) return; // 关闭锁屏：只清屏 / Lock off: blank only
+    if (style == 5) {
+        // 极简时钟：大号时间 + 日期。/ Minimal clock: a big time and a date.
+        const time_t now = time(NULL);
+        struct tm tm;
+        localtime_r(&now, &tm);
+        char hm[8], dt[40];
+        snprintf(hm, sizeof(hm), "%02d:%02d", tm.tm_hour, tm.tm_min);
+        snprintf(dt, sizeof(dt), "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+        ttf_set_weight(ttf_base_weight() >= 600 ? 800 : 750);
+        ttf_draw_text_px(s_fb, s_w / 2, s_h / 2 - 120, 92, hm, EPD_DRAW_ALIGN_CENTER, 0x00, 0xFF);
+        ttf_draw_text_px(s_fb, s_w / 2, s_h / 2 + 20, 28, dt, EPD_DRAW_ALIGN_CENTER, 0x00, 0xFF);
+        ttf_set_weight(ttf_base_weight());
+        if (deep) lock_text(s_w / 2, s_h - 96, 30, T("深睡中 · 短按电源键开机"));
+        return;
+    }
     char wp[260] = "";
     if (st.wallpaper[0]) snprintf(wp, sizeof(wp), "/sdcard/pictures/%s", st.wallpaper);
     const bool pic = tos_ui_draw_wallpaper(wp);
@@ -742,6 +804,113 @@ static void draw_lock_face(bool deep) {
     if (deep) {
         const int px = 30, y = pic || tarot ? s_h - 96 : s_h / 2 + 40;
         lock_text(s_w / 2, y, px, T("深睡中 · 短按电源键开机"));
+    }
+}
+
+/* ---- 锁屏密码键盘 / Lock-screen PIN pad ---- */
+
+static void pinpad_geo(int* x0, int* y0, int* bw, int* bh, int* gap) {
+    *bw = s_w / 6;
+    *bh = s_h / 10;
+    *gap = s_w / 40;
+    *x0 = (s_w - (3 * *bw + 2 * *gap)) / 2;
+    *y0 = s_h / 4;
+}
+
+static int pinpad_hit(int x, int y) {
+    int x0, y0, bw, bh, gap;
+    pinpad_geo(&x0, &y0, &bw, &bh, &gap);
+    for (int i = 0; i < 12; i++) {
+        const int cx = x0 + (i % 3) * (bw + gap), cy = y0 + (i / 3) * (bh + gap);
+        if (x >= cx && x < cx + bw && y >= cy && y < cy + bh) return i;
+    }
+    return -1;
+}
+
+static void pinpad_draw(const char* msg, const char* entered) {
+    epd_hl_set_all_white(&s_hl);
+    const int tx = s_w / 2, tpx = s_h / 15;
+    ttf_draw_text_px(s_fb, tx, s_h / 16 + ttf_ascender_px(tpx), tpx, T("锁屏密码"), EPD_DRAW_ALIGN_CENTER, 0x00,
+                     0xFF);
+    ttf_draw_text_px(s_fb, tx, s_h / 16 + tpx + 18, s_h / 30, msg, EPD_DRAW_ALIGN_CENTER, 0x55, 0xFF);
+    char dots[16] = "";
+    const int n = (int)strlen(entered);
+    for (int i = 0; i < n; i++) strcat(dots, "● ");
+    ttf_draw_text_px(s_fb, tx, s_h / 10 + tpx, s_h / 16, dots, EPD_DRAW_ALIGN_CENTER, 0x00, 0xFF);
+    int x0, y0, bw, bh, gap;
+    pinpad_geo(&x0, &y0, &bw, &bh, &gap);
+    const int px = s_h / 22;
+    for (int i = 0; i < 12; i++) {
+        const int cx = x0 + (i % 3) * (bw + gap), cy = y0 + (i / 3) * (bh + gap);
+        const EpdRect r = {cx, cy, bw, bh};
+        epd_draw_rect(r, 0x00, s_fb);
+        char label[8] = "";
+        if (i < 9) {
+            label[0] = (char)('1' + i);
+            label[1] = 0;
+        } else if (i == 9) {
+            strcpy(label, T("退格"));
+        } else if (i == 10) {
+            label[0] = '0';
+            label[1] = 0;
+        } else {
+            strcpy(label, T("确定"));
+        }
+        ttf_draw_text_px(s_fb, cx + bw / 2, cy + (bh - px) / 2 + ttf_ascender_px(px), px, label,
+                         EPD_DRAW_ALIGN_CENTER, 0x00, 0xFF);
+    }
+}
+
+// 输入 4 位数字解锁；对了返回 true。在浅睡醒来和开机（深睡/关机）后调用。
+// / Ask for the 4-digit PIN; true once it matches. Called after a light-sleep wake and at boot.
+static bool pin_prompt(void) {
+    char buf[6] = "";
+    int n = 0;
+    const char* msg = T("请输入 4 位数字密码");
+    for (;;) {
+        pinpad_draw(msg, buf);
+        tos_present_t p = {0};
+        p.mode = TOS_REFRESH_GC16;
+        p.area = (EpdRect){0, 0, s_w, s_h};
+        present(p);
+        bool down = false;
+        int hit = -1;
+        for (;;) {
+            tos_touch_t t = {0};
+            int64_t t_ms = 0;
+            if (app_touch_read(&t, &t_ms) == ESP_OK) {
+                if (t.touched && !down) {
+                    down = true;
+                } else if (!t.touched && down) {
+                    down = false;
+                    uint16_t ux = t.x, uy = t.y;
+                    if (tos_board_key_hit(t.x, t.y) < 0) map_touch_landscape(&ux, &uy);
+                    hit = pinpad_hit(ux, uy);
+                    if (hit >= 0) break;
+                }
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        if (hit < 9) {
+            if (n < 4) {
+                buf[n++] = (char)('1' + hit);
+                buf[n] = 0;
+            }
+        } else if (hit == 10) {
+            if (n < 4) {
+                buf[n++] = '0';
+                buf[n] = 0;
+            }
+        } else if (hit == 9) {
+            if (n > 0) buf[--n] = 0;
+            continue;
+        }
+        if (n == 4) {
+            if (tos_lock_pin_verify(buf)) return true;
+            n = 0;
+            buf[0] = 0;
+            msg = T("密码不对，请重试");
+        }
     }
 }
 
@@ -804,7 +973,14 @@ static void lock_and_sleep(void) {
         tos_net_radio_off(3000);
         // 没睡成（睡前准备失败、醒着等的按键）不算一次浅睡醒来。/ A sleep that never happened (preparation failed,
         // the key was awaited awake) is not counted as a light-sleep wake.
-        if (tos_board_light_sleep(ns.pickup_wake, tos_internal_call) != TOS_WAKE_NONE) tos_crash_note_wake();
+        const tos_board_wake_t how = tos_board_light_sleep(ns.pickup_wake, tos_internal_call);
+        if (how != TOS_WAKE_NONE) tos_crash_note_wake();
+        if (how == TOS_WAKE_KEY && ns.wake_presses == 2) {
+            // 双击解锁：第一次按电源键只亮屏，再按一次才回到原页。/ Double-press unlock: the first power press only
+            // wakes the screen; a second press returns to the page.
+            const tos_board_wake_t again = tos_board_light_sleep(false, tos_internal_call);
+            if (again != TOS_WAKE_NONE) tos_crash_note_wake();
+        }
         tos_net_resume();
         tos_bt_resume();
     }
@@ -814,6 +990,11 @@ static void lock_and_sleep(void) {
     // Light sleep does not restart and the driver still knows the screen shows the lock face: no clear first, a
     // full-pixel GC16 goes straight back to the page, with no white screen on waking.
     epd_poweron();
+    if (tos_lock_pin_enabled()) {
+        app_touch_resume();
+        pin_prompt();
+        app_touch_flush();
+    }
     {
         const tos_status_t st = read_status();
         tos_ui_set_status(&st);
@@ -987,6 +1168,9 @@ static void ui_run(void) {
     // 整张解的大图（渐进式 JPEG 等）公共 PSRAM 不够时，借应用区里空着的那段，解完就还。/ Whole-image decodes
     // (progressive JPEG and the like) borrow the app area's idle part when common PSRAM runs short, and give it back.
     book_image_set_borrow(tos_js_native_calloc, tos_js_native_free, tos_js_native_free_bytes);
+    // 桌面背景（0.0.37 起）只在桌面运行时用，放进桌面的原生区，不占公共 PSRAM。/ The desktop background (firmware 0.0.37+) is
+    // only used while the launcher runs, so it lives in the launcher's native area, not common PSRAM.
+    tos_ui_set_desktop_alloc(tos_js_native_calloc, tos_js_native_free);
     // 应用的 os.sound 经板级接口发声。/ Apps' os.sound goes through the board interface.
     tos_js_set_sound(tos_board_sound_ready, js_sound_play, tos_board_sound_stop, tos_board_sound_set_volume);
     {
@@ -1017,6 +1201,23 @@ static void ui_run(void) {
             draw_lock_face(true);
             memcpy(s_hl.back_fb, s_hl.front_fb, fb_bytes());
         }
+    }
+    if (tos_lock_pin_enabled()) {
+        pin_prompt();
+        app_touch_flush();
+    }
+    {
+        // 桌面背景（0.0.37 起）：缓存不在就现在补做，再交给界面；桌面首页画的时候才读进内存。/ Desktop background
+        // (firmware 0.0.37+): build a missing cache now and hand it to the UI; it is read into memory when the launcher home
+        // is drawn.
+        tos_net_status_t ns;
+        tos_net_status(&ns);
+        char dp[260] = "";
+        if (ns.desktop[0] && card_ready()) {
+            snprintf(dp, sizeof(dp), "/sdcard/pictures/%s", ns.desktop);
+            tos_ui_desktop_build(dp);
+        }
+        tos_ui_set_desktop(dp, ns.desktop_fade);
     }
     launch(&APPS[0], true);
     mark("launcher shown");

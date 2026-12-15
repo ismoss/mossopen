@@ -28,6 +28,9 @@ int tui_w(void);
 int tui_h(void);
 int tui_header_h(void);
 uint8_t* tui_fb(void);
+/// 正在画的页面铺了桌面背景（图块的白角不要盖上去）。/ The page being drawn has the desktop background (tiles leave
+/// their white corners off).
+bool tui_backdrop(void);
 uint8_t* tui_swap_fb(uint8_t* fb);
 
 /* ---- frame 积木（tos_frame.c）/ Frame block (tos_frame.c) ---- */
@@ -151,7 +154,7 @@ void txfer_close(void);
 
 /* ---- 阅读页（tos_read.c）/ Reading page (tos_read.c) ---- */
 
-typedef enum { TREAD_NONE, TREAD_REDRAW, TREAD_EXIT, TREAD_WALLPAPER, TREAD_DELETED } tread_result_t;
+typedef enum { TREAD_NONE, TREAD_REDRAW, TREAD_EXIT, TREAD_WALLPAPER, TREAD_DELETED, TREAD_DESKTOP } tread_result_t;
 bool tread_open(const char* path, size_t chapter, size_t offset, int px, const char* save_dir);
 /// 下一次打开漫画的选项：从右往左、应用有没有上一话 / 下一话。/ Options for the next comic opened: right to left and
 /// whether the app has a previous / next episode.

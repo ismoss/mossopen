@@ -44,7 +44,11 @@ function settingHostnames() {
   return out;
 }
 
+// hosts 里写 "*" 的应用（比如用户自己导入书源、网站事先不知道的阅读类应用）能访问任何网站；商店和面板会标出来。
+// An app whose hosts include "*" (say a reader whose user imports their own book sources, sites unknown in advance)
+// may reach any site; the store and the panel say so.
 function allowedHost(hostname) {
+  if ((hosts || []).includes("*")) return true;
   if (settingHostnames().includes(hostname)) return true;
   return (hosts || []).some((h) => hostname === h || hostname.endsWith("." + h));
 }
@@ -267,8 +271,12 @@ const ctx = {
   // Phone upload links: make a one-time token (30 minutes, at most 1 GB and only the listed extensions by default); the
   // device turns ctx.device.base + path into a QR code for a phone. Once received, the file sits at
   // files/uploads/<token><ext> and the host calls fn (listed in manifest.upload.functions).
+  // 可选 text: {label, placeholder}：页面上多一个文本框，提交的文字存成 files/uploads/<口令>.txt，fn 收到 text: true；
+  // 可选 check: {label, value}：多一个勾选框，fn 收到 check: true/false。/ Optional text: {label, placeholder} adds a text
+  // box whose text is saved as files/uploads/<token>.txt, with text: true passed to fn; optional check: {label, value}
+  // adds a checkbox, passed to fn as check: true/false.
   upload: {
-    async create({ fn, minutes = 30, maxMB = 1024, exts = [".cbz"], title = "" } = {}) {
+    async create({ fn, minutes = 30, maxMB = 1024, exts = [".cbz"], title = "", text = null, check = null } = {}) {
       if (!(uploadFunctions || []).includes(fn)) throw new Error("upload function not declared in manifest.upload.functions: " + fn);
       const token = randomBytes(16).toString("hex");
       const file = join(filesDir, "uploads", "tokens.json");
@@ -286,6 +294,8 @@ const ctx = {
         exts: (Array.isArray(exts) ? exts : [".cbz"]).map((e) => String(e).toLowerCase()).slice(0, 8),
         title: String(title).slice(0, 80),
       };
+      if (text && typeof text === "object") all[token].text = { label: String(text.label || "").slice(0, 120), placeholder: String(text.placeholder || "").slice(0, 200) };
+      if (check && typeof check === "object") all[token].check = { label: String(check.label || "").slice(0, 120), value: !!check.value };
       writeAtomic(file, JSON.stringify(all));
       return { token, path: "/v1/apps/" + id + "/up/" + token, expires: all[token].expires };
     },

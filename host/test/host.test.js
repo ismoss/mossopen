@@ -244,6 +244,40 @@ test("a hanging server function times out and the worker restarts", async () => 
   assert.equal(ok.status, 200, "next call works on a fresh worker");
 });
 
+test("ctx.fetch: undeclared hosts are blocked, \"*\" in server.hosts allows any site", async () => {
+  const { createServer } = await import("node:http");
+  // 不留长连接，免得宿主那边的连接池拖住测试进程。/ No keep-alive, so the host's pool keeps nothing open.
+  const site = createServer((req, res) => res.writeHead(200, { connection: "close" }).end("hi from " + req.url));
+  await new Promise((r) => site.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${site.address().port}/page`;
+  const install = (version, hosts) =>
+    panel("POST", "/panel/api/apps", helloPkg((f) => {
+      const m = JSON.parse(f.get("manifest.json"));
+      m.version = version;
+      m.remote.functions.push("grab");
+      m.server.hosts = hosts;
+      f.set("manifest.json", Buffer.from(JSON.stringify(m)));
+      f.set("server.js", Buffer.concat([f.get("server.js"),
+        Buffer.from("\nexport async function grab(ctx, { url }) { try { return { text: await (await ctx.fetch(url)).text() }; } catch (e) { return { error: e.message }; } }\n")]));
+      return f;
+    }), true);
+  const grab = async () => {
+    const short = (await (await dev("GET", "/v1/catalog")).json()).apps.find((a) => a.id === "demo.hello").short;
+    return (await (await dev("POST", "/v1/apps/demo.hello/call/grab", { args: { url } }, { "x-app-hash": short })).json()).result;
+  };
+  try {
+    await install("1.3.0", ["example.com"]);
+    assert.match((await grab()).error, /fetch blocked: 127\.0\.0\.1 is not in manifest\.server\.hosts/);
+    await install("1.4.0", ["*"]);
+    assert.equal((await grab()).text, "hi from /page");
+    const store = (await panel("GET", "/panel/api/apps")).body;
+    assert.ok(JSON.stringify(store).includes('"*"'), "the panel gets \"*\" to show as any website");
+  } finally {
+    site.closeAllConnections();
+    site.close();
+  }
+});
+
 test("unpair revokes the token; uninstall keeps data unless asked", async () => {
   const devs = (await panel("GET", "/panel/api/devices")).body.devices;
   assert.equal((await panel("DELETE", `/panel/api/devices/${devs[0].id}`)).status, 200);
@@ -348,6 +382,52 @@ test("tomato.books talks to a Tomato downloader set in the app settings", async 
   }
 });
 
+test("phone upload with a text box and a checkbox: pasted text reaches the app as a .txt", async () => {
+  // 一个小应用：要一个上传链接，带文本框和勾选框；收到的东西原样记下来。/ A small app asking for an upload link with a
+  // text box and a checkbox; whatever arrives is noted as is.
+  const up = await panel("POST", "/panel/api/apps", helloPkg((f) => {
+    const m = JSON.parse(f.get("manifest.json"));
+    Object.assign(m, { id: "demo.paste", remote: { functions: ["link", "got"] }, upload: { functions: ["ingest"] } });
+    f.set("manifest.json", Buffer.from(JSON.stringify(m)));
+    f.set("server.js", Buffer.from(`
+export async function link(ctx) {
+  const u = await ctx.upload.create({ fn: "ingest", exts: [".json"], title: "导入", text: { label: "网址", placeholder: "https://…" }, check: { label: "订阅", value: true } });
+  return { url: ctx.device.base + u.path };
+}
+export async function ingest(ctx, { file, name, text, check }) {
+  await ctx.kv.set("got", { file, name, text, check, body: (await ctx.files.read(file)).toString("utf8") });
+  return { message: "收到了" };
+}
+export async function got(ctx) {
+  return (await ctx.kv.get("got")) || null;
+}`));
+    return f;
+  }), true);
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  const call = async (fn, args) => {
+    const cat = (await (await dev("GET", "/v1/catalog")).json()).apps.find((a) => a.id === "demo.paste");
+    const r = await dev("POST", `/v1/apps/demo.paste/call/${fn}`, { args }, { "x-app-hash": cat.short });
+    return { status: r.status, body: await r.json() };
+  };
+  const r = await call("link", {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const url = r.body.result.url;
+  const html = await (await fetch(url)).text();
+  assert.match(html, /<textarea id="tx" placeholder="https:\/\/…"><\/textarea>/);
+  assert.match(html, /<input id="ck" type="checkbox" checked>订阅/);
+  assert.match(html, /<input id="f" type="file"/, "the file picker is still there");
+  // 文字最多 1 MB；不管叫什么名字都存成 .txt，勾选框的值交给应用。/ Text is at most 1 MB; it is stored as a .txt
+  // whatever the name, and the checkbox's value goes to the app.
+  assert.equal((await fetch(url + "?text=1&check=0", { method: "POST", body: "x".repeat(1048577) })).status, 413);
+  const res = await fetch(url + "?text=1&check=0&name=evil.exe", { method: "POST", body: "https://example.com/a.json", headers: { "content-type": "text/plain; charset=utf-8" } });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).message, "收到了");
+  const tok = url.split("/").pop();
+  assert.deepEqual((await call("got", {})).body.result, { file: "uploads/" + tok + ".txt", name: "text.txt", text: true, check: false, body: "https://example.com/a.json" });
+  assert.equal((await fetch(url)).status, 410, "one-time as before");
+  await panel("DELETE", "/panel/api/apps/demo.paste");
+});
+
 test("phone upload: a one-time link, a comic optimised on the host and collected by the device", async () => {
   const sharp = (await import("sharp")).default;
   const up = await panel("POST", "/panel/api/apps", tpk(appFiles(join(REPO, "apps", "library.comics"))), true);
@@ -373,7 +453,11 @@ test("phone upload: a one-time link, a comic optimised on the host and collected
   assert.ok(url.startsWith(base + "/v1/apps/library.comics/up/"), url);
   const page = await fetch(url);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /<input id="f" type="file"/);
+  const html = await page.text();
+  assert.match(html, /<input id="f" type="file"/);
+  assert.doesNotMatch(html, /<textarea|id="ck"/, "apps that ask for no text box or checkbox get the plain page");
+  // 没要文本框的不收文字，链接还能用。/ Text is refused when no text box was asked for; the link still works.
+  assert.equal((await fetch(url + "?text=1", { method: "POST", body: "x" })).status, 400);
   // 扩展名不对不收，链接还能用。/ A wrong extension is refused and the link still works.
   assert.equal((await fetch(url + "?name=a.exe", { method: "POST", body: "x" })).status, 400);
   r = await fetch(url + "?name=" + encodeURIComponent("我的漫画.cbz"), { method: "POST", body: cbz });

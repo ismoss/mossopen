@@ -2,7 +2,7 @@
   "id": "dongqiudi.news",
   "name": { "zh": "懂球帝", "en": "Dongqiudi" },
   "description": { "zh": "懂球帝足球新闻：热门、头条和各联赛分类，带图的正文做成电子书看、纯文字直接看，评论；按需取，不用登录", "en": "Dongqiudi football news: hot, headlines and each league, with articles with pictures as e-books, text ones shown directly, comments; fetched on demand, no sign-in" },
-  "version": "0.1.4",
+  "version": "0.1.5",
   "icon": "assets/icon.png",
   "runtime": 1,
   "permissions": ["storage", "remote"],

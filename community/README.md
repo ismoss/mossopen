@@ -25,7 +25,7 @@ community/
   [应用商店](https://ismoss.github.io/mossopen/store.html)自动收录你的应用，用它们当简介和作者；没写 `description` 自动检查不通过。
 - `id` 用 `你的名字.应用名` 这种形式（小写字母、数字和 `. _ -`），不能和 `apps/`、`community/` 里已有的重复；发布后不要改。
 - 能用 `python tools/tpk.py pack community/<id>` 打包；PR 里的自动检查会跑这一步和 JS 语法检查。
-- 访问外网一律走 `server.js` 里的 `ctx.fetch`，并在 `server.hosts` 如实列出域名（见指南 4.1）。
+- 访问外网一律走 `server.js` 里的 `ctx.fetch`，并在 `server.hosts` 如实列出域名（见指南 4.1）。只有网站由用户决定、开发时列不出来的应用（比如导入书源的阅读类）才写 `"*"`，PR 里说明为什么，并把要跑的第三方规则放进隔离环境。
 - 不收集、不上传用户数据；密钥和账号只放在应用设置里，不写进代码。
 - 对网站有礼貌：请求少而慢，不绕过验证码，不做批量下载、刷量这类事。
 - 不放受版权保护的内容（图片、字体、书）；第三方代码保留原许可声明。
@@ -37,7 +37,7 @@ community/
 - Use an `id` like `yourname.appname` (lowercase letters, digits and `. _ -`), unique across `apps/` and `community/`,
   and never change it once published.
 - It must pack with `python tools/tpk.py pack community/<id>`; the PR check runs this and a JS syntax check.
-- Reach the internet only through `ctx.fetch` in `server.js`, listing every domain honestly in `server.hosts` (guide 4.1).
+- Reach the internet only through `ctx.fetch` in `server.js`, listing every domain honestly in `server.hosts` (guide 4.1). Use `"*"` only when the user picks the sites and they cannot be listed in advance (say a reader importing book sources); explain why in the PR and run third-party rules in a sandbox.
 - Collect and upload no user data; keys and accounts belong in the app's settings, never in code.
 - Be polite to websites: few, slow requests, no CAPTCHA bypassing, no bulk downloading or fake engagement.
 - No copyrighted content (pictures, fonts, books); keep third-party license notices.

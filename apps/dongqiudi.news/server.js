@@ -231,6 +231,25 @@ async function sweep(ctx) {
     rc = true;
   }
   if (rc) await ctx.kv.set("ready", ready);
+  // 每篇的评论缓存（c_cm<id>.json）过一天删掉，最多留 200 篇；没人来取的出错记录最多留 50 条。/ Per-article comment
+  // caches (c_cm<id>.json) go after a day, 200 at most; unclaimed error notes are capped at 50.
+  const cms = (await ctx.kv.get("cms")) || {};
+  let cc = false;
+  Object.keys(cms)
+    .sort((a, b) => cms[b] - cms[a])
+    .forEach((id, i) => {
+      if (i < 200 && Date.now() - cms[id] < 86400e3) return;
+      ctx.files.remove("c_cm" + id + ".json").catch(() => {});
+      delete cms[id];
+      cc = true;
+    });
+  if (cc) await ctx.kv.set("cms", cms);
+  const errs = (await ctx.kv.get("errors")) || {};
+  const ek = Object.keys(errs);
+  if (ek.length > 50) {
+    for (const id of ek.slice(0, ek.length - 50)) delete errs[id];
+    await ctx.kv.set("errors", errs);
+  }
 }
 
 // 把宿主缓存里的文章做成给设备下载的 blob。/ Turn a cached article into a blob for the device to download.
@@ -334,6 +353,12 @@ export async function comments(ctx, { id } = {}) {
   useSettings(ctx);
   id = str(id);
   if (!/^\d{3,12}$/.test(id)) throw fail("文章编号不对", 400);
+  await sweep(ctx);
+  const cms = (await ctx.kv.get("cms")) || {};
+  if (!cms[id]) {
+    cms[id] = Date.now();
+    await ctx.kv.set("cms", cms);
+  }
   return cached(ctx, "cm" + id, CFG.listTtl * 60e3, false, async () => {
     const r = await get(ctx, API + "/v2/article/" + id + "/comment", "json");
     const d = r && r.data;
@@ -470,5 +495,6 @@ export async function clearCache(ctx) {
   }
   await ctx.kv.set("ready", {});
   await ctx.kv.set("posts", {});
+  await ctx.kv.set("cms", {});
   return { ok: true, message: "缓存已清空" };
 }

@@ -72,10 +72,15 @@ static bool s_has_wifi, s_from_treader, s_online;
 static bool s_wifi_always = true;
 static int s_wifi_rssi = -127;
 static int s_scale;
-static char s_wallpaper[200];
+static char s_wallpaper[200], s_desktop[200];
+static int s_desktop_fade = 1;
 static char s_font[160];
 static int s_lock_idle = 2, s_lock_mode, s_text_depth, s_text_size = 1;
+static int s_lock_style = 1;
+static int s_main_refresh;   // 主页刷新模式：0 普通、1 快刷、2 水波纹 / Main refresh mode: 0 normal, 1 fast, 2 ripple
 static bool s_pickup;
+static int s_wake_presses = 1;
+static bool s_home_full;
 static tos_frontlight_config_t s_frontlight={false,50,50};
 // 时间与时区、今日塔罗（照 Treader）：自动校时默认开，时区默认第 0 个（北京、上海），塔罗默认关。/ Time and zone and the
 // daily tarot (after Treader): auto time on by default, zone 0 (Beijing, Shanghai) by default, tarot off by default.
@@ -88,6 +93,7 @@ static bool s_sound = true;
 // 2 medium, 3 high).
 static bool s_touch_sound;
 static int s_volume = 2;
+static char s_signature[64];
 static int s_tz;
 static volatile bool s_hold;      // 传文件时一直开着，不按空闲关 / Kept on for a transfer, no idle shutdown
 static volatile bool s_ap;        // 开着设备热点 / The device hotspot is on
@@ -145,12 +151,18 @@ void tos_net_reload(void) {
     char ssid[33] = "", host[160] = "", token[96] = "";
     bool has_wifi = false, from_treader = false;
     int scale = 0;
-    char wallpaper[200] = "", font[160] = "";
+    char wallpaper[200] = "", font[160] = "", desktop[200] = "";
+    int desktop_fade = 1;
     int lock_idle = 2, lock_mode = 0, text_depth = 0, tz = 0, text_size = 1;
+    int lock_style = 1;
+    int main_refresh = 0;
+    int wake_presses = 1;
+    bool home_full = false;
     bool pickup = false, time_auto = true, tarot = false, sound = true, touch_sound = false, bluetooth = false;
     bool wifi_always = true;
     bool smooth = true;
     int volume = 2;
+    char signature[64] = "";
     char* cfg = NULL;
     bool clean = true;
     if (tos_config_file_read(TOS_NET_CONFIG_PATH, &cfg, &clean) != ESP_OK)
@@ -180,11 +192,19 @@ void tos_net_reload(void) {
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
         tos_json_get_str(cfg, "host", host, sizeof(host));
         tos_json_get_str(cfg, "wallpaper", wallpaper, sizeof(wallpaper));
+        tos_json_get_str(cfg, "desktop", desktop, sizeof(desktop));
+        const char* df = tos_json_find(cfg, "desktop_fade");
+        if (df && atoi(df) >= 0 && atoi(df) <= 2) desktop_fade = atoi(df);
         tos_json_get_str(cfg, "font", font, sizeof(font));
+        tos_json_get_str(cfg, "signature", signature, sizeof(signature));
         const char* sc = tos_json_find(cfg, "scale");
         scale = sc ? atoi(sc) : 0;
         const char* pk = tos_json_find(cfg, "pickup_wake");
         pickup = pk && atoi(pk) == 1;
+        const char* wp = tos_json_find(cfg, "wake_presses");
+        if (wp) wake_presses = atoi(wp) == 2 ? 2 : 1;
+        const char* hf = tos_json_find(cfg, "home_full");
+        home_full = hf && atoi(hf) == 1;
         const char* td = tos_json_find(cfg, "text_depth");
         if (td) text_depth = atoi(td) >= 0 && atoi(td) <= 2 ? atoi(td) : 0;
         const char* tsz = tos_json_find(cfg, "text_size");
@@ -193,6 +213,10 @@ void tos_net_reload(void) {
         if (li) lock_idle = atoi(li);
         const char* lm = tos_json_find(cfg, "lock_mode");
         if (lm) lock_mode = atoi(lm) >= 0 && atoi(lm) <= 2 ? atoi(lm) : 0;
+        const char* lst = tos_json_find(cfg, "lock_style");
+        if (lst) { const int v = atoi(lst); if (v >= 0 && v <= 5) lock_style = v; }
+        const char* mrm = tos_json_find(cfg, "main_refresh");
+        if (mrm) { const int v = atoi(mrm); if (v >= 0 && v <= 2) main_refresh = v; }
         // 系统语言（没写就是中文）。/ The system language (Chinese when absent).
         char lang[8] = "";
         tos_json_get_str(cfg, "lang", lang, sizeof(lang));
@@ -227,12 +251,18 @@ void tos_net_reload(void) {
     s_wifi_always = wifi_always;
     s_scale = scale;
     memcpy(s_wallpaper, wallpaper, sizeof(s_wallpaper));
+    memcpy(s_desktop, desktop, sizeof(s_desktop));
+    s_desktop_fade = desktop_fade;
     memcpy(s_font, font, sizeof(s_font));
     s_lock_idle = lock_idle < 0 ? 0 : lock_idle;
     s_lock_mode = lock_mode;
+    s_lock_style = lock_style;
+    s_main_refresh = main_refresh;
     s_text_depth = text_depth;
     s_text_size = text_size;
     s_pickup = pickup;
+    s_wake_presses = wake_presses;
+    s_home_full = home_full;
     s_frontlight=frontlight;
     s_time_auto = time_auto;
     s_tz = tz;
@@ -242,6 +272,7 @@ void tos_net_reload(void) {
     s_sound = sound;
     s_touch_sound = touch_sound;
     s_volume = volume;
+    snprintf(s_signature, sizeof(s_signature), "%s", signature);
     xSemaphoreGive(s_lock);
     tos_time_apply(tz, time_auto);
     memset(token, 0, sizeof(token));
@@ -268,9 +299,12 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     char host[160] = "", ssid[33] = "", pass[65] = "";
     bool wifi = false;
     int scale = 0;
-    char wallpaper[200] = "", lang[8] = "", font[160] = "";
+    char wallpaper[200] = "", lang[8] = "", font[160] = "", desktop[200] = "";
+    int desktop_fade = -1;
     int text_size = -1;
-    int lock_idle = -1, lock_mode = -1, text_depth = -1, pickup = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, wifi_always = -1;
+    char signature[64] = "";
+    int lock_idle = -1, lock_mode = -1, lock_style = -1, text_depth = -1, pickup = -1, wake_presses = -1, home_full = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, wifi_always = -1;
+    int main_refresh = -1;
     char* cfg = NULL;
     // 文件内容不合规（手改坏了、带 BOM、超长）照样宽松读、照样能改，写回前把原文件备份成 config.json.bak；只有读卡
     // 出错才拒绝修改，免得覆盖一个只是暂时读不出的文件。/ A file that is not clean (hand-edited badly, a BOM, too long)
@@ -303,17 +337,29 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
         tos_json_get_str(cfg, "host", host, sizeof(host));
         tos_json_get_str(cfg, "wallpaper", wallpaper, sizeof(wallpaper));
+        tos_json_get_str(cfg, "desktop", desktop, sizeof(desktop));
+        const char* df = tos_json_find(cfg, "desktop_fade");
+        if (df) desktop_fade = atoi(df);
         tos_json_get_str(cfg, "font", font, sizeof(font));
+        tos_json_get_str(cfg, "signature", signature, sizeof(signature));
         const char* td = tos_json_find(cfg, "text_depth");
         if (td) text_depth = atoi(td);
         const char* tsz = tos_json_find(cfg, "text_size");
         if (tsz) text_size = atoi(tsz);
         const char* pk = tos_json_find(cfg, "pickup_wake");
         if (pk) pickup = atoi(pk) == 1;
+        const char* wp = tos_json_find(cfg, "wake_presses");
+        if (wp) wake_presses = atoi(wp);
+        const char* hf = tos_json_find(cfg, "home_full");
+        if (hf) home_full = atoi(hf);
         const char* li = tos_json_find(cfg, "lock_idle");
         if (li) lock_idle = atoi(li);
         const char* lm = tos_json_find(cfg, "lock_mode");
         if (lm) lock_mode = atoi(lm);
+        const char* lst = tos_json_find(cfg, "lock_style");
+        if (lst) lock_style = atoi(lst);
+        const char* mrm = tos_json_find(cfg, "main_refresh");
+        if (mrm) main_refresh = atoi(mrm);
         const char* sc = tos_json_find(cfg, "scale");
         scale = sc ? atoi(sc) : 0;
         tos_json_get_str(cfg, "lang", lang, sizeof(lang));
@@ -339,12 +385,18 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     }
     if (c->scale) scale = c->scale;
     if (c->wallpaper) snprintf(wallpaper, sizeof(wallpaper), "%s", c->wallpaper);
+    if (c->desktop) snprintf(desktop, sizeof(desktop), "%s", c->desktop);
+    if (c->desktop_fade > 0 && c->desktop_fade <= 3) desktop_fade = c->desktop_fade - 1;
     if (c->font) snprintf(font, sizeof(font), "%s", c->font);
     if (c->lock_idle >= 0) lock_idle = c->lock_idle;
     if (c->lock_mode >= 0) lock_mode = c->lock_mode;
+    if (c->lock_style >= 0) lock_style = c->lock_style;
+    if (c->main_refresh > 0 && c->main_refresh <= 3) main_refresh = c->main_refresh - 1;
     if (c->text_depth > 0) text_depth = c->text_depth - 1;
     if (c->text_size > 0 && c->text_size <= 4) text_size = c->text_size - 1;
     if (c->pickup > 0) pickup = c->pickup == 2;
+    if (c->wake_presses > 0) wake_presses = c->wake_presses == 2 ? 2 : 1;
+    if (c->home_full > 0) home_full = c->home_full == 2;
     if (c->time_auto > 0) time_auto = c->time_auto == 2;
     if (c->tz > 0 && c->tz <= tos_time_zone_count()) tz = c->tz - 1;
     if (c->tarot > 0) tarot = c->tarot == 2;
@@ -354,6 +406,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     if (c->touch_sound > 0) touch_sound = c->touch_sound == 2;
     if (c->wifi_always > 0) wifi_always = c->wifi_always == 2;
     if (c->volume >= 1 && c->volume <= 3) volume = c->volume;
+    if (c->signature) snprintf(signature, sizeof(signature), "%s", c->signature);
     if (c->clear_wifi) {
         wifi_changed = wifi;
         wifi = false;
@@ -382,9 +435,13 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (lang[0]) fprintf(f, ",\n  \"lang\": \"%s\"", lang);
         if (lock_idle >= 0) fprintf(f, ",\n  \"lock_idle\": %d", lock_idle);
         if (lock_mode >= 0) fprintf(f, ",\n  \"lock_mode\": %d", lock_mode);
+        if (lock_style >= 0) fprintf(f, ",\n  \"lock_style\": %d", lock_style);
+        if (main_refresh >= 0) fprintf(f, ",\n  \"main_refresh\": %d", main_refresh);
         if (text_depth >= 0) fprintf(f, ",\n  \"text_depth\": %d", text_depth);
         if (text_size >= 0) fprintf(f, ",\n  \"text_size\": %d", text_size);
         if (pickup >= 0) fprintf(f, ",\n  \"pickup_wake\": %d", pickup);
+        if (wake_presses >= 0) fprintf(f, ",\n  \"wake_presses\": %d", wake_presses);
+        if (home_full >= 0) fprintf(f, ",\n  \"home_full\": %d", home_full);
         if (time_auto >= 0) fprintf(f, ",\n  \"time_auto\": %d", time_auto);
         if (tz >= 0) fprintf(f, ",\n  \"tz\": %d", tz);
         if (tarot >= 0) fprintf(f, ",\n  \"tarot\": %d", tarot);
@@ -394,12 +451,21 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (touch_sound >= 0) fprintf(f, ",\n  \"touch_sound\": %d", touch_sound);
         if (wifi_always >= 0) fprintf(f, ",\n  \"wifi_always\": %d", wifi_always);
         if (volume > 0) fprintf(f, ",\n  \"volume\": %d", volume);
+        if (signature[0]) {
+            fputs(",\n  \"signature\": ", f);
+            put_json_str(f, signature);
+        }
         fprintf(f, ",\n  \"frontlight_enabled\": %d,\n  \"frontlight_brightness\": %d,\n  \"frontlight_warmth\": %d",
                 frontlight.enabled,frontlight.brightness,frontlight.warmth);
         if (wallpaper[0]) {
             fputs(",\n  \"wallpaper\": ", f);
             put_json_str(f, wallpaper);
         }
+        if (desktop[0]) {
+            fputs(",\n  \"desktop\": ", f);
+            put_json_str(f, desktop);
+        }
+        if (desktop_fade >= 0) fprintf(f, ",\n  \"desktop_fade\": %d", desktop_fade);
         if (font[0]) {
             fputs(",\n  \"font\": ", f);
             put_json_str(f, font);
@@ -461,10 +527,16 @@ void tos_net_status(tos_net_status_t* out) {
     memcpy(out->last_error, s_error, sizeof(out->last_error));
     out->scale = s_scale;
     memcpy(out->wallpaper, s_wallpaper, sizeof(out->wallpaper));
+    memcpy(out->desktop, s_desktop, sizeof(out->desktop));
+    out->desktop_fade = s_desktop_fade;
     memcpy(out->font, s_font, sizeof(out->font));
     out->lock_idle = s_lock_idle;
     out->lock_mode = s_lock_mode;
+    out->lock_style = s_lock_style;
+    out->main_refresh = s_main_refresh;
     out->pickup_wake = s_pickup;
+    out->wake_presses = s_wake_presses;
+    out->home_full = s_home_full;
     out->frontlight_enabled=s_frontlight.enabled;
     out->frontlight_brightness=s_frontlight.brightness;
     out->frontlight_warmth=s_frontlight.warmth;
@@ -478,6 +550,7 @@ void tos_net_status(tos_net_status_t* out) {
     out->sound = s_sound;
     out->touch_sound = s_touch_sound;
     out->volume = s_volume;
+    memcpy(out->signature, s_signature, sizeof(out->signature));
     xSemaphoreGive(s_lock);
 }
 
