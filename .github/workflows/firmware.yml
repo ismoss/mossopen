@@ -4,13 +4,13 @@
 #   - “最新构建”（tag treaderos-latest）每次替换成这次的；
 #   - 版本号（CMakeLists.txt 的 PROJECT_VER）第一次出现时，另外发布一个固定的 treaderos-v<版本号>。
 # 两块板（小纸 Pico、Metalio E-Ink4-Plus）用同一个版本号一起发布。发布的文件：每块板的全量包（bootloader、分区表、
-# 主程序合成一个，从 0x0 写）和升级包（只有主程序，写到 0x10000，设置和数据保留），两块板共用的 TF 卡文件包、
+# 主程序合成一个，从 0x0 写）和升级包（只有主程序，写到 ota_0 的 0x20000，设置和数据保留），两块板共用的 TF 卡文件包、
 # 官方应用包。PR 只编译、上传构建产物。
 # Build and publish the TreaderOS firmware (as Treader does) with the product configuration (sdkconfig.defaults).
 # Every change on main publishes: the rolling "latest build" (tag treaderos-latest) is replaced each time, and a
 # permanent treaderos-v<version> release is added the first time a PROJECT_VER appears. Both boards (Read Pico and
 # Metalio E-Ink4-Plus) are published together under one version. Files: per board, the full image (bootloader,
-# partition table and app merged, written from 0x0) and the upgrade (app only, written at 0x10000, settings and data
+# partition table and app merged, written from 0x0) and the upgrade (app only, written at 0x20000 in ota_0, settings and data
 # kept); shared by both, the TF card pack and the official app packages. Pull requests only build and upload the
 # artifacts.
 name: firmware
@@ -68,14 +68,15 @@ jobs:
           . $IDF_PATH/export.sh
           ver=$(sed -n 's/^set(PROJECT_VER "\(.*\)")/\1/p' CMakeLists.txt)
           mkdir -p out
-          # 全量包和官方固件一样从 0x0 开始、写到 0x0：前 8 KB 是 0xFF，S31 的引导程序在包里 0x2000 处；0x9000～0x10000
-          # 也是 0xFF，顺带清掉原厂留下的 NVS、启动记录和校准数据。/ Like the stock firmware, the full image starts at 0x0
-          # and is written to 0x0: the first 8 KB are 0xFF and the S31 bootloader sits at 0x2000 inside it; 0x9000-0x10000
-          # is 0xFF too, clearing the stock NVS, boot record and calibration left there.
+          # 全量包和官方固件一样从 0x0 开始、写到 0x0：前 8 KB 是 0xFF，S31 的引导程序在包里 0x2000 处；0x9000～0x20000
+          # 也是 0xFF，顺带清掉原厂留下的 NVS、启动记录和校准数据。主程序写进 ota_0（0x20000），0x10000 留给 otadata。
+          # / Like the stock firmware, the full image starts at 0x0 and is written to 0x0: the first 8 KB are 0xFF and the
+          # S31 bootloader sits at 0x2000 inside it; 0x9000-0x20000 is 0xFF too, clearing the stock NVS, boot record and
+          # calibration left there. The app goes into ota_0 (0x20000); 0x10000 is otadata.
           cd build-metalio-e-ink4-plus
           python -m esptool --chip esp32s31 merge-bin -o "../out/treaderos-metalio-e-ink4-plus-${ver}-full.bin" \
             --flash-mode keep --flash-freq keep --flash-size 16MB \
-            0x2000 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x10000 TreaderOS.bin
+            0x2000 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x20000 TreaderOS.bin
           cd ..
           cp build-metalio-e-ink4-plus/TreaderOS.bin "out/treaderos-metalio-e-ink4-plus-${ver}-upgrade.bin"
           # 符号文件：不用刷，拿来把 crash.log 里的崩溃地址查成函数名。/ Symbols, not for flashing: they turn the crash
@@ -126,13 +127,14 @@ jobs:
           ver=$(sed -n 's/^set(PROJECT_VER "\(.*\)")/\1/p' CMakeLists.txt)
           mkdir -p out
           cd build-read-pico
-          # 全量包：引导程序、分区表、主程序（约 3 MB）。只有一个程序分区，开机直接从它启动。NVS 那段是 0xFF，从 0x0
-          # 整个写会清空设置；第一次安装本来就要擦除。/ Full image: bootloader, partition table and app (about 3 MB). There
-          # is one app partition, booted directly. The NVS range is 0xFF, so writing it whole from 0x0 clears settings; a
-          # first install erases anyway.
+          # 全量包：引导程序、分区表、主程序。主程序写进 ota_0（0x20000），0x10000 留给 otadata；otadata 留空表示从
+          # ota_0 启动。NVS 那段是 0xFF，从 0x0 整个写会清空设置；第一次安装本来就要擦除。/ Full image: bootloader,
+          # partition table and app. The app goes into ota_0 (0x20000); 0x10000 is otadata, left blank so the bootloader
+          # starts ota_0. The NVS range is 0xFF, so writing it whole from 0x0 clears settings; a first install erases
+          # anyway.
           python -m esptool --chip esp32s3 merge-bin -o "../out/treaderos-${ver}-full.bin" --flash-mode keep \
             --flash-freq keep --flash-size 16MB 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin \
-            0x10000 TreaderOS.bin
+            0x20000 TreaderOS.bin
           cp TreaderOS.bin "../out/treaderos-${ver}-upgrade.bin"
           cp TreaderOS.elf "../out/treaderos-${ver}-symbols.elf"
           cd ..

@@ -3,6 +3,11 @@
 set(BOARD_TARGET esp32s31)
 set(BOARD_DISPLAY_NAME "Metalio E-Ink4-Plus")
 set(BOARD_RELEASED 1)
+# 内置字体：双槽 OTA 下两个程序槽各 7 MB，完整中日韩字体（约 5.2 MB）加上程序本身就超了，所以和小纸 Pico 一样用精简
+# UI 字体（约 0.6 MB），完整字体放 TF 卡 fonts/ 里按需加载。/ Built-in font: with dual-slot OTA the two app slots are 7 MB
+# each, which the full CJK font (~5.2 MB) plus the program overflows, so use the small UI font (~0.6 MB) as on Read Pico
+# and load the full font from fonts/ on the TF card.
+set(BOARD_BUILTIN_FONT builtin-ui.ttf)
 # 蓝牙：芯片有经典蓝牙和 BLE；先用和小纸 Pico 同一套 BLE（NimBLE），经典蓝牙等实机核对后再改成 dual。/ Bluetooth:
 # the chip has Classic and BLE; it uses the same BLE stack (NimBLE) as Read Pico for now and becomes dual once Classic
 # is checked on the device.

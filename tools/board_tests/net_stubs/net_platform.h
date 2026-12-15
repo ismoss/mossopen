@@ -92,6 +92,14 @@ static inline esp_err_t esp_wifi_scan_start(const wifi_scan_config_t* config, bo
 static inline esp_err_t esp_wifi_scan_get_ap_num(uint16_t* count) { *count=0; return ESP_OK; }
 static inline esp_err_t esp_wifi_scan_get_ap_records(uint16_t* count, wifi_ap_record_t* records) { *count=0; return ESP_OK; }
 static inline esp_err_t esp_wifi_clear_ap_list(void) { return ESP_OK; }
+// 连上之后读信号强度：桩里给一个固定的中等信号，测试只看“有数”不看具体值。/ Signal strength once joined: the stub
+// returns a fixed mid-range value; the tests only need a number, not a particular one.
+static inline esp_err_t esp_wifi_sta_get_ap_info(wifi_ap_record_t* ap) {
+    if (!ap) return ESP_ERR_INVALID_ARG;
+    memset(ap, 0, sizeof(*ap));
+    ap->rssi = -60;
+    return ESP_OK;
+}
 
 typedef unsigned nvs_handle_t;
 #define NVS_READONLY 0

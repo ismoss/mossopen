@@ -17,7 +17,9 @@ from pathlib import Path
 # File prefix → (chip ID, bootloader offset in the full image). ESP32-S3 is 9 at 0x0; ESP32-S31 is 32 at 0x2000, with
 # 8 KB of 0xFF before it.
 BOARDS = {"treaderos-{v}": (9, 0x0), "treaderos-metalio-e-ink4-plus-{v}": (32, 0x2000)}
-APP_OFFSET = 0x10000
+# 双槽分区：主程序在 ota_0（0x20000），0x10000 是 otadata。/ Dual-slot table: the app lives in ota_0 (0x20000);
+# 0x10000 is otadata.
+APP_OFFSET = 0x20000
 
 
 def app(data, at, name):

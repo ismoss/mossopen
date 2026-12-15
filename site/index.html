@@ -647,9 +647,9 @@ $("vibeCopy").addEventListener("click", async () => {
 });
 
 /* ---- 镜像 / Images ---- */
-// TreaderOS 的分区表：NVS 在 0x9000，唯一的主程序在 0x10000。/ TreaderOS's partition table: NVS at 0x9000 and the
-// only app at 0x10000.
-const PT_OFFSET = 0x8000, NVS_OFFSET = 0x9000, APP_OFFSET = 0x10000;
+// TreaderOS 的分区表：NVS 在 0x9000，otadata 在 0x10000，主程序在 ota_0 的 0x20000。/ TreaderOS's partition table:
+// NVS at 0x9000, otadata at 0x10000 and the app in ota_0 at 0x20000.
+const PT_OFFSET = 0x8000, NVS_OFFSET = 0x9000, OTADATA_OFFSET = 0x10000, OTADATA_SIZE = 0x2000, APP_OFFSET = 0x20000;
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const cstr = (b, o, n) => { let e = o; while (e < o + n && b[e]) e++; return new TextDecoder().decode(b.subarray(o, e)); };
 
@@ -696,11 +696,12 @@ function analyse(bytes) {
   const parts = readPartitions(bytes);
   if (!parts.length) throw new Error(T("没找到分区表，请选 -full.bin 或 -upgrade.bin。", "No partition table; pick -full.bin or -upgrade.bin."));
   const nvs = parts.find((p) => p.type === 1 && p.subtype === 2);
-  const app = parts.find((p) => p.type === 0 && p.offset === APP_OFFSET);
-  if (!nvs || nvs.offset !== NVS_OFFSET || !app)
+  const otadata = parts.find((p) => p.type === 1 && p.subtype === 0);
+  const app = parts.find((p) => p.type === 0 && p.subtype === 0x10);
+  if (!nvs || nvs.offset !== NVS_OFFSET || !otadata || otadata.offset !== OTADATA_OFFSET || !app || app.offset !== APP_OFFSET)
     throw new Error(T("分区布局和 TreaderOS 不一样，为安全起见不刷。", "The partition layout differs from TreaderOS; not flashing to be safe."));
   const desc = readApp(bytes, APP_OFFSET);
-  if (!desc) throw new Error(T("0x10000 处不是有效的主程序。", "No valid app at 0x10000."));
+  if (!desc) throw new Error(T("0x20000 处不是有效的主程序。", "No valid app at 0x20000."));
   const bootChip = bytes[boot + 12] | (bytes[boot + 13] << 8);
   if (bootChip !== desc.chipId)
     throw new Error(T("引导程序和主程序不是同一种芯片，为安全起见不刷。", "The bootloader and the app are for different chips; not flashing to be safe."));
@@ -792,20 +793,25 @@ drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]); });
 
 /* ---- 刷写 / Flashing ---- */
-// 按方式切出要写的段；除了擦除设备，绝不碰 0x9000～0x10000 的设置区。只有一个程序分区，没有启动记录要清。
-// Slice what to write; only erasing touches the settings area at 0x9000-0x10000. There is one app partition and no boot
-// record to blank.
-// 完整安装从引导程序的位置写起（Metalio 不碰前 8 KB）；Metalio 的“擦除设备”不整片擦除，从 0x0 写入整个全量包。
-// A full install starts at the bootloader (Metalio's first 8 KB stay untouched); Metalio's Erase never wipes the whole
-// chip, it writes the whole full image from 0x0.
+// 按方式切出要写的段；除了擦除设备，绝不碰 0x9000～0x10000 的设置区（NVS）。完整安装从引导程序的位置写起（Metalio
+// 不碰前 8 KB）；Metalio 的“擦除设备”不整片擦除，从 0x0 写入整个全量包。
+// Slice what to write; only erasing touches the settings area at 0x9000-0x10000 (NVS). A full install starts at the
+// bootloader (Metalio's first 8 KB stay untouched); Metalio's Erase never wipes the whole chip, it writes the whole full
+// image from 0x0.
+// 双槽：写主程序的同时把 otadata 抹成 0xFF，让引导程序从 ota_0 启动。否则上一次在线升级把启动槽指到 ota_1 时，串口写进
+// ota_0 的新程序根本不会被启动，设备看起来“刷了没反应”。
+// Dual slot: blank otadata to 0xFF along with the app so the bootloader boots ota_0. Otherwise, when a previous online
+// update pointed the boot slot at ota_1, the app just written to ota_0 is never booted and the flash looks like a no-op.
+const BLANK_OTADATA = { data: new Uint8Array(OTADATA_SIZE).fill(0xff), address: OTADATA_OFFSET };
+
 function plan() {
   const d = dev();
   if (want() === "erase") return d.eraseChip
     ? { erase: true, files: [{ data: image.bytes, address: 0 }], label: T("擦除后写入全量包", "Erasing, then writing the full image") }
     : { erase: false, files: [{ data: image.bytes, address: 0 }], label: T("从 0x0 写入整个全量包（清空设置区）", "Writing the whole full image from 0x0 (settings area cleared)") };
   if (want() === "full") return { erase: false, label: T("完整安装（保留设置）", "Full install (settings kept)"),
-    files: [{ data: image.bytes.subarray(d.boot, NVS_OFFSET), address: d.boot }, { data: image.appBytes, address: APP_OFFSET }] };
-  return { erase: false, label: T("升级主程序", "Upgrading the app"), files: [{ data: image.appBytes, address: APP_OFFSET }] };
+    files: [{ data: image.bytes.subarray(d.boot, NVS_OFFSET), address: d.boot }, BLANK_OTADATA, { data: image.appBytes, address: APP_OFFSET }] };
+  return { erase: false, label: T("升级主程序", "Upgrading the app"), files: [BLANK_OTADATA, { data: image.appBytes, address: APP_OFFSET }] };
 }
 
 async function connect() {
