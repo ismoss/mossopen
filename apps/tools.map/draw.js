@@ -19,7 +19,7 @@ const EARTH = 40075016.686;   // 赤道周长（米）/ The equator's length (me
 const MAXLAT = 85.05112878;
 
 export const DEFAULT_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-export const UA = "TreaderOS-Map/0.1 (+https://github.com/bidabrain/treaderos)";
+export const UA = "TreaderOS-Map/0.1 (+https://github.com/ismoss/mossopen)";
 
 /* ---- 坐标 / Coordinates ---- */
 

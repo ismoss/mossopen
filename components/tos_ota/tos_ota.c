@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * 中文：在线更新的实现。一个任务读清单、下镜像、算哈希、写非活动槽；状态放在静态变量里给界面轮询。
+ * 检查和安装分成两个入口：只检查时读到新版本就停住，把地址、哈希、大小留在静态变量里等下一次安装任务用。
  *
  * English: The online update. One task reads the manifest, downloads the image, hashes it and writes the inactive slot;
- * the state lives in statics the UI polls.
+ * the state lives in statics the UI polls. Checking and installing are separate entries: a check-only run stops at the
+ * newer version and keeps its URL, hash and size in statics for the install task that may follow.
  *
  * 冻结：不重启、不碰活动槽、不在内存里存整包；任务栈必须在内部 RAM（TLS 不能跑在 PSRAM 上）。
  * Frozen: never restarts, never touches the running slot, never holds the whole image in memory; the task stack must be
@@ -46,9 +48,15 @@ static volatile size_t s_total;
 static volatile bool s_cancel;
 static char s_error[96];
 static char s_version[32];
+// 更新说明按行排，一版几行，留够一整版的长度。/ Release notes are a few lines per version; leave room for a full one.
+static char s_notes[1024];
 static char s_manifest[MAX_URL];
 static bool s_manifest_custom;
 static bool s_manifest_backup;
+// 检查到的新版本，等用户确认后直接用。/ The newer version found by a check, used as is once the user says yes.
+static char s_img[MAX_URL];
+static char s_sha[65];
+static size_t s_size;
 
 static void fail(const char* why) {
     snprintf(s_error, sizeof(s_error), "%s", why);
@@ -119,7 +127,7 @@ static esp_err_t open_url(esp_http_client_handle_t c, char* url) {
     return ESP_ERR_INVALID_RESPONSE;
 }
 
-// 读清单：版本、镜像地址、整包哈希、大小。/ Read the manifest: version, image URL, whole-file hash and size.
+// 读清单：版本、更新说明、镜像地址、整包哈希、大小。/ Read the manifest: version, notes, image URL, hash and size.
 static esp_err_t read_manifest(char* img_url, char* sha, size_t* size) {
     esp_http_client_config_t cfg = {
         .url = s_manifest,
@@ -173,6 +181,8 @@ static esp_err_t read_manifest(char* img_url, char* sha, size_t* size) {
         *size = p ? (size_t)strtoull(p, NULL, 10) : 0;
         err = ESP_OK;
     }
+    // 说明可以不写：老清单没有这个键，界面上就不显示那一段。/ Notes are optional: older manifests lack the key.
+    if (err == ESP_OK && !tos_json_get_str(body, "notes", s_notes, sizeof(s_notes))) s_notes[0] = 0;
     heap_caps_free(body);
     return err;
 }
@@ -287,8 +297,11 @@ out:
     esp_http_client_cleanup(c);
 }
 
+// 检查清单。install 为真时读到新版本就接着下；为假时停在新版本等用户点。
+// Check the manifest. With install set a newer version is downloaded at once; without it the run stops at the newer
+// version and waits for the user.
 static void ota_task(void* arg) {
-    (void)arg;
+    const bool install = (intptr_t)arg != 0;
     if (tos_net_wifi_ensure() != ESP_OK) {
         fail(T("没连上 Wi-Fi"));
         goto done;
@@ -320,7 +333,14 @@ static void ota_task(void* arg) {
         s_state = TOS_OTA_UP_TO_DATE;
         goto done;
     }
+    snprintf(s_img, sizeof(s_img), "%s", img);
+    snprintf(s_sha, sizeof(s_sha), "%s", sha);
+    s_size = size;
     s_total = size;
+    if (!install) {
+        s_state = TOS_OTA_AVAILABLE;
+        goto done;
+    }
     s_state = TOS_OTA_RUNNING;
     fetch_image(img, sha, size);
 
@@ -329,7 +349,23 @@ done:
     vTaskDelete(NULL);
 }
 
-esp_err_t tos_ota_start(const char* manifest_url) {
+// 装刚检查到的版本，不再读清单。/ Install the version a check found; the manifest is not read again.
+static void install_task(void* arg) {
+    (void)arg;
+    if (tos_net_wifi_ensure() != ESP_OK) {
+        fail(T("没连上 Wi-Fi"));
+        tos_net_wifi_release();
+        vTaskDelete(NULL);
+        return;
+    }
+    fetch_image(s_img, s_sha, s_size);
+    tos_net_wifi_release();
+    vTaskDelete(NULL);
+}
+
+// 起任务前的共同准备：清进度、清取消、进检查态。/ Shared setup before a task: clear progress and cancel, enter
+// checking.
+static esp_err_t begin(const char* manifest_url, void (*task)(void*), void* arg) {
     if (s_state == TOS_OTA_CHECKING || s_state == TOS_OTA_RUNNING) return ESP_ERR_INVALID_STATE;
     const char* m = (manifest_url && manifest_url[0]) ? manifest_url : TOS_OTA_MANIFEST_DEFAULT;
     if (strlen(m) >= MAX_URL || !url_allowed(m)) return ESP_ERR_INVALID_ARG;
@@ -339,11 +375,32 @@ esp_err_t tos_ota_start(const char* manifest_url) {
     s_done = 0;
     s_total = 0;
     s_version[0] = 0;
+    s_notes[0] = 0;
     s_cancel = false;
     s_error[0] = 0;
     s_state = TOS_OTA_CHECKING;
     // 栈放内部 RAM：TLS 握手不能从 PSRAM 跑。/ Stack in internal RAM: TLS must not run from PSRAM.
-    if (xTaskCreate(ota_task, "tos_ota", 12288, NULL, 3, NULL) != pdPASS) {
+    if (xTaskCreate(task, "tos_ota", 12288, arg, 3, NULL) != pdPASS) {
+        fail(T("内存不足"));
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+esp_err_t tos_ota_check(const char* manifest_url) { return begin(manifest_url, ota_task, (void*)0); }
+
+esp_err_t tos_ota_start(const char* manifest_url) { return begin(manifest_url, ota_task, (void*)1); }
+
+esp_err_t tos_ota_install(void) {
+    if (s_state != TOS_OTA_AVAILABLE) return ESP_ERR_INVALID_STATE;
+    // 地址和哈希已经在上一次检查里存好，这里只清进度和取消。/ The URL and hash came from the last check; only progress
+    // and cancel are reset here.
+    s_done = 0;
+    s_total = s_size;
+    s_cancel = false;
+    s_error[0] = 0;
+    s_state = TOS_OTA_RUNNING;
+    if (xTaskCreate(install_task, "tos_ota", 12288, NULL, 3, NULL) != pdPASS) {
         fail(T("内存不足"));
         return ESP_ERR_NO_MEM;
     }
@@ -352,6 +409,7 @@ esp_err_t tos_ota_start(const char* manifest_url) {
 
 tos_ota_state_t tos_ota_state(void) { return s_state; }
 const char* tos_ota_version(void) { return s_version; }
+const char* tos_ota_notes(void) { return s_notes; }
 size_t tos_ota_done(void) { return s_done; }
 size_t tos_ota_total(void) { return s_total; }
 const char* tos_ota_error(void) { return s_error; }

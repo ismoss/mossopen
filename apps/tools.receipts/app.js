@@ -22,7 +22,7 @@ const CACHE_MAX = 200 * 1048576;
 const FAV_WARN = 500 * 1048576;
 const PREFETCH = 20;
 const OUT_DIR = "pictures:收据夹";
-const APK = "https://github.com/bidabrain/treaderos/releases/download/receipts-android-latest/treaderos-receipts.apk";
+const APK = "https://github.com/ismoss/mossopen/releases/download/receipts-android-latest/treaderos-receipts.apk";
 const WEEK = [N_("周日"), N_("周一"), N_("周二"), N_("周三"), N_("周四"), N_("周五"), N_("周六")];
 
 let seq = storage.get("seq", 0);

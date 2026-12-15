@@ -4,7 +4,7 @@
 
 Runs the TreaderOS host on an Android phone. The app runs the same host code as the Docker image (`host/src`, `host/panel`), so the device API, the panel and the apps are identical, and neither the devices (Read Pico, Metalio E-Ink4-Plus) nor the app packages change. Use a spare Android phone as the host when there is no NAS or always-on computer.
 
-图文教程见网页 [安卓宿主](https://bidabrain.github.io/treaderos/android.html)。/ A step-by-step guide with pictures is on the [Android host](https://bidabrain.github.io/treaderos/android.html) page.
+图文教程见网页 [安卓宿主](https://ismoss.github.io/mossopen/android.html)。/ A step-by-step guide with pictures is on the [Android host](https://ismoss.github.io/mossopen/android.html) page.
 
 ## 要求 / Requirements
 
@@ -16,7 +16,7 @@ Runs the TreaderOS host on an Android phone. The app runs the same host code as 
 1. 从 Releases 下载 `treaderos-host-android-<版本>.apk` 安装，打开后点“启动”。通知栏会常驻“TreaderOS 宿主运行中”。/ Install `treaderos-host-android-<version>.apk` from Releases, open it and tap 启动 (Start). A persistent notification shows while the host runs.
 2. 让设备和手机在同一个网络里：手机开热点让设备（小纸 Pico 或 Metalio）连上，或者手机和设备连同一个 Wi-Fi。/ Put the device and the phone on one network: turn on the phone's hotspot and join it from the device (Read Pico or Metalio), or connect both to the same Wi-Fi.
 3. 在设备“设置 › 宿主”里填 App 主界面“宿主地址”下显示的地址，点“配对”。地址每台手机、每个网络都不一样，照 App 上的填，不要抄例子（样子像 `http://192.168.43.1:8090`）；设备连手机热点就用“热点”那一条，连家里 Wi-Fi 就用“Wi-Fi”那一条。/ In the device's Settings › Host enter the address listed under 宿主地址 on the app's main screen and pair. It differs per phone and network, so copy it from the app rather than the example (it looks like `http://192.168.43.1:8090`): the 热点 (hotspot) line when the device is on the phone's hotspot, the Wi-Fi line on home Wi-Fi.
-4. 在 App 里点“打开面板”批准配对，上传应用包（从[应用商店](https://bidabrain.github.io/treaderos/store.html)下载 `.tpk`）。App 会自动登录面板；面板密码显示在主界面，电脑连同一个网络、在浏览器里打开 App 上的宿主地址加 `/panel/`（比如 `http://192.168.1.5:8090/panel/`）时要用。/ Tap 打开面板 (Open panel) to approve the pairing and upload app packages (`.tpk` from the store). The app signs in to the panel by itself; the password on the main screen is for a computer on the same network opening the app's host address plus `/panel/` (such as `http://192.168.1.5:8090/panel/`).
+4. 在 App 里点“打开面板”批准配对，上传应用包（从[应用商店](https://ismoss.github.io/mossopen/store.html)下载 `.tpk`）。App 会自动登录面板；面板密码显示在主界面，电脑连同一个网络、在浏览器里打开 App 上的宿主地址加 `/panel/`（比如 `http://192.168.1.5:8090/panel/`）时要用。/ Tap 打开面板 (Open panel) to approve the pairing and upload app packages (`.tpk` from the store). The app signs in to the panel by itself; the password on the main screen is for a computer on the same network opening the app's host address plus `/panel/` (such as `http://192.168.1.5:8090/panel/`).
 5. 点“允许后台运行”关闭电池优化。有的手机还要在系统设置里允许“自启动”“后台运行”，否则熄屏后会被停掉。手机最好插着电。/ Tap 允许后台运行 to turn off battery optimization. Some phones also need auto-start and background running allowed in system settings, or the host stops with the screen off. Keep the phone on a charger.
 
 App 的界面跟着手机的系统语言显示中文、英文、日文或韩文（其他语言显示英文，**0.1.16 起**）；面板的语言在面板右上角另选，默认也跟手机语言。/ The app's screens follow the phone's system language: Chinese, English, Japanese or Korean, and English for any other language (**from 0.1.16**). The panel has its own language picker at the top right, which also defaults to the phone's language.

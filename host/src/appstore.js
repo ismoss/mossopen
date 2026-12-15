@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { t } from "./i18n.js";
 import { PackageError, RUNTIME_VERSION, readPackage } from "./pkg.js";
 
-export const DEFAULT_SOURCE = "https://bidabrain.github.io/treaderos/";
+export const DEFAULT_SOURCE = "https://ismoss.github.io/mossopen/";
 const LIST_PATH = "store/apps.json";
 const LIST_MAX = 4 * 1024 * 1024;
 // 和面板手动上传的上限一样。/ The same limit as a manual upload in the panel.

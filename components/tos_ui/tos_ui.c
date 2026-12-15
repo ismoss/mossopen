@@ -2485,13 +2485,9 @@ tos_present_t tos_ui_scroll_by(int dy) {
         if (s_cur.boxes.v[i].page == s_page) s_cur.boxes.v[i].r.y -= d;
     draw_frame(&s_cur);
     const EpdRect body = {0, body_top(), s_w, body_bottom() - body_top()};
-    return (tos_present_t){.mode = TOS_REFRESH_DU, .area = body};
-}
-
-tos_present_t tos_ui_scroll_settle(void) {
-    if (!s_scroll) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
-    draw_frame(&s_cur);
-    return full(TOS_REFRESH_GC16);
+    // 只驱动变化的像素，滚动多少次都不会黑一下；题头与底栏在区域外，稳定。
+    // Drive changed pixels only, so any number of notches never wipes; header and bar sit outside the area.
+    return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = body};
 }
 
 static bool hit(EpdRect r, int x, int y) {

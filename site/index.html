@@ -209,7 +209,7 @@ h2{font:clamp(38px,5vw,68px)/1 var(--serif);letter-spacing:-.055em;font-weight:5
     <a href="#flash"><span lang="zh">在线刷机</span><span lang="en">Flash</span></a>
     <a href="#host"><span lang="zh">宿主</span><span lang="en">Host</span></a>
     <button class="lang" id="langBtn" type="button">EN</button>
-    <a class="nav-cta" href="https://github.com/bidabrain/treaderos" target="_blank" rel="noreferrer">GitHub ↗</a>
+    <a class="nav-cta" href="https://github.com/ismoss/mossopen" target="_blank" rel="noreferrer">GitHub ↗</a>
   </nav>
   <button class="menu-btn" id="menuBtn" aria-label="Menu">Menu +</button>
 </header>
@@ -225,7 +225,7 @@ h2{font:clamp(38px,5vw,68px)/1 var(--serif);letter-spacing:-.055em;font-weight:5
     <p class="hero-note" lang="en">The online apps (Tomato, WeRead, Xiaohongshu, Weibo, X, WEBTOON, Hupu) need a host to go online for the device: with a NAS or server, one Docker deploy (<a class="guide-link" href="host.html">NAS guide</a>); <b>without one, a single app turns an Android phone into the host</b> (<a class="guide-link" href="android.html">Android guide</a>). Local books and comics need none.</p>
     <div class="actions">
       <a class="btn primary" href="#flash"><span lang="zh">在线刷机</span><span lang="en">Flash in your browser</span> <span>↓</span></a>
-      <a class="btn secondary" href="https://github.com/bidabrain/treaderos" target="_blank" rel="noreferrer"><span lang="zh">查看源码</span><span lang="en">Explore the source</span> <span>↗</span></a>
+      <a class="btn secondary" href="https://github.com/ismoss/mossopen" target="_blank" rel="noreferrer"><span lang="zh">查看源码</span><span lang="en">Explore the source</span> <span>↗</span></a>
     </div>
     <div class="meta-line"><span>READ PICO · METALIO E-INK4-PLUS</span><span>684 × 1216 E-PAPER</span><span id="verLine">LATEST BUILD</span></div>
   </div>
@@ -306,7 +306,7 @@ h2{font:clamp(38px,5vw,68px)/1 var(--serif);letter-spacing:-.055em;font-weight:5
       </ol>
       <div class="actions">
         <a class="btn primary" href="store.html"><span lang="zh">打开应用商店</span><span lang="en">Open the app store</span> <span>→</span></a>
-        <a class="btn secondary" href="https://github.com/bidabrain/treaderos/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer"><span lang="zh">提交你的应用</span><span lang="en">Contribute an app</span> <span>↗</span></a>
+        <a class="btn secondary" href="https://github.com/ismoss/mossopen/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer"><span lang="zh">提交你的应用</span><span lang="en">Contribute an app</span> <span>↗</span></a>
       </div>
     </div>
     <a class="icon-wall" href="store.html" aria-label="App store">
@@ -357,7 +357,7 @@ h2{font:clamp(38px,5vw,68px)/1 var(--serif);letter-spacing:-.055em;font-weight:5
     <h2>Build an app.<br>Not another firmware.</h2>
     <p lang="zh">用 JavaScript 写应用：设备端描述界面，需要联网的部分写在宿主端。打包、上传、同步，不用重刷固件。从官方应用开始改起最快。</p>
     <p lang="en">Write apps in JavaScript: describe the UI on the device and put the online work on the host. Pack, upload and sync without reflashing. Starting from an official app is quickest.</p>
-    <div class="terminal"><div class="comment"># Get TreaderOS</div><div><span class="prompt">$</span> git clone https://github.com/bidabrain/treaderos</div><div><span class="prompt">$</span> cd treaderos</div><div class="comment"># Copy an example, make it yours, pack it</div><div><span class="prompt">$</span> cp -r apps/library.todo community/yourname.app</div><div><span class="prompt">$</span> python tools/tpk.py pack community/yourname.app</div></div>
+    <div class="terminal"><div class="comment"># Get TreaderOS</div><div><span class="prompt">$</span> git clone https://github.com/ismoss/mossopen</div><div><span class="prompt">$</span> cd mossopen</div><div class="comment"># Copy an example, make it yours, pack it</div><div><span class="prompt">$</span> cp -r apps/library.todo community/yourname.app</div><div><span class="prompt">$</span> python tools/tpk.py pack community/yourname.app</div></div>
     <div class="vibe">
       <div class="vibe-head"><div><b lang="zh">零基础？让 AI 帮你写</b><b lang="en">New to code? Let AI write it</b><br><span lang="zh">把下面这段复制给 ChatGPT、Claude 等 AI，改掉【】里的两行</span><span lang="en">Copy this to ChatGPT, Claude or another AI and fill in the two [ ] lines</span></div><button class="btn secondary copy" id="vibeCopy"><span lang="zh">复制提示词</span><span lang="en">Copy prompt</span></button></div>
       <pre lang="zh" id="vibeZh">你是 TreaderOS 应用开发助手。TreaderOS 是跑在小纸 Pico（4.7 寸、16 级灰度墨水屏）上的嵌入式开放应用系统，应用用 JavaScript 写，不用编译。我没有编程基础，请一步一步带我做出一个能在设备上运行的应用。
@@ -366,8 +366,8 @@ h2{font:clamp(38px,5vw,68px)/1 var(--serif);letter-spacing:-.055em;font-weight:5
 需不需要联网：【不需要 / 需要，要从哪个网站取什么内容】
 
 请按这个流程做：
-1. 先读开发指南 https://raw.githubusercontent.com/bidabrain/treaderos/main/docs/APP_GUIDE.md ，只用里面写到的积木和接口，不要自己编造。
-2. 参考最接近的官方应用 https://github.com/bidabrain/treaderos/tree/main/apps ：纯本地的看 library.todo，要联网的看 hupu.bbs 或 weibo.posts。
+1. 先读开发指南 https://raw.githubusercontent.com/ismoss/mossopen/main/docs/APP_GUIDE.md ，只用里面写到的积木和接口，不要自己编造。
+2. 参考最接近的官方应用 https://github.com/ismoss/mossopen/tree/main/apps ：纯本地的看 library.todo，要联网的看 hupu.bbs 或 weibo.posts。
 3. 有不清楚的地方先问我，最多问 3 个问题，然后开始写。
 4. 给我一个完整的应用文件夹 community/我的名字.应用名/，里面有 manifest.json 和 app.js；要联网时再加 server.js（它跑在我自己的宿主上，只能访问 manifest 里 server.hosts 列出的网站，请求要少、要慢）。每个文件都给完整内容，不要只给片段。
 5. 照墨水屏的习惯设计：不用动画、不频繁刷新；按钮用普通按钮；小数据存 storage，缓存用打包缓存并设上限，不要建一堆小文件。
@@ -378,14 +378,14 @@ The app I want: [one or two sentences, e.g. log how long I read each day and sho
 Does it need the internet: [no / yes, fetching what from which website]
 
 Please work like this:
-1. First read the app guide https://raw.githubusercontent.com/bidabrain/treaderos/main/docs/APP_GUIDE.md and use only the blocks and APIs it describes; do not invent any.
-2. Follow the closest official app in https://github.com/bidabrain/treaderos/tree/main/apps : library.todo for local-only apps, hupu.bbs or weibo.posts for online ones.
+1. First read the app guide https://raw.githubusercontent.com/ismoss/mossopen/main/docs/APP_GUIDE.md and use only the blocks and APIs it describes; do not invent any.
+2. Follow the closest official app in https://github.com/ismoss/mossopen/tree/main/apps : library.todo for local-only apps, hupu.bbs or weibo.posts for online ones.
 3. Ask me about anything unclear first, at most 3 questions, then start writing.
 4. Give me a complete app folder community/myname.appname/ with manifest.json and app.js; add server.js only if it needs the internet (it runs on my own host, may reach only the sites listed in server.hosts in the manifest, and should make few, slow requests). Give every file in full, not fragments.
 5. Design for e-ink: no animation or frequent redraws; plain buttons; small data in storage, caches in a pack cache with a limit, never many small files.
 6. Finally tell me how to check it (python tools/check_apps.py), pack it (python tools/tpk.py pack community/...) and install it (upload the .tpk in the host panel, or copy it into Apps/.inbox/ on the TF card).</pre>
     </div>
-    <div class="actions"><a class="btn primary" href="https://github.com/bidabrain/treaderos/blob/main/docs/APP_GUIDE.md" target="_blank" rel="noreferrer"><span lang="zh">应用开发指南</span><span lang="en">App guide</span> ↗</a><a class="btn secondary" href="https://github.com/bidabrain/treaderos/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer"><span lang="zh">提交应用</span><span lang="en">Contribute</span> ↗</a></div>
+    <div class="actions"><a class="btn primary" href="https://github.com/ismoss/mossopen/blob/main/docs/APP_GUIDE.md" target="_blank" rel="noreferrer"><span lang="zh">应用开发指南</span><span lang="en">App guide</span> ↗</a><a class="btn secondary" href="https://github.com/ismoss/mossopen/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer"><span lang="zh">提交应用</span><span lang="en">Contribute</span> ↗</a></div>
   </div>
 </section>
 
@@ -413,9 +413,9 @@ Please work like this:
       <p class="first only-metalio" lang="zh"><b>第一次刷 TreaderOS：</b>先点第 4 步的“先备份整片”留一份原厂固件（只有它能恢复原厂）。然后用全量包，选“完整安装”并勾选“擦除设备”：会从 0x0 写入整个全量包，清掉原厂留下的设置，但不会整片擦除。以后升级只用升级包。</p>
       <p class="first only-metalio" lang="en"><b>First time flashing TreaderOS:</b> first use Back up first in step 4 to keep the stock firmware (the only way back to it). Then use the full image, choose Full install and tick Erase the device: the whole full image is written from 0x0, clearing the stock settings, without erasing the whole chip. Later upgrades use the upgrade file only.</p>
       <div class="dl" id="dl">
-        <a class="main" data-kind="full" href="https://github.com/bidabrain/treaderos/releases/tag/treaderos-latest"><span lang="zh">全量包</span><span lang="en">Full image</span><small>-full.bin</small></a>
-        <a data-kind="upgrade" href="https://github.com/bidabrain/treaderos/releases/tag/treaderos-latest"><span lang="zh">升级包</span><span lang="en">Upgrade</span><small>-upgrade.bin</small></a>
-        <a data-kind="apps" href="https://github.com/bidabrain/treaderos/releases/tag/treaderos-latest"><span lang="zh">官方应用包</span><span lang="en">Official apps</span><small>-apps.zip</small></a>
+        <a class="main" data-kind="full" href="https://github.com/ismoss/mossopen/releases/tag/treaderos-latest"><span lang="zh">全量包</span><span lang="en">Full image</span><small>-full.bin</small></a>
+        <a data-kind="upgrade" href="https://github.com/ismoss/mossopen/releases/tag/treaderos-latest"><span lang="zh">升级包</span><span lang="en">Upgrade</span><small>-upgrade.bin</small></a>
+        <a data-kind="apps" href="https://github.com/ismoss/mossopen/releases/tag/treaderos-latest"><span lang="zh">官方应用包</span><span lang="en">Official apps</span><small>-apps.zip</small></a>
       </div>
       <p class="note" lang="zh">字体和拼音词库都内置在固件里，卡上要的文件夹开机自动建。想用自己的字体：把 .ttf 放进 TF 卡的 fonts 文件夹，在“设置 › 显示 › 字体”里选。</p>
       <p class="note" lang="en">The font and pinyin lexicon are built into the firmware, and the card folders are created at boot. To use your own font, put a .ttf in the fonts folder on the TF card and pick it in Settings › Display › Font.</p>
@@ -461,14 +461,14 @@ Please work like this:
     <p class="sub" lang="zh">两种设备通用 · 下载前看看改了什么</p>
     <p class="sub" lang="en">Same for both devices · written in Chinese</p>
     <div id="changesBody"><p class="note" lang="zh">正在读取…</p><p class="note" lang="en">Loading…</p></div>
-    <a class="more" href="https://github.com/bidabrain/treaderos/blob/main/docs/CHANGELOG.md" target="_blank" rel="noreferrer"><span lang="zh">完整更新记录 ↗</span><span lang="en">Full changelog ↗</span></a>
+    <a class="more" href="https://github.com/ismoss/mossopen/blob/main/docs/CHANGELOG.md" target="_blank" rel="noreferrer"><span lang="zh">完整更新记录 ↗</span><span lang="en">Full changelog ↗</span></a>
   </aside>
   </div>
 </section>
 </main>
 
 <footer class="footer">
-  <div class="footer-top"><a class="footer-brand" href="#">TreaderOS<span style="color:#73845c">.</span></a><div class="footer-links"><a href="#idea">Philosophy</a><a href="store.html">App store</a><a href="#flash">Flash</a><a href="https://github.com/bidabrain/treaderos/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Docs ↗</a><a href="https://github.com/bidabrain/treaderos" target="_blank" rel="noreferrer">GitHub ↗</a></div></div>
+  <div class="footer-top"><a class="footer-brand" href="#">TreaderOS<span style="color:#73845c">.</span></a><div class="footer-links"><a href="#idea">Philosophy</a><a href="store.html">App store</a><a href="#flash">Flash</a><a href="https://github.com/ismoss/mossopen/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Docs ↗</a><a href="https://github.com/ismoss/mossopen" target="_blank" rel="noreferrer">GitHub ↗</a></div></div>
   <div class="footer-bottom"><span>OPEN SOURCE FIRMWARE FOR READ PICO AND METALIO E-INK4-PLUS · APACHE-2.0</span><span lang="zh">刷写由 Espressif esptool-js 完成</span><span lang="en">FLASHING BY ESPRESSIF ESPTOOL-JS</span></div>
 </footer>
 </div>
@@ -548,7 +548,7 @@ function showLinks() {
     const kind = a.dataset.kind;
     const f = release && release.assets.find((x) => kind === "full" || kind === "upgrade"
       ? dev().files.test(x.name) && x.name.endsWith("-" + kind + ".bin") : x.name.endsWith("-" + kind + ".zip"));
-    a.href = f ? f.browser_download_url : "https://github.com/bidabrain/treaderos/releases/tag/treaderos-latest";
+    a.href = f ? f.browser_download_url : "https://github.com/ismoss/mossopen/releases/tag/treaderos-latest";
     a.querySelector("small").textContent = f ? f.name : kind === "full" || kind === "upgrade" ? "-" + kind + ".bin" : "-" + kind + ".zip";
   });
 }
@@ -565,7 +565,7 @@ try { savedDev = localStorage.getItem("tos-device"); } catch {}
 setDevice(savedDev || "pico");
 
 /* ---- 最新构建 / Latest build ---- */
-fetch("https://api.github.com/repos/bidabrain/treaderos/releases/tags/treaderos-latest")
+fetch("https://api.github.com/repos/ismoss/mossopen/releases/tags/treaderos-latest")
   .then((r) => (r.ok ? r.json() : null))
   .then((rel) => {
     if (!rel) return;
@@ -616,7 +616,7 @@ async function loadChanges() {
     return showChanges(parseChanges(await r.text()));
   } catch {}
   try {
-    const rel = release || (await (await fetch("https://api.github.com/repos/bidabrain/treaderos/releases/tags/treaderos-latest")).json());
+    const rel = release || (await (await fetch("https://api.github.com/repos/ismoss/mossopen/releases/tags/treaderos-latest")).json());
     const body = String(rel.body || "");
     const m = /<!-- changelog -->([\s\S]*?)<!-- \/changelog -->/.exec(body);
     showChanges(parseChanges(m ? m[1] : ""));

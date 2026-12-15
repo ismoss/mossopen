@@ -17,7 +17,7 @@ online apps: Tomato, WeRead, Xiaohongshu, Weibo, X and WEBTOON).
 
 ## 1. 下载 / Download
 
-到 [Releases](https://github.com/bidabrain/treaderos/releases) 下载“最新构建”（`treaderos-latest`）或某个版本：
+到 [Releases](https://github.com/ismoss/mossopen/releases) 下载“最新构建”（`treaderos-latest`）或某个版本：
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
@@ -33,16 +33,17 @@ online apps: Tomato, WeRead, Xiaohongshu, Weibo, X and WEBTOON).
 
 Connect over USB-C and **keep the screen awake** (USB is off in deep sleep).
 
-有没有新固件可以在设备上查：设置 › 版本 › 检查更新（要连着 Wi-Fi）。有新版会列出更新内容和网页刷机的二维码，用升级包刷，设置和数据都保留。每版的变化见 [CHANGELOG.md](CHANGELOG.md)。
+有没有新固件可以在设备上查：设置 › 系统 › 系统更新（要连着 Wi-Fi）。点「检查更新」先看有没有新的，有的话会把版本号和更新内容列出来，点「立即更新」才下载，装好可以选重启或关机；设置和数据都保留。同一页也有网页刷机的二维码。每版的变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-To see whether newer firmware exists, open Settings › Version › Check for updates on the device (Wi-Fi needed); it
-lists the changes and a QR code for the web flasher. Use the upgrade to keep settings and data. See
-[CHANGELOG.md](CHANGELOG.md) for each version.
+To see whether newer firmware exists, open Settings › System › System update on the device (Wi-Fi needed). “Check for
+updates” tells you whether there is one; a newer version shows its number and notes, and the download starts on “Update
+now”. Afterwards you choose restart or power off, with settings and data kept. The same page carries the web flasher QR
+code. See [CHANGELOG.md](CHANGELOG.md) for each version.
 
 ### 网页刷机（推荐）/ In the browser (recommended)
 
-用电脑上的 Chrome 或 Edge 打开 [项目主页](https://bidabrain.github.io/treaderos/#flash)，先选设备，拖入下载的固件，选一种方式：
-/ Open the [project page](https://bidabrain.github.io/treaderos/#flash) in desktop Chrome or Edge, pick the device, drop
+用电脑上的 Chrome 或 Edge 打开 [项目主页](https://ismoss.github.io/mossopen/#flash)，先选设备，拖入下载的固件，选一种方式：
+/ Open the [project page](https://ismoss.github.io/mossopen/#flash) in desktop Chrome or Edge, pick the device, drop
 the firmware and choose a mode:
 
 | 方式 / Mode | 写什么 / Writes | 设置 / Settings | 用全量包还是升级包 / File |
@@ -123,7 +124,7 @@ the settings. Never mix the two devices' files.
 ## 3. TF 卡 / TF card
 
 插一张 FAT32 格式的 TF 卡就行，不用先拷文件：中文字体、拼音词库都内置在固件里，卡上要的文件夹（`fonts/`、
-`pictures/`、`Apps/` 等）开机自动建。书架、漫画、图库、待办、文件管理这些应用在[应用商店](https://bidabrain.github.io/treaderos/store.html)
+`pictures/`、`Apps/` 等）开机自动建。书架、漫画、图库、待办、文件管理这些应用在[应用商店](https://ismoss.github.io/mossopen/store.html)
 或宿主面板里装。
 
 想用自己的字体：把 `.ttf` 放进卡上的 `fonts/` 文件夹，在“设置 › 显示 › 字体”里选，重启后生效（固件 0.0.35 起；更早
@@ -131,7 +132,7 @@ the settings. Never mix the two devices' files.
 
 Any FAT32 TF card will do, with nothing to copy first: the font and pinyin lexicon are built into the firmware, and
 the folders the card needs (`fonts/`, `pictures/`, `Apps/` and so on) are created at boot. Install Books, Comics,
-Gallery, To-do, Files and the rest from the [app store](https://bidabrain.github.io/treaderos/store.html) or the host
+Gallery, To-do, Files and the rest from the [app store](https://ismoss.github.io/mossopen/store.html) or the host
 panel.
 
 To use your own font, put a `.ttf` in `fonts/` on the card and pick it in Settings › Display › Font; it applies after

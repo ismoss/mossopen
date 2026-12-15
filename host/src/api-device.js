@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Treader contributors
 // SPDX-License-Identifier: Apache-2.0
-// 设备接口 /v1（见 docs/DESIGN.md §11.1）。除配对外都要 Authorization: Bearer <设备令牌>。
-// Device API /v1 (see docs/DESIGN.md §11.1). Everything except pairing needs Authorization: Bearer <device token>.
+// 设备接口 /v1（见设计文档 §11.1）。除配对外都要 Authorization: Bearer <设备令牌>。
+// Device API /v1 (see the design document §11.1). Everything except pairing needs Authorization: Bearer <device token>.
 
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -12,7 +12,7 @@ services:
   host:
     # GitHub 自动构建的镜像；想在本机自己构建，把这一行换成 build: . / The image built by GitHub; to build locally,
     # replace this line with build: .
-    image: ghcr.io/bidabrain/treaderos-host:latest
+    image: ghcr.io/ismoss/treaderos-host:latest
     container_name: treaderos-host
     restart: unless-stopped
     environment:

@@ -510,7 +510,7 @@ function browserWin(ctx, lt) {
   ctx.fillStyle = "#e7e8e1"; rr(ctx, x, y, w, 56, 14); ctx.fill(); ctx.fillRect(x, y + 40, w, 16);
   ["#d9786a", "#e3b04f", "#8fb06a"].forEach((c, i) => { ctx.beginPath(); ctx.arc(x + 30 + i * 24, y + 28, 7, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); });
   rr(ctx, x + 120, y + 12, w - 150, 32, 16); ctx.fillStyle = C.white; ctx.fill();
-  ctx.font = `18px ${MONO}`; ctx.fillStyle = C.muted; ctx.fillText("bidabrain.github.io/treaderos/#flash", x + 140, y + 34);
+  ctx.font = `18px ${MONO}`; ctx.fillStyle = C.muted; ctx.fillText("ismoss.github.io/mossopen/#flash", x + 140, y + 34);
   ctx.font = `16px ${MONO}`; ctx.letterSpacing = "2px"; ctx.fillText("FLASH · 选择设备", x + 50, y + 110); ctx.letterSpacing = "0px";
   [["小纸 Pico", true], ["Metalio E-Ink4-Plus", false]].forEach(([t, on], i) => {
     ctx.font = `22px ${SANS}`; const tw = ctx.measureText(t).width + 40, bx = x + 50 + i * 190;

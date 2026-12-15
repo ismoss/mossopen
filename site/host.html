@@ -65,7 +65,7 @@ figcaption{font:12px var(--mono);color:var(--muted);margin-top:8px;letter-spacin
     <a class="hide-sm" href="index.html"><span lang="zh">首页</span><span lang="en">Home</span></a>
     <a class="hide-sm" href="index.html#flash"><span lang="zh">在线刷机</span><span lang="en">Flash</span></a>
     <a class="hide-sm" href="android.html"><span lang="zh">安卓宿主</span><span lang="en">Android host</span></a>
-    <a href="https://github.com/bidabrain/treaderos/blob/main/host/README.md" target="_blank" rel="noreferrer">README ↗</a>
+    <a href="https://github.com/ismoss/mossopen/blob/main/host/README.md" target="_blank" rel="noreferrer">README ↗</a>
     <button class="lang" id="langBtn" type="button">EN</button>
   </nav>
 </header>
@@ -116,27 +116,27 @@ figcaption{font:12px var(--mono);color:var(--muted);margin-top:8px;letter-spacin
     <p lang="zh">然后从仓库下载两个文件，放进宿主文件夹（不用命令行的话，浏览器点下面的链接下载，再用群晖 File Station 或飞牛“文件管理”上传，并在宿主文件夹里新建一个空的 <code>data</code> 文件夹）：</p>
     <p lang="en">Then download two files from the repository into the host folder (without a terminal, download them with the links below, upload them with Synology File Station or fnOS 文件管理 and make an empty <code>data</code> folder inside the host folder):</p>
     <ul>
-      <li><a href="https://raw.githubusercontent.com/bidabrain/treaderos/main/host/docker-compose.yml" target="_blank" rel="noreferrer"><code>docker-compose.yml</code></a></li>
-      <li><a href="https://raw.githubusercontent.com/bidabrain/treaderos/main/host/.env.example" target="_blank" rel="noreferrer"><code>.env.example</code></a></li>
+      <li><a href="https://raw.githubusercontent.com/ismoss/mossopen/main/host/docker-compose.yml" target="_blank" rel="noreferrer"><code>docker-compose.yml</code></a></li>
+      <li><a href="https://raw.githubusercontent.com/ismoss/mossopen/main/host/.env.example" target="_blank" rel="noreferrer"><code>.env.example</code></a></li>
     </ul>
     <p lang="zh">能用 SSH 登录 NAS 的话，也可以用命令建文件夹并下载。<b>前两行的路径先换成你自己的宿主文件夹</b>：</p>
     <p lang="en">With SSH on the NAS you can make the folder and fetch them with commands. <b>Change the path on the first two lines to your own host folder first</b>:</p>
 <pre><code># 换成你自己的宿主文件夹 / your own host folder
 mkdir -p /volume1/docker/treaderos-host
 cd /volume1/docker/treaderos-host
-curl -fsSLO https://raw.githubusercontent.com/bidabrain/treaderos/main/host/docker-compose.yml
-curl -fsSL -o .env.example https://raw.githubusercontent.com/bidabrain/treaderos/main/host/.env.example
+curl -fsSLO https://raw.githubusercontent.com/ismoss/mossopen/main/host/docker-compose.yml
+curl -fsSL -o .env.example https://raw.githubusercontent.com/ismoss/mossopen/main/host/.env.example
 mkdir data</code></pre>
-    <p class="note" lang="zh">镜像由 GitHub 自动构建，发布在 <code>ghcr.io/bidabrain/treaderos-host</code>，NAS 上直接拉，不用编译。</p>
-    <p class="note" lang="en">The image is built by GitHub and published as <code>ghcr.io/bidabrain/treaderos-host</code>; the NAS pulls it, no build needed.</p>
+    <p class="note" lang="zh">镜像由 GitHub 自动构建，发布在 <code>ghcr.io/ismoss/treaderos-host</code>，NAS 上直接拉，不用编译。</p>
+    <p class="note" lang="en">The image is built by GitHub and published as <code>ghcr.io/ismoss/treaderos-host</code>; the NAS pulls it, no build needed.</p>
     <h3 id="cn"><span lang="zh">在中国大陆</span><span lang="en">In mainland China</span></h3>
     <p lang="zh">国内直连 GitHub 拉镜像很慢，用<b>国内版</b> <a href="host/docker-compose.cn.yml" target="_blank" rel="noreferrer"><code>docker-compose.cn.yml</code></a>，<b>下载后存成 <code>docker-compose.yml</code></b>，其余步骤完全一样。它和官方版只差镜像地址：宿主通过南京大学开源镜像站拉，番茄下载器通过 dockerproxy.cool（Docker Hub 代理）拉。两个文件也可以从本站下载，不用访问 raw.githubusercontent.com：</p>
     <p lang="en">Pulling from GitHub is slow in mainland China. Use the <b>China edition</b> <a href="host/docker-compose.cn.yml" target="_blank" rel="noreferrer"><code>docker-compose.cn.yml</code></a>, <b>saved as <code>docker-compose.yml</code></b>; every other step is the same. It differs from the official file only in image addresses: the host is pulled through Nanjing University's open-source mirror and the Tomato downloader through dockerproxy.cool (a Docker Hub mirror). Both files can also be fetched from this site instead of raw.githubusercontent.com:</p>
 <pre><code># 换成你自己的宿主文件夹 / your own host folder
 mkdir -p /volume1/docker/treaderos-host
 cd /volume1/docker/treaderos-host
-curl -fsSL -o docker-compose.yml https://bidabrain.github.io/treaderos/host/docker-compose.cn.yml
-curl -fsSL -o .env.example https://bidabrain.github.io/treaderos/host/.env.example
+curl -fsSL -o docker-compose.yml https://ismoss.github.io/mossopen/host/docker-compose.cn.yml
+curl -fsSL -o .env.example https://ismoss.github.io/mossopen/host/.env.example
 mkdir data</code></pre>
     <p class="note" lang="zh">这两个都是第三方公益镜像，偶尔可能限速或打不开；拉不动时给 Docker 配上代理，再改用官方版。第一次要下载约 500 MB（大部分是浏览器和字体），以后升级通常只下载几十 MB 的更新部分。</p>
     <p class="note" lang="en">Both are third-party public mirrors and may be slow or down at times; if a pull stalls, set up a proxy for Docker and use the official file. The first pull is about 500 MB (mostly the browser and fonts); later upgrades usually fetch only a few dozen MB.</p>
@@ -238,8 +238,8 @@ docker compose up -d</code></pre>
   <div>
     <h2><span lang="zh">装应用</span><span lang="en">Install apps</span></h2>
     <ol>
-      <li lang="zh">到 <a href="https://github.com/bidabrain/treaderos/releases" target="_blank" rel="noreferrer">Releases</a> 下载最新的 <code>-apps.zip</code>，解压出一堆 <code>.tpk</code>。</li>
-      <li lang="en">Download the latest <code>-apps.zip</code> from <a href="https://github.com/bidabrain/treaderos/releases" target="_blank" rel="noreferrer">Releases</a> and unzip the <code>.tpk</code> files.</li>
+      <li lang="zh">到 <a href="https://github.com/ismoss/mossopen/releases" target="_blank" rel="noreferrer">Releases</a> 下载最新的 <code>-apps.zip</code>，解压出一堆 <code>.tpk</code>。</li>
+      <li lang="en">Download the latest <code>-apps.zip</code> from <a href="https://github.com/ismoss/mossopen/releases" target="_blank" rel="noreferrer">Releases</a> and unzip the <code>.tpk</code> files.</li>
       <li lang="zh">面板“应用”页点“选择 .tpk”，把想用的传上去。同一个应用传新版本就是升级，旧版本留最近 3 个，可以回退。</li>
       <li lang="en">On the panel's Apps tab press "选择 .tpk" and upload the ones you want. A newer version of the same app is an upgrade; the last 3 versions stay for rollback.</li>
     </ol>
@@ -388,7 +388,7 @@ docker compose up -d</code></pre>
 
 <footer class="footer">
   <span>TreaderOS · <a href="index.html"><span lang="zh">回到首页</span><span lang="en">Back home</span></a></span>
-  <a href="https://github.com/bidabrain/treaderos" target="_blank" rel="noreferrer">GitHub ↗</a>
+  <a href="https://github.com/ismoss/mossopen" target="_blank" rel="noreferrer">GitHub ↗</a>
 </footer>
 </div>
 <script>

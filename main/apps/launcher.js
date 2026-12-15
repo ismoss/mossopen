@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // 桌面：打开时先装 TF 卡 Apps/.inbox 里的新包，再把应用排成大图标网格（顺序在“设置 › 桌面排列”里改）；底栏是
 // Wi-Fi、前光开关（板子有前光才有）、应用管理（卸载）和设置。“设置”里填宿主地址、配对和同步、改显示大小、排桌面、选锁屏壁纸（卡上共享
-// 图片 pictures/ 里的）、看系统信息、重启和关机。设置存在卡上 TreaderOS/config.json，Wi-Fi 加密存在
+// 图片 pictures/ 里的）、看系统信息、检查并安装固件更新、重启和关机。设置存在卡上 TreaderOS/config.json，Wi-Fi 加密存在
 // TreaderOS/wifi.bin，桌面排列存在桌面自己的数据里。
 // Launcher: on opening it installs new packages from Apps/.inbox on the TF card, then lays the apps out as a
 // large-icon grid (ordered in Settings › desktop order); the dock holds Wi-Fi, a frontlight switch (on boards with
 // one), app management (uninstall) and Settings. "Settings" sets the host address, pairs and syncs, changes the display size, orders the desktop, picks
-// the lock wallpaper from the shared pictures/ on the card, shows system info, restarts and powers off. Settings live
-// on the card in TreaderOS/config.json, Wi-Fi encrypted in TreaderOS/wifi.bin and the order in the launcher's data.
+// the lock wallpaper from the shared pictures/ on the card, shows system info, checks for and installs firmware
+// updates, restarts and powers off. Settings live on the card in TreaderOS/config.json, Wi-Fi encrypted in
+// TreaderOS/wifi.bin and the order in the launcher's data.
 
 // 界面文字照旧写中文，用 t() 包起来：不是中文时由系统表换成当前语言（tools/i18n.py）。/ UI text stays in Chinese
 // wrapped in t(): for other languages the system table swaps it (tools/i18n.py).
@@ -361,11 +362,11 @@ const VOLUME_NAMES = [N_("低"), N_("中"), N_("高")];
 // 设置改成一整页滚动，分四组：显示 / 网络 / 阅读 / 系统。684×1216 的版面：标题栏 132+8，底栏 88+8，
 // 中间正文区 980 px（140~1120）。块高：section 60、tabs 72、row 80（带 sub 104）、toggle 88（带 sub 104）；
 // 一屏约 9 个普通块，这一页二十来个块约两屏，所以用整页滚动。进入时标题变了走 TOS_COMMIT_NAV → 整屏 GL16 一次；
-// 拖动时 tos_ui_scroll_by 只推正文区 DU；手停 tos_ui_scroll_settle 用 GC16 定稿。分页不是省电机制，只多一次全刷。
+// 一次手势只推一格（tos_ui_scroll_by 差分刷正文区，题头与底栏不动），松手不再补刷。
 // Settings is one scrolling page grouped 顯示 / 网络 / 阅读 / 系统. On 684×1216 the body is 980 px (140~1120);
 // section 60, tabs 72, row 80 (104 with sub), toggle 88 (104 with sub): about nine blocks a screen and about two
-// screens here, so it scrolls. Entering (title changes) is one full GL16 via TOS_COMMIT_NAV; dragging is DU in the
-// body only; settling is GC16. Paging is not a power-saving mechanism; it only adds one full refresh.
+// screens here, so it scrolls. Entering (title changes) is one full GL16 via TOS_COMMIT_NAV; one gesture moves one
+// notch (tos_ui_scroll_by diffs the body only, header and bar untouched) and releasing draws nothing more.
 function settingsPage() {
   const st = os.host.status();
   const info = os.info();
@@ -488,6 +489,11 @@ function settingsPage() {
     parts.push(t("触摸音{state}", { state: os.sound.touch() ? t("开") : t("关") }));
     parts.push(t("音量{level}", { level: t(VOLUME_NAMES[os.sound.volume() - 1]) }));
     body.push({ type: "row", text: t("声音"), sub: parts.join(" · "), chevron: true, onTap() { go("set_sound"); } });
+  }
+  // 升级是和睡眠、语言并列的一件系统事，不是“关于”的子项。/ Updating is a system matter of its own, not a sub-item
+  // of About.
+  if (info.firmwareUpdates !== false) {
+    body.push({ type: "row", text: t("系统更新"), sub: t("当前版本 {version}", { version: info.version }), chevron: true, onTap() { go("update"); } });
   }
   body.push({
     type: "row",
@@ -751,80 +757,6 @@ function hostPage() {
   ui.render({ title: t("宿主"), back: true, body, dialog });
 }
 
-// 显示：显示大小、正文字号、文字深浅、锁屏壁纸、桌面排列。/ Display: size, body text size, text darkness, lock
-// wallpaper and launcher order.
-function displayPage() {
-  const wp = os.wallpaper.get();
-  const body = [];
-  if (os.frontlight && os.frontlight.get().available) {
-    const fl = os.frontlight.get();
-    body.push({ type: "row", text: t("前光"), value: fl.enabled ? fl.brightness + "%" : t("关闭"), chevron: true, onTap() { go("frontlight"); } });
-  }
-  body.push({ type: "section", text: t("显示大小") });
-  body.push({
-    type: "tabs",
-    items: SCALE_NAMES.map((s) => t(s)),
-    value: Math.max(0, SCALES.indexOf(os.display.scale())),
-    onChange(i) { os.display.setScale(SCALES[i]); draw(); },
-  });
-  if (os.display.textSize) {
-    body.push({ type: "section", text: t("正文字号") });
-    body.push({
-      type: "tabs",
-      items: TEXT_SIZE_NAMES.map((s) => t(s)),
-      value: os.display.textSize(),
-      onChange(i) { os.display.setTextSize(i); draw(); },
-    });
-    body.push({ type: "text", text: t("所有应用里的正文段落跟着变，按钮和标题不变（那些跟着显示大小）。") });
-  }
-  // 文字深浅（照 Treader）：越深次要文字越黑、正文越粗。/ Text darkness (as Treader): darker makes secondary text
-  // blacker and the body bolder.
-  body.push({ type: "section", text: t("文字深浅") });
-  body.push({
-    type: "tabs",
-    items: DEPTH_NAMES.map((s) => t(s)),
-    value: os.display.textDepth(),
-    onChange(i) { os.display.setTextDepth(i); draw(); },
-  });
-  // 文字平滑（抗锯齿）：关掉后字只有黑白，翻页不留灰边残影，字边有锯齿。/ Text smoothing (antialiasing): off leaves
-  // text black and white, so page turns leave no gray-edge ghosting, with jagged edges.
-  const smooth = os.display.smooth();
-  body.push({
-    type: "toggle",
-    text: t("文字平滑"),
-    sub: t("字边有灰阶过渡；关掉后只有黑白，翻页残影更少"),
-    value: smooth,
-    onChange() { os.display.setSmooth(!smooth); draw(); },
-  });
-  if (os.display.fonts) {
-    const f = fontChoice();
-    body.push({ type: "row", text: t("字体"), value: f.want === "builtin" ? t("内置") : fontName(f.want), chevron: true, onTap() { go("font"); } });
-  }
-  body.push({ type: "row", text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
-  // 今日塔罗（照 Treader）：锁屏上显示今天的牌，按日期每天一张。/ Daily tarot (after Treader): the lock screen shows
-  // today's card, one a day by date.
-  const tarot = os.display.tarot();
-  body.push({
-    type: "toggle",
-    text: t("今日塔罗"),
-    sub: t("锁屏上显示今天的塔罗牌，每天一张"),
-    value: tarot,
-    onChange() { os.display.setTarot(!tarot); draw(); },
-  });
-  // 桌面顶上的今日塔罗横条，和锁屏同一张牌，开关存在桌面自己的数据里。/ The daily tarot strip at the top of the
-  // launcher, the same card as the lock screen; the switch lives in the launcher's own data.
-  const homeTarot = storage.get("homeTarot", true);
-  body.push({
-    type: "toggle",
-    text: t("桌面今日塔罗"),
-    sub: t("桌面顶上显示今天的牌，和锁屏同一张"),
-    value: homeTarot,
-    onChange() { storage.set("homeTarot", !homeTarot); draw(); },
-  });
-  body.push({ type: "row", text: t("桌面排列"), value: t("{n} 个应用", { n: orderedApps().length }), chevron: true, onTap() { go("order"); } });
-  ui.render({ title: t("显示"), back: true, body });
-}
-
 // 声音：应用提示音（os.sound 的总开关）、触摸音（全局，系统放）、音量三档。打开开关或换音量时响一声试听。
 // Sound: app sounds (the os.sound master switch), the touch click (global, played by the system) and three volume
 // levels. Switching on or changing the volume gives a short preview beep.
@@ -868,7 +800,7 @@ function soundPage() {
 // light-sleeps, deep-sleeps or powers off; lift to wake.
 function frontlightPage() {
   const fl = os.frontlight.get();
-  if (!fl.available) { go("set_display"); return; }
+  if (!fl.available) { go("settings"); return; }
   const levels = [0, 10, 25, 50, 75, 100];
   const warmth = [0, 25, 50, 75, 100];
   // 自定义百分比选最近档，行文字仍显示实际值。/ Select the closest preset while the row shows the actual percentage.
@@ -1015,13 +947,13 @@ function tsetPage() {
   ui.render({ title: t("手动设置时间"), back: true, body });
 }
 
-// 关于：版本（检查更新）、字体、拼音词库，重启和关机。/ About: version (update check), font, pinyin lexicon, restart
-// and power off.
+// 关于：版本、字体、拼音词库，重启和关机。升级不在这里，它是设置里独立的一行。/ About: version, font, pinyin lexicon,
+// restart and power off. Updating is not here; it is a row of its own in Settings.
 function aboutPage() {
   const info = os.info();
   const body = [];
   if (info.device) body.push({ type: "row", text: t("设备"), value: info.device });
-  body.push({ type: "row", text: t("版本"), value: info.version, chevron: true, onTap() { go("update"); } });
+  body.push({ type: "row", text: t("版本"), value: info.version });
   body.push({ type: "row", text: t("字体"), value: info.font || t("内置") });
   body.push({ type: "row", text: t("拼音词库"), value: t("内置") });
   body.push({ type: "text", text: t("换 TF 卡或拷完应用后，关机或重启再开。") });
@@ -1041,7 +973,8 @@ function aboutPage() {
 // 留着应付没 Wi-Fi 和救砖。/ Online updates: read the manifest, compare versions, write the spare partition and switch
 // only after verification; a build that fails to start rolls back on the next boot. The web flasher stays for the
 // offline and recovery cases.
-const FLASH_URL = "https://bidabrain.github.io/treaderos/#flash";
+// 本仓库自己的网页刷机页（GitHub Pages 从 site/ 出）。/ This repository's own flasher page (Pages serves site/).
+const FLASH_URL = "https://ismoss.github.io/mossopen/#flash";
 let otaTimer = 0;           // 轮询安装进度 / Polls the install progress
 let ota = null;             // 最近一次 os.firmware.status() / The last os.firmware.status()
 let otaShownStep = -1;      // Progress step (5% each) already painted
@@ -1065,10 +998,27 @@ function otaPoll() {
   if (ota.state !== "checking" && ota.state !== "running") otaStop();
 }
 
+// 只问清单，不动下载槽。/ Ask the manifest only; the update slot is untouched.
+function otaCheck() {
+  ota = null;
+  try {
+    os.firmware.check();
+  } catch (e) {
+    otaStop();
+    ota = { state: "failed", error: e.message, done: 0, total: 0 };
+    if (page === "update") draw();
+    return;
+  }
+  otaStop();
+  otaTimer = setInterval(otaPoll, 800);
+  otaPoll();
+}
+
+// 装检查到的那一版：到这一步才开始下载。/ Install the version the check found; the download starts here.
 function otaInstall() {
   ota = null;
   try {
-    os.firmware.install();
+    os.firmware.apply();
   } catch (e) {
     otaStop();
     ota = { state: "failed", error: e.message, done: 0, total: 0 };
@@ -1098,6 +1048,14 @@ function updatePage() {
   if (st.source === "backup") body.push({ type: "text", text: t("主清单没读到，这次用的是备用源。") });
   if (st.state === "checking") {
     body.push({ type: "text", text: t("正在读更新清单…") });
+  } else if (st.state === "available") {
+    // 查到了新版本：先把版本和更新内容摆出来，点「立即更新」才下载。/ Found one: show the version and its notes
+    // first; the download starts on 「立即更新」.
+    body.push({ type: "row", text: t("最新版本"), value: st.version || "" });
+    body.push({ type: "section", text: t("更新内容") });
+    body.push({ type: "text", text: st.notes || t("（没有写更新内容）") });
+    body.push({ type: "button", text: t("立即更新"), primary: true, onTap: otaInstall });
+    body.push({ type: "text", text: t("装好之前别关机。万一新版本起不来，下次开机会自动退回现在这版。") });
   } else if (st.state === "running") {
     const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
     body.push({ type: "section", text: t("正在下载新固件") });
@@ -1119,20 +1077,20 @@ function updatePage() {
   } else if (st.state === "upToDate") {
     body.push({ type: "row", text: t("最新版本"), value: st.version || info.version });
     body.push({ type: "text", text: t("已经是最新。") });
-    body.push({ type: "button", text: t("再查一次"), onTap: otaInstall });
+    body.push({ type: "button", text: t("再查一次"), onTap: otaCheck });
   } else if (st.state === "failed") {
     body.push({ type: "text", text: t("没装成：{error}", { error: st.error || t("原因不明") }) });
-    body.push({ type: "button", text: t("重试"), primary: true, onTap: otaInstall });
+    body.push({ type: "button", text: t("重试"), primary: true, onTap: otaCheck });
   } else if (info.firmwareUpdates === false) {
     body.push({ type: "text", text: t("此设备目前使用测试固件，尚未提供正式更新。请使用对应板型的测试安装包。") });
   } else {
-    body.push({ type: "button", text: t("检查并更新"), primary: true, onTap: otaInstall });
-    body.push({ type: "text", text: t("连上 Wi-Fi 后先比版本，新的就下到备用区、校验通过再切过去；不用连电脑。") });
+    body.push({ type: "button", text: t("检查更新"), primary: true, onTap: otaCheck });
+    body.push({ type: "text", text: t("连上 Wi-Fi 后先比版本。查到新的会先摆出更新内容，你点了才下到备用区，校验通过再切过去；不用连电脑。") });
   }
   body.push({ type: "section", text: t("手动刷机") });
   body.push({ type: "text", text: t("没 Wi-Fi，或者更新后起不来时，在电脑上打开下面的网页刷一次。") });
   body.push({ type: "qr", value: FLASH_URL, size: 260 });
-  body.push({ type: "text", text: "bidabrain.github.io/treaderos" });
+  body.push({ type: "text", text: "ismoss.github.io/mossopen" });
   ui.render({ title: t("固件更新"), back: true, body });
 }
 
@@ -1409,7 +1367,6 @@ function draw() {
   if (page === "manage") managePage();
   else if (page === "settings") settingsPage();
   else if (page === "set_host") hostPage();
-  else if (page === "set_display") displayPage();
   else if (page === "set_lang") langPage();
   else if (page === "frontlight") frontlightPage();
   else if (page === "set_sleep") sleepPage();
@@ -1442,8 +1399,7 @@ app.onBack(() => {
   else if (btHostForget) btHostForget = null;
   else if ((page === "set_bt" || page === "bt_dev") && os.bt.state().learning) { btLearning = 0; os.bt.learn(0); }
   else if (page === "bt_scan" || page === "bt_dev") { page = "set_bt"; btPick = null; }
-  else if (page === "wallpaper" || page === "font" || page === "order" || page === "frontlight") page = "settings";
-  else if (page === "update") page = "set_about";
+  else if (page === "wallpaper" || page === "font" || page === "order" || page === "frontlight" || page === "update") page = "settings";
   else if (page === "set_tz" || page === "set_tset") page = "set_time";
   else if (page.startsWith("set_")) page = "settings";
   else if (page !== "home") page = "home";

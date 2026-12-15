@@ -1823,7 +1823,7 @@ int main(int argc, char** argv) {
     settle_net();
     check("the update page stays after an offline check", find_any("检查并更新"));
     shot("launcher_update_latest");
-    check("the flashing page is offered as a QR code", tos_ui_has_text("bidabrain.github.io/treaderos/#flash"));
+    check("the flashing page is offered as a QR code", tos_ui_has_text("ismoss.github.io/mossopen/#flash"));
     g_net_answer = NULL;
     tos_js_event((tos_event_t){TOS_H_BACK, 0});
     pump();

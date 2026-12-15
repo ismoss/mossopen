@@ -66,6 +66,6 @@ for i, name in enumerate(shots):
     d.text((cx - lw / 2, y + fh + 26), labels[i], font=font(24, 500), fill=MUTED)
 
 # 底注 / Footnote
-d.text((80, H - 70), "联网应用需要自建 Docker 宿主 · bidabrain.github.io/treaderos", font=font(22, 400), fill=MUTED)
+d.text((80, H - 70), "联网应用需要自建 Docker 宿主 · ismoss.github.io/mossopen", font=font(22, 400), fill=MUTED)
 img.save(SHOW + "poster.png")
 print(img.size)

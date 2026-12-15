@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import tpk  # noqa: E402
 
-REPO = "https://github.com/bidabrain/treaderos"
+REPO = "https://github.com/ismoss/mossopen"
 ICONS = ROOT / "site" / "img" / "icons"
 PICTURE = re.compile(r"\.(png|jpe?g)$", re.I)
 

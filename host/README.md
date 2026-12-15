@@ -1,15 +1,15 @@
 # TreaderOS 应用宿主 / App host
 
-给 TreaderOS 设备装应用、跑应用服务器部分的宿主，设计见 [docs/DESIGN.md](../docs/DESIGN.md) §11。一个端口同时提供设备接口 `/v1` 和管理面板 `/panel`；依赖只有 sharp（转图）、playwright-core（共享浏览器）和 noVNC（远程画面），都打在镜像里。
+给 TreaderOS 设备装应用、跑应用服务器部分的宿主，设计见 设计文档 §11。一个端口同时提供设备接口 `/v1` 和管理面板 `/panel`；依赖只有 sharp（转图）、playwright-core（共享浏览器）和 noVNC（远程画面），都打在镜像里。
 
-The host that installs apps for TreaderOS devices and runs their server parts; design in [docs/DESIGN.md](../docs/DESIGN.md) §11. One port serves the device API `/v1` and the panel `/panel`; the only dependencies are sharp (images), playwright-core (the shared browser) and noVNC (the remote screen), all inside the image.
+The host that installs apps for TreaderOS devices and runs their server parts; design in 设计文档 §11. One port serves the device API `/v1` and the panel `/panel`; the only dependencies are sharp (images), playwright-core (the shared browser) and noVNC (the remote screen), all inside the image.
 
 ## 在 NAS 上部署 / Deploy on a NAS (x86_64 / arm64)
 
-镜像由 GitHub 自动构建，发布在 `ghcr.io/bidabrain/treaderos-host`，NAS 上直接拉，不用编译。同一个标签下有 x86_64（amd64）和
+镜像由 GitHub 自动构建，发布在 `ghcr.io/ismoss/treaderos-host`，NAS 上直接拉，不用编译。同一个标签下有 x86_64（amd64）和
 arm64 两种，Docker 自动拉和机器对应的那个（树莓派 4/5 的 64 位系统、ARM 架构的 NAS 和云服务器、苹果 M 系列电脑都是 arm64）。
 32 位 ARM 不支持。
-The image is built by GitHub and published as `ghcr.io/bidabrain/treaderos-host`; the NAS pulls it, no build needed.
+The image is built by GitHub and published as `ghcr.io/ismoss/treaderos-host`; the NAS pulls it, no build needed.
 The same tags carry x86_64 (amd64) and arm64 builds and Docker picks the one for the machine (64-bit Raspberry Pi 4/5,
 ARM NAS boxes and cloud servers, Apple silicon Macs are arm64). 32-bit ARM is not supported.
 
@@ -64,8 +64,8 @@ ARM NAS boxes and cloud servers, Apple silicon Macs are arm64). 32-bit ARM is no
 Pulling from GitHub is slow in mainland China. In step 1 use the China edition [`docker-compose.cn.yml`](docker-compose.cn.yml), **saved as `docker-compose.yml`**; every other step is the same. `tools/gen_compose_cn.py` generates it from the official file and only the image addresses differ: the host through `ghcr.nju.edu.cn` (Nanjing University's open-source mirror) and the Tomato downloader through `dockerproxy.cool` (a Docker Hub mirror). When raw.githubusercontent.com does not open, fetch both files from the site:
 
 ```bash
-curl -fsSL -o docker-compose.yml https://bidabrain.github.io/treaderos/host/docker-compose.cn.yml
-curl -fsSL -o .env.example https://bidabrain.github.io/treaderos/host/.env.example
+curl -fsSL -o docker-compose.yml https://ismoss.github.io/mossopen/host/docker-compose.cn.yml
+curl -fsSL -o .env.example https://ismoss.github.io/mossopen/host/.env.example
 ```
 
 这两个都是第三方公益镜像，偶尔可能限速或打不开；拉不动时给 Docker 配上代理，再改用官方版。第一次要下载约 500 MB（大部分是浏览器和字体），以后升级通常只下载几十 MB 的更新部分。改了官方 `docker-compose.yml` 要运行 `python tools/gen_compose_cn.py` 重新生成国内版，CI 会检查两份是否同步。
@@ -74,9 +74,9 @@ Both are third-party public mirrors and may be slow or down at times; if a pull 
 
 ## 在安卓手机上运行 / Run on an Android phone
 
-**没有 NAS 或服务器时，装一个 App 就能把安卓手机（arm64，Android 8+）变成宿主**：App 里跑的是同一份宿主代码，内置番茄下载器，手机开热点让设备连上就能用；小红书、微博、X 用手机自带的 WebView 当浏览器，登录在手机上进行，X 在手机上只能导入 Cookie 登录；没有 Python、远程画面和外网隧道。见 [android/README.md](android/README.md) 和网页教程 [安卓宿主](https://bidabrain.github.io/treaderos/android.html)。
+**没有 NAS 或服务器时，装一个 App 就能把安卓手机（arm64，Android 8+）变成宿主**：App 里跑的是同一份宿主代码，内置番茄下载器，手机开热点让设备连上就能用；小红书、微博、X 用手机自带的 WebView 当浏览器，登录在手机上进行，X 在手机上只能导入 Cookie 登录；没有 Python、远程画面和外网隧道。见 [android/README.md](android/README.md) 和网页教程 [安卓宿主](https://ismoss.github.io/mossopen/android.html)。
 
-**Without a NAS or server, one app turns an Android phone (arm64, Android 8+) into the host**: it runs the same host code with the Tomato downloader built in, and the device joins the phone's hotspot. Xiaohongshu, Weibo and X use the phone's own WebView as the browser with sign-in on the phone, and X signs in there only by importing cookies; there is no Python, remote screen or tunnel. See [android/README.md](android/README.md) and the [Android host](https://bidabrain.github.io/treaderos/android.html) guide.
+**Without a NAS or server, one app turns an Android phone (arm64, Android 8+) into the host**: it runs the same host code with the Tomato downloader built in, and the device joins the phone's hotspot. Xiaohongshu, Weibo and X use the phone's own WebView as the browser with sign-in on the phone, and X signs in there only by importing cookies; there is no Python, remote screen or tunnel. See [android/README.md](android/README.md) and the [Android host](https://ismoss.github.io/mossopen/android.html) guide.
 
 ## 外网访问（可选）/ Outside access (optional)
 
@@ -227,14 +227,14 @@ device API.
 
 ## 面板能做什么 / What the panel does
 
-- **应用**：上传 `.tpk` 安装或升级（同一个 id 的新版本就是升级，保留最近 3 个版本）；回退、停用、卸载（可选保留数据）；按 manifest 的 `settings` 声明填设置（`secret` 类型只存在宿主、不发给设备）；看每个应用的日志。 官方应用的最新安装包在 [Releases](https://github.com/bidabrain/treaderos/releases) 的 `-apps.zip` 里。
-- **应用商店**（0.4.12 起）：列出[项目网页应用商店](https://bidabrain.github.io/treaderos/store.html)里的全部应用，点“安装”直接装到宿主（会核对内容哈希，社区应用装之前先列出它的权限和会访问的域名）。右上角“检查更新”只在点的时候进行，宿主不会自己去查：宿主上装着、商店里也有（按 id）的应用，商店版本更高才更新；宿主上的版本更高（自己传的开发版）不降级，版本一样但内容不同（改过的）不覆盖，商店里没有的应用完全不动。旧版本照样保留 3 个、可以回退。装好或更新后，设备上点“从宿主同步应用”。商店地址默认是项目网页，国内打不开时可以在标签底部换成同样布局的镜像（地址下要有 `store/apps.json`），存在 `host/appstore.json`。手动上传 `.tpk` 照常可用，两条路装的应用没有区别。
+- **应用**：上传 `.tpk` 安装或升级（同一个 id 的新版本就是升级，保留最近 3 个版本）；回退、停用、卸载（可选保留数据）；按 manifest 的 `settings` 声明填设置（`secret` 类型只存在宿主、不发给设备）；看每个应用的日志。 官方应用的最新安装包在 [Releases](https://github.com/ismoss/mossopen/releases) 的 `-apps.zip` 里。
+- **应用商店**（0.4.12 起）：列出[项目网页应用商店](https://ismoss.github.io/mossopen/store.html)里的全部应用，点“安装”直接装到宿主（会核对内容哈希，社区应用装之前先列出它的权限和会访问的域名）。右上角“检查更新”只在点的时候进行，宿主不会自己去查：宿主上装着、商店里也有（按 id）的应用，商店版本更高才更新；宿主上的版本更高（自己传的开发版）不降级，版本一样但内容不同（改过的）不覆盖，商店里没有的应用完全不动。旧版本照样保留 3 个、可以回退。装好或更新后，设备上点“从宿主同步应用”。商店地址默认是项目网页，国内打不开时可以在标签底部换成同样布局的镜像（地址下要有 `store/apps.json`），存在 `host/appstore.json`。手动上传 `.tpk` 照常可用，两条路装的应用没有区别。
 - **设备**：设备发起配对后，面板里出现 6 位配对码，核对一致再批准；已配对的设备可以改名、解除配对（令牌立即失效）。
 - **日志**：宿主自己的日志和每个应用的日志。
 - **语言**（0.4.13 起）：页眉和登录框右边选中文、English、日本語、한국어，记在浏览器里（第一次按浏览器语言选）。面板文字、宿主的报错和做了翻译的应用的设置、面板页都跟着换；给设备的报错按设备的系统语言。
 
-- **Apps**: upload `.tpk` to install or upgrade (same id = upgrade, last 3 versions kept); roll back, disable, uninstall (optionally keeping data); fill settings declared in the manifest (`secret` values stay on the host); per-app logs. The latest official packages are in `-apps.zip` on [Releases](https://github.com/bidabrain/treaderos/releases).
-- **App store** (from 0.4.12): lists every app in the [project's app store](https://bidabrain.github.io/treaderos/store.html); Install puts it straight onto the host (the content hash is checked; a community app first shows its permissions and the domains it reaches). Check for updates (top right) runs only when clicked, never on its own: installed apps whose id is in the store are updated when the store's version is higher; a higher version on the host (your own build) is never downgraded, the same version with different content (your own change) is not overwritten, and apps not in the store are never touched. The last 3 versions stay for rollback. Afterwards, tap Sync apps from host on the device. The store address defaults to the project site and can be changed at the bottom of the tab to a mirror with the same layout (it must serve `store/apps.json`); it is kept in `host/appstore.json`. Manual `.tpk` uploads work as before, and apps installed either way are the same.
+- **Apps**: upload `.tpk` to install or upgrade (same id = upgrade, last 3 versions kept); roll back, disable, uninstall (optionally keeping data); fill settings declared in the manifest (`secret` values stay on the host); per-app logs. The latest official packages are in `-apps.zip` on [Releases](https://github.com/ismoss/mossopen/releases).
+- **App store** (from 0.4.12): lists every app in the [project's app store](https://ismoss.github.io/mossopen/store.html); Install puts it straight onto the host (the content hash is checked; a community app first shows its permissions and the domains it reaches). Check for updates (top right) runs only when clicked, never on its own: installed apps whose id is in the store are updated when the store's version is higher; a higher version on the host (your own build) is never downgraded, the same version with different content (your own change) is not overwritten, and apps not in the store are never touched. The last 3 versions stay for rollback. Afterwards, tap Sync apps from host on the device. The store address defaults to the project site and can be changed at the bottom of the tab to a mirror with the same layout (it must serve `store/apps.json`); it is kept in `host/appstore.json`. Manual `.tpk` uploads work as before, and apps installed either way are the same.
 - **Devices**: approve pairing requests after checking the 6-digit code; rename or unpair (the token stops working at once).
 - **Logs**: the host's own log and each app's log.
 - **Language** (from 0.4.13): pick Chinese, English, Japanese or Korean at the right of the header or the sign-in box; it is kept in the browser (first chosen from the browser language). Panel text, host errors and the settings and panel pages of translated apps follow it; errors for devices follow the device's system language.

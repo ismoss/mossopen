@@ -422,6 +422,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 当前	Current	現在	현재
 当前壁纸	Current wallpaper	現在の壁紙	현재 배경
 当前版本	Current version	現在のバージョン	현재 버전
+当前版本 {version}	Current version {version}	現在のバージョン {version}	현재 버전 {version}
 往前	Earlier	前へ	앞으로
 往后	Later	後ろへ	뒤로
 心意不一，先和自己对话。	Torn inside? Talk with yourself first.	心が揺れるなら、まず自分と向き合って。	마음이 갈팡질팡하면 먼저 나와 대화해요.
@@ -740,6 +741,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 空闲 30 秒断开，省电；需要联网时才连	Disconnects after 30 s idle to save power; connects only when needed	30 秒アイドルで切断して省電力。必要なときだけ接続します	30초 동안 사용하지 않으면 연결을 끊어 전기를 아끼고, 필요할 때만 연결합니다
 突然的变化会带来真相。	A sudden change will reveal the truth.	突然の変化が真実を明らかにします。	갑작스러운 변화가 진실을 드러내요.
 窄	Narrow	狭い	좁게
+立即更新	Update now	今すぐ更新	지금 업데이트
 竖屏	Portrait	縦向き	세로
 第 %u 节	Section %u	第%u節	%u절
 第 {n} 个 · 桌面第 {page} 页	No. {n} · Home page {page}	{n} 番目 · ホーム {page} ページ	{n}번째 · 홈 {page}페이지
@@ -751,6 +753,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 管理应用	Manage apps	アプリを管理	앱 관리
 精力分散，事情难有进展。	Scattered energy makes progress hard.	力が分散し、物事が進みにくい時。	기운이 흩어져 일이 잘 진척되지 않아요.
 系统	System	システム	시스템
+系统更新	System update	システム更新	시스템 업데이트
 紧凑	Compact	狭め	좁게
 约人吃顿饭。	Invite someone to a meal.	誰かを食事に誘いましょう。	누군가와 밥 약속을 잡아요.
 纽约	New York	ニューヨーク	뉴욕
@@ -785,6 +788,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 蓝牙连续 %u 次没能正常运行，已暂停；关掉再打开可以重试	Bluetooth failed %u times in a row and was paused. Turn it off and on to retry	Bluetoothが%u回続けて正常に動作しなかったため停止しました。オフにしてからオンにすると再試行します	Bluetooth가 %u번 연속으로 정상 작동하지 않아 일시 중지했어요. 껐다 켜면 다시 시도해요
 行距	Line spacing	行間	줄 간격
 被遥控的设备	Controlled devices	操作する機器	제어하는 기기
+装好之前别关机。万一新版本起不来，下次开机会自动退回现在这版。	Don’t power off before it finishes. If the new version fails to start, the next boot rolls back to this one.	完了まで電源を切らないでください。新しいバージョンが起動しない場合は、次回起動時にこのバージョンへ自動的に戻ります。	설치가 끝나기 전에는 전원을 끄지 마세요. 새 버전이 시작되지 않으면 다음 부팅 때 이 버전으로 자동으로 되돌아갑니다.
 装好了 {n} 个应用	Installed {n} apps	{n} 個のアプリをインストールしました	앱 {n}개를 설치했어요
 规律作息。	Keep regular hours.	規則正しい生活を。	규칙적으로 생활해요.
 解不开（%d×%d）：%s	Can't decode (%d×%d): %s	デコードできません（%d×%d）：%s	디코딩할 수 없어요 (%d×%d): %s
@@ -847,6 +851,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 这本书里没有内容	This book has no content	この本には内容がありません	이 책에 내용이 없어요
 进展慢了点，别着急。	Progress is slow. Don't worry.	進みは遅めですが、焦らずに。	진행이 조금 느려요. 조급해하지 마요.
 连 GitHub 查最新固件，要先连上 Wi-Fi。只查不装，固件请到网页上刷。	Checks GitHub for the latest firmware; needs Wi-Fi. Only checks, doesn’t install; flash firmware from the web page.	GitHub で最新ファームウェアを確認します（Wi-Fi 接続が必要）。確認のみでインストールはしません。書き込みはウェブページで行ってください。	GitHub에서 최신 펌웨어를 확인해요 (Wi-Fi 연결 필요). 확인만 하고 설치는 하지 않아요. 펌웨어는 웹페이지에서 설치하세요.
+连上 Wi-Fi 后先比版本。查到新的会先摆出更新内容，你点了才下到备用区，校验通过再切过去；不用连电脑。	Connect to Wi-Fi and it compares versions first. When it finds a newer one it shows the notes; the download starts when you tap, goes to the spare area, and switches over only after the checksum passes. No computer needed.	Wi-Fi につないでからまずバージョンを比べます。新しいものがあれば更新内容を先に表示し、タップしてから予備領域にダウンロードし、検証が通ってから切り替えます。パソコンは不要です。	Wi-Fi에 연결하면 먼저 버전을 비교합니다. 새 버전이 있으면 업데이트 내용을 먼저 보여 주고, 누르면 예비 영역에 내려받아 검증을 통과한 뒤에 전환합니다. 컴퓨터가 필요 없습니다.
 连上 Wi-Fi 后先比版本，新的就下到备用区、校验通过再切过去；不用连电脑。			
 连上了 Wi-Fi 但没拿到地址	Connected to Wi-Fi but got no IP address	Wi-Fiに接続しましたが、IPアドレスを取得できません	Wi-Fi에 연결됐지만 IP 주소를 받지 못했어요
 连不上 GitHub，稍后再试	Can't reach GitHub. Try again later	GitHubに接続できません。後でもう一度お試しください	GitHub에 연결할 수 없어요. 잠시 후 다시 시도하세요

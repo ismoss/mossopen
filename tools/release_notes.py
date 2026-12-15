@@ -30,7 +30,7 @@ def changelog():
 def main():
     ver, sha, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
-    latest = f"""main 上最新的 TreaderOS（{ver}，提交 {sha}），一有改动就自动替换。网页刷机（https://bidabrain.github.io/treaderos/#flash）先选设备，会核对文件和连上的芯片；刷机方法见 docs/INSTALL.md。
+    latest = f"""main 上最新的 TreaderOS（{ver}，提交 {sha}），一有改动就自动替换。网页刷机（https://ismoss.github.io/mossopen/#flash）先选设备，会核对文件和连上的芯片；刷机方法见 docs/INSTALL.md。
 
 **小纸 Pico（ESP32-S3）**
 - `treaderos-{ver}-full.bin`：全量包。**第一次装 TreaderOS 必须擦除设备后写全量包**（网页刷机选“完整安装”并勾“擦除设备”），TreaderOS 的分区表和其他固件不同。
@@ -43,7 +43,7 @@ def main():
 **两块板通用**
 - `treaderos-{ver}-apps.zip`：官方应用包，每个应用最新的 `.tpk`（宿主和设备用同一个包）：在宿主面板上传，或拷进 TF 卡 `Apps/.inbox/`。
 
-The latest TreaderOS on main, replaced on every change. The web flasher (https://bidabrain.github.io/treaderos/#flash)
+The latest TreaderOS on main, replaced on every change. The web flasher (https://ismoss.github.io/mossopen/#flash)
 asks for the device first and checks the file and the connected chip; see docs/INSTALL.md. Read Pico (ESP32-S3):
 `treaderos-{ver}-full.bin` (the first install must erase the device, then write the full image; TreaderOS has its own
 partition table) and `treaderos-{ver}-upgrade.bin` (at 0x10000, settings and data kept). Metalio E-Ink4-Plus

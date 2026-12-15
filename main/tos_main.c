@@ -12,8 +12,8 @@
  * keys turn pages (the left key goes back on the first page), the middle key does a full GC16 and the power key locks
  * into light sleep.
  *
- * 冻结：不初始化、不读写 NVS，也不写 PMU 里的 VCOM（见 docs/DESIGN.md §3.2）。
- * Frozen: neither initialises nor touches NVS and never writes the PMU VCOM (see docs/DESIGN.md §3.2).
+ * 冻结：不初始化、不读写 NVS，也不写 PMU 里的 VCOM（见设计文档 §3.2）。
+ * Frozen: neither initialises nor touches NVS and never writes the PMU VCOM (see the design document §3.2).
  */
 
 #include <stdio.h>
@@ -1124,18 +1124,23 @@ static void ui_run(void) {
             } else if (t.touched) {
                 uint16_t ux = t.x, uy = t.y;
                 if (!on_key_strip) map_touch_landscape(&ux, &uy);
-                const int prev_ly = ly;
                 lx = ux;
                 ly = uy;
-                if (down && !on_key_strip && tos_ui_scrollable() && abs(ly - y0) > TAP_SLOP &&
-                    abs(ly - y0) > abs(lx - x0)) {
+                // 竖直手势越过起滚阈值：这一次手势只推一格，按位移给步长，不逐像素跟手。
+                // / A vertical gesture past the start threshold pushes exactly one notch, sized by its travel; the
+                // page never follows the finger pixel by pixel.
+                const int gy = ly - y0, gx = lx - x0;
+                if (down && !on_key_strip && !scroll_drag && tos_ui_scrollable() && abs(gy) > TOS_SCROLL_START &&
+                    abs(gy) > abs(gx)) {
                     tos_present_t out;
-                    if (!scroll_drag) {
-                        tos_ui_release(false, &out);
-                        present(out);
-                        scroll_drag = true;
-                    }
-                    present(tos_ui_scroll_by(prev_ly - ly));
+                    tos_ui_release(false, &out);
+                    present(out);
+                    const int travel = abs(gy);
+                    const int step = travel < TOS_SCROLL_NOTCH_MIN ? TOS_SCROLL_NOTCH_MIN
+                                     : travel > TOS_SCROLL_NOTCH_MAX ? TOS_SCROLL_NOTCH_MAX
+                                                                     : travel;
+                    present(tos_ui_scroll_by(gy < 0 ? step : -step));
+                    scroll_drag = true;
                 }
             } else if (down) {
                 down = false;
@@ -1146,10 +1151,10 @@ static void ui_run(void) {
                     // 在 frame 上滑不翻页（frame 自己处理触摸）。/ A swipe on a frame turns no page (the frame
                     // handles its own touches).
                     if (scroll_drag) {
+                        // 这一格已经推过了，松手不再补刷。/ This gesture's notch is already on screen; nothing more.
                         scroll_drag = false;
                         tos_ui_release(false, &out);
                         present(out);
-                        present(tos_ui_scroll_settle());
                     } else if (abs(dx) > SWIPE_PX && abs(dx) > abs(dy) * 2 && !tos_ui_frame_pressed()) {
                         tos_ui_release(false, &out);
                         present(out);

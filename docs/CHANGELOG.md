@@ -1,10 +1,18 @@
 # 更新记录 / Changelog
 
-按固件版本简述对用户可见的变化与修复。设备上“设置 › 版本 › 检查更新”会显示比当前新的那几段；每段以 `## 版本号` 开头，下面每条一行，以 `- ` 开头。应用（`.tpk`）有自己的版本号，变化写在各自的提交里，不记在这里。
+按固件版本简述对用户可见的变化与修复。设备上“设置 › 系统更新”会显示比当前新的那几段；每段以 `## 版本号` 开头，下面每条一行，以 `- ` 开头。应用（`.tpk`）有自己的版本号，变化写在各自的提交里，不记在这里。
 
-Brief user-visible changes and fixes by firmware version. On the device, Settings › Version › Check for updates shows
-the sections newer than the current one; each section starts with `## <version>` and lists one change per `- ` line.
-Apps (`.tpk`) have their own versions and are not tracked here.
+Brief user-visible changes and fixes by firmware version. On the device, Settings › System update shows the sections
+newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
+have their own versions and are not tracked here.
+
+## 0.0.45
+
+- 升级分三步：先「检查更新」，查到新版本后先把版本号和更新内容摆出来，点了「立即更新」才开始下载。以前是一点就直接下。
+- 「系统更新」从「关于」里提出来，成了设置 › 系统的一行，旁边写着当前版本；「关于」里的版本号不再能点进去。
+- 设置滚动改成分格：越过一小段距离才起滚，一次滑动推进一格（约一屏六分之一），松手不追帧；只刷正文区，题头与底栏不动、不闪。
+- 删掉设置里重复的「显示」页：里面的项在设置主页都有，早就没有入口。
+- 项目改名 mossopen：应用商店、网页刷机、网页教程、在线升级都换到 ismoss.github.io/mossopen；旧地址保留一份只读的升级清单，装过旧版本的设备照样能升。
 
 ## 0.0.44
 

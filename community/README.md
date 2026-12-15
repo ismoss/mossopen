@@ -22,7 +22,7 @@ community/
 ## 要求 / Requirements
 
 - `manifest.json` 里写 `description`（`{"zh": "...", "en": "..."}`，一两句话说清做什么），可以再写 `author`。合并后
-  [应用商店](https://bidabrain.github.io/treaderos/store.html)自动收录你的应用，用它们当简介和作者；没写 `description` 自动检查不通过。
+  [应用商店](https://ismoss.github.io/mossopen/store.html)自动收录你的应用，用它们当简介和作者；没写 `description` 自动检查不通过。
 - `id` 用 `你的名字.应用名` 这种形式（小写字母、数字和 `. _ -`），不能和 `apps/`、`community/` 里已有的重复；发布后不要改。
 - 能用 `python tools/tpk.py pack community/<id>` 打包；PR 里的自动检查会跑这一步和 JS 语法检查。
 - 访问外网一律走 `server.js` 里的 `ctx.fetch`，并在 `server.hosts` 如实列出域名（见指南 4.1）。
@@ -32,7 +32,7 @@ community/
 - 界面放得下三档显示大小（正常、大、特大），按钮放底栏。
 
 - Put a `description` in `manifest.json` (`{"zh": "...", "en": "..."}`, a sentence or two on what it does), and
-  `author` if you like. Once merged, the [app store](https://bidabrain.github.io/treaderos/store.html) lists your app with them automatically; the check
+  `author` if you like. Once merged, the [app store](https://ismoss.github.io/mossopen/store.html) lists your app with them automatically; the check
   fails without a `description`.
 - Use an `id` like `yourname.appname` (lowercase letters, digits and `. _ -`), unique across `apps/` and `community/`,
   and never change it once published.
@@ -46,9 +46,9 @@ community/
 ## 安装别人的应用 / Installing an app from here
 
 宿主上的应用和设备上的应用一样能跑任意代码（见指南 4.1“它管不到的地方”）。装之前看一眼它的 `manifest.json` 和
-`server.js`，只装信得过的。合并进来的应用在[应用商店](https://bidabrain.github.io/treaderos/store.html)能直接下载 `.tpk`；在宿主面板上传，或拷进 TF
+`server.js`，只装信得过的。合并进来的应用在[应用商店](https://ismoss.github.io/mossopen/store.html)能直接下载 `.tpk`；在宿主面板上传，或拷进 TF
 卡的 `Apps/.inbox/`。
 
 Apps run real code on your host (see guide 4.1, "what it does not cover"). Read the `manifest.json` and `server.js`
 before installing, and install only what you trust. Merged apps can be downloaded as a `.tpk` from the
-[app store](https://bidabrain.github.io/treaderos/store.html); upload it in the host panel or copy it into `Apps/.inbox/` on the TF card.
+[app store](https://ismoss.github.io/mossopen/store.html); upload it in the host panel or copy it into `Apps/.inbox/` on the TF card.

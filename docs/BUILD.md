@@ -14,7 +14,7 @@
 | `host/android/` | 安卓宿主 App（同一份宿主代码跑在手机上），见 [host/android/README.md](../host/android/README.md) / The Android host app |
 | `sdcard/` | TF 卡模板 / TF card template |
 | `tools/` | 打包（`tpk.py`）、应用检查（`check_apps.py`）、渲染测试（`render/`）、字体和开机画面工具 / Packing, checks, render tests |
-| `docs/` | 设计（[DESIGN.md](DESIGN.md)）、应用开发（[APP_GUIDE.md](APP_GUIDE.md)）、安装（[INSTALL.md](INSTALL.md)）/ Docs |
+| `docs/` | 应用开发（[APP_GUIDE.md](APP_GUIDE.md)）、安装（[INSTALL.md](INSTALL.md)）/ Docs |
 
 ## 编译固件 / Build the firmware
 
@@ -87,10 +87,10 @@ python -m esptool --chip esp32s3 -p COM3 -b 460800 --before usb-reset --after no
   0x20000 build/TreaderOS.bin
 ```
 
-日常开发不必走 USB：`设置 › 关于 › 检查更新` 会从 `site/ota/update.json` 在线升级，写完自动切槽并在下次启动前校验。
+日常开发不必走 USB：`设置 › 系统 › 系统更新` 会从 `site/ota/update.json` 在线升级，写完自动切槽并在下次启动前校验。
 
-Day to day, USB is not needed: `设置 › 关于 › 检查更新` upgrades online from `site/ota/update.json`, writes the spare
-slot and switches after verification.
+Day to day, USB is not needed: `Settings › System › System update` upgrades online from `site/ota/update.json`, writes
+the spare slot and switches after verification.
 
 发布由 CI 做（`.github/workflows/firmware.yml`）：main 上固件或应用有改动就更新“最新构建”，版本号（`CMakeLists.txt` 的
 `PROJECT_VER`）第一次出现时另发一个固定版本。各个文件怎么用见 [INSTALL.md](INSTALL.md)。

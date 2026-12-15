@@ -26,7 +26,7 @@
 extern "C" {
 #endif
 
-/// 积木种类（runtime 1，见 docs/DESIGN.md §7.2）。/ Block kinds (runtime 1, see docs/DESIGN.md §7.2).
+/// 积木种类（runtime 1，见设计文档 §7.2）。/ Block kinds (runtime 1, see the design document §7.2).
 typedef enum {
     TOS_PAGE = 1,   ///< 页面：text 标题，子节点是 ACTION 和正文积木 / Page: text is the title; children are actions and body
     TOS_ACTION,     ///< 标题栏右侧的按钮 / Header button on the right
@@ -195,8 +195,8 @@ void tos_tree_keep_page(tos_tree_t* tree, const char* key);
 #define TOS_TEXT_STEP_MAX 12
 #define TOS_TEXT_LEAD_MAX 4
 void tos_tree_page_opts(tos_tree_t* tree, bool tap_turn, int text_step, int text_lead);
-/// 页面：整页滚动（不分页）。滚动位置用 tos_ui_scroll_by 改，停下用 tos_ui_scroll_settle 定稿（固件 0.0.44 起）。
-/// / Page: scroll as one page (no paging). Change the offset with tos_ui_scroll_by and settle with tos_ui_scroll_settle
+/// 页面：整页滚动（不分页）。滚动位置用 tos_ui_scroll_by 改，一次手势推一格（固件 0.0.44 起）。
+/// / Page: scroll as one page (no paging). Change the offset with tos_ui_scroll_by; one gesture moves one notch
 /// (firmware 0.0.44+).
 void tos_tree_scroll(tos_tree_t* tree);
 /// 页面第一次显示时（没有记下的页码）翻到正文第 block 块所在的页，前面的照样能往回翻（固件 0.0.36 起）。/ When the
@@ -295,11 +295,17 @@ tos_present_t tos_ui_turn(int dir);
 /// 当前页能不能整页滚动（TOS_F_SCROLL 且内容超过一屏）。/ Whether the current page scrolls (TOS_F_SCROLL and content
 /// taller than the body).
 bool tos_ui_scrollable(void);
-/// 滚动 dy 屏幕像素（正数往上推看后面的内容）；返回这次要刷的区域。/ Scroll by dy screen pixels (positive shows later
-/// content); returns what to present.
+/// 滚动 dy 屏幕像素（正数往上推看后面的内容）；差分刷正文区，题头与底栏不动。一格约一屏的六分之一。
+/// / Scroll by dy screen pixels (positive shows later content); a GL16 diff of the body, header and bar untouched.
+/// One notch is about a sixth of a screen.
 tos_present_t tos_ui_scroll_by(int dy);
-/// 滚动停下：画完当前页并整页 GC16 定稿。/ Scroll stopped: draw and settle with a whole-page GC16.
-tos_present_t tos_ui_scroll_settle(void);
+/// 一格滚动的像素数：手势越过起滚阈值后按位移给 204~450，夹在这个范围内。/ Pixels in one notch: after the start
+/// threshold the gesture's travel gives 204 to 450, clamped to this range.
+#define TOS_SCROLL_NOTCH_MIN 204
+#define TOS_SCROLL_NOTCH_MAX 450
+/// 竖直位移超过这么多才起滚（横向或更短的手势仍算点按 / 翻页）。/ Vertical travel past this starts scrolling; shorter or
+/// sideways gestures stay taps or page swipes.
+#define TOS_SCROLL_START 108
 
 /// 触摸结果。/ Touch result.
 #define TOS_H_NONE 0

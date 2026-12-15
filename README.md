@@ -18,10 +18,10 @@ everything else are apps you install, update and remove on their own**.
 | Metalio E-Ink4-Plus | ESP32-S31 | 含前光、RTC、拿起唤醒；部分项目仍在实机验收 / Frontlight, RTC, pickup wake; some hardware checks still in progress — [板型说明 / Board notes](boards/metalio-e-ink4-plus/README.md) |
 
 两种设备用同一个版本号一起发布，但固件文件各是各的，不能混刷（文件名带 `metalio-e-ink4-plus` 的是 Metalio 的）。
-[网页刷机](https://bidabrain.github.io/treaderos/#flash)先选设备，会核对文件和连上的芯片。
+[网页刷机](https://ismoss.github.io/mossopen/#flash)先选设备，会核对文件和连上的芯片。
 
 Both devices are released together under one version, but each has its own firmware files and they must not be mixed
-(Metalio's have `metalio-e-ink4-plus` in the name). The [web flasher](https://bidabrain.github.io/treaderos/#flash) asks
+(Metalio's have `metalio-e-ink4-plus` in the name). The [web flasher](https://ismoss.github.io/mossopen/#flash) asks
 for the device and checks the file and the connected chip.
 
 ## 设计理念 / Design
@@ -47,7 +47,7 @@ for the device and checks the file and the connected chip.
 - 设备只连一个宿主地址，所有联网应用都走它；宿主一个 Docker 部署在 NAS 上，**没有 NAS 或服务器也可以装一个 App，把安卓手机变成宿主**（[安卓宿主](host/android/README.md)）。
 - 重活放在宿主上，设备省内存、省电，翻页和唤醒都快。
 - 应用的界面自动适配三档显示大小，按 Treader 的风格统一。
-- 官方应用就是完整的示例，社区可以把自己的应用 PR 进来；所有应用都在[应用商店](https://bidabrain.github.io/treaderos/store.html)单独下载，合并后自动上架。
+- 官方应用就是完整的示例，社区可以把自己的应用 PR 进来；所有应用都在[应用商店](https://ismoss.github.io/mossopen/store.html)单独下载，合并后自动上架。
 
 - Install, update and remove apps like on a phone, without touching the firmware; write them in JavaScript with no
   compiling.
@@ -56,21 +56,20 @@ for the device and checks the file and the connected chip.
 - Heavy work stays on the host, so the device saves memory and power and turns pages and wakes quickly.
 - App UIs fit all three display sizes in a consistent, Treader-style look.
 - The official apps are complete examples, and anyone can contribute apps by PR; every app can be downloaded on its
-  own from the [app store](https://bidabrain.github.io/treaderos/store.html), listed automatically once merged.
+  own from the [app store](https://ismoss.github.io/mossopen/store.html), listed automatically once merged.
 
 ## 文档 / Documentation
 
 | | |
 | --- | --- |
 | 安装与刷机 / Install and flash | [docs/INSTALL.md](docs/INSTALL.md) |
-| 部署宿主（NAS / Docker）/ Deploy the host (NAS / Docker) | [host/README.md](host/README.md) · [网页教程 / guide](https://bidabrain.github.io/treaderos/host.html) |
-| 安卓手机当宿主 / An Android phone as the host | [host/android/README.md](host/android/README.md) · [网页教程 / guide](https://bidabrain.github.io/treaderos/android.html) |
+| 部署宿主（NAS / Docker）/ Deploy the host (NAS / Docker) | [host/README.md](host/README.md) · [网页教程 / guide](https://ismoss.github.io/mossopen/host.html) |
+| 安卓手机当宿主 / An Android phone as the host | [host/android/README.md](host/android/README.md) · [网页教程 / guide](https://ismoss.github.io/mossopen/android.html) |
 | TF 卡 / TF card | [sdcard/README.md](sdcard/README.md) |
 | 写应用 / Write an app | [docs/APP_GUIDE.md](docs/APP_GUIDE.md) |
-| 应用商店 / App store | [bidabrain.github.io/treaderos/store.html](https://bidabrain.github.io/treaderos/store.html) |
+| 应用商店 / App store | [ismoss.github.io/mossopen/store.html](https://ismoss.github.io/mossopen/store.html) |
 | 官方应用（示例）/ Official apps (examples) | [apps/README.md](apps/README.md) |
 | 编译与测试 / Build and test | [docs/BUILD.md](docs/BUILD.md) |
-| 系统设计 / System design | [docs/DESIGN.md](docs/DESIGN.md) |
 
 ## 投稿应用 / Contributing an app
 

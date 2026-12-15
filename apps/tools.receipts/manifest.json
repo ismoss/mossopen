@@ -39,7 +39,7 @@
     ]
   },
   "clients": {
-    "android": "https://github.com/bidabrain/treaderos/releases/download/receipts-android-latest/treaderos-receipts.apk"
+    "android": "https://github.com/ismoss/mossopen/releases/download/receipts-android-latest/treaderos-receipts.apk"
   },
   "server": {
     "hosts": [],

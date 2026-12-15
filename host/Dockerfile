@@ -21,7 +21,7 @@ COPY tsfunnel/ ./
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w" -o /out/tos-funnel .
 
 FROM node:22-slim
-LABEL org.opencontainers.image.source="https://github.com/bidabrain/treaderos"
+LABEL org.opencontainers.image.source="https://github.com/ismoss/mossopen"
 
 ENV NODE_ENV=production \
     CHROMIUM_PATH=/usr/bin/chromium \

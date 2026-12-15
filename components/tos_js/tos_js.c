@@ -3440,9 +3440,31 @@ static JSValue js_firmware_latest(JSContext* c, JSValueConst t, int argc, JSValu
     return promise_for(c, tos_net_submit_release(), PK_RELEASE, NULL);
 }
 
-// os.firmware.install(manifest?) → 按清单把新固件装进非活动槽；校验过才切槽，不重启。只有桌面能用。
+// os.firmware.check(manifest?) → 只问清单，有新版本就停在 available，不动下载槽。只有桌面能用。
+// / Ask the manifest only; a newer version stops at available without touching the update slot. Launcher only.
+static JSValue js_firmware_check(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const char* manifest = (argc > 0 && JS_IsString(argv[0])) ? JS_ToCString(c, argv[0]) : NULL;
+    const esp_err_t err = tos_ota_check(manifest);
+    if (manifest) JS_FreeCString(c, manifest);
+    if (err != ESP_OK) return JS_ThrowTypeError(c, "%s", esp_err_to_name(err));
+    return JS_TRUE;
+}
+
+// os.firmware.apply() → 装 check() 找到的那个版本；状态不是 available 时报错。只有桌面能用。
+// / Install the version check() found; anything but available is an error. Launcher only.
+static JSValue js_firmware_apply(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const esp_err_t err = tos_ota_install();
+    if (err != ESP_OK) return JS_ThrowTypeError(c, "%s", esp_err_to_name(err));
+    return JS_TRUE;
+}
+
+// os.firmware.install(manifest?) → 按清单把新固件装进非活动槽；校验过才切槽，不重启。检查到新版本就直接下，不给界面
+// 确认的机会，所以只有应用用它，界面自己走 check() + apply()。
 // / Install the new firmware named by the manifest into the inactive slot; the boot partition switches only after
-// verification and nothing restarts. Launcher only.
+// verification and nothing restarts. It downloads as soon as a newer version shows up, leaving no room for a
+// confirmation, so apps use it and the UI itself goes through check() + apply().
 static JSValue js_firmware_install(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
     const char* manifest = (argc > 0 && JS_IsString(argv[0])) ? JS_ToCString(c, argv[0]) : NULL;
@@ -3452,21 +3474,23 @@ static JSValue js_firmware_install(JSContext* c, JSValueConst t, int argc, JSVal
     return JS_TRUE;
 }
 
-// os.firmware.status() → {state, version, done, total, error}：界面轮询进度用。state 是
-// idle / checking / running / upToDate / ready / failed。
-// / state (idle / checking / running / upToDate / ready / failed), the target version, bytes received, total size and
-// the error, for the UI to poll.
+// os.firmware.status() → {state, version, notes, done, total, error, source}：界面轮询进度用。state 是
+// idle / checking / available / running / upToDate / ready / failed。
+// / state (idle / checking / available / running / upToDate / ready / failed), the target version and its notes, bytes
+// received, total size, the error and the source, for the UI to poll.
 static JSValue js_firmware_status(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     const tos_ota_state_t st = tos_ota_state();
     JSValue o = JS_NewObject(c);
     const char* name = "idle";
     if (st == TOS_OTA_CHECKING) name = "checking";
+    else if (st == TOS_OTA_AVAILABLE) name = "available";
     else if (st == TOS_OTA_RUNNING) name = "running";
     else if (st == TOS_OTA_UP_TO_DATE) name = "upToDate";
     else if (st == TOS_OTA_READY) name = "ready";
     else if (st == TOS_OTA_FAILED) name = "failed";
     put_str(c, o, "state", name);
     put_str(c, o, "version", tos_ota_version());
+    put_str(c, o, "notes", tos_ota_notes());
     JS_SetPropertyStr(c, o, "done", JS_NewFloat64(c, (double)tos_ota_done()));
     JS_SetPropertyStr(c, o, "total", JS_NewFloat64(c, (double)tos_ota_total()));
     put_str(c, o, "error", tos_ota_error());
@@ -4495,6 +4519,8 @@ static void install_api(void) {
     JS_SetPropertyStr(s_ctx, os, "wifi", wifi);
     JSValue fw = JS_NewObject(s_ctx);
     put_fn(fw, "latest", js_firmware_latest, 0);
+    put_fn(fw, "check", js_firmware_check, 1);
+    put_fn(fw, "apply", js_firmware_apply, 0);
     put_fn(fw, "install", js_firmware_install, 1);
     put_fn(fw, "status", js_firmware_status, 0);
     put_fn(fw, "abort", js_firmware_abort, 0);

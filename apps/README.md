@@ -1,11 +1,11 @@
 # 官方应用 / Official apps
 
 这里是 TreaderOS 的官方应用，也是写应用时最好的参考：每个都是完整、在真机上用着的应用。接口说明见
-[应用开发指南](../docs/APP_GUIDE.md)，想把自己的应用放进仓库见 [community/](../community/README.md)。每个应用都能在[应用商店](https://bidabrain.github.io/treaderos/store.html)单独下载 `.tpk`。
+[应用开发指南](../docs/APP_GUIDE.md)，想把自己的应用放进仓库见 [community/](../community/README.md)。每个应用都能在[应用商店](https://ismoss.github.io/mossopen/store.html)单独下载 `.tpk`。
 
 These are TreaderOS's official apps and the best references for writing your own: each is complete and in daily use
 on real devices. The API reference is the [app guide](../docs/APP_GUIDE.md); to contribute an app, see
-[community/](../community/README.md). Each app can be downloaded on its own from the [app store](https://bidabrain.github.io/treaderos/store.html).
+[community/](../community/README.md). Each app can be downloaded on its own from the [app store](https://ismoss.github.io/mossopen/store.html).
 
 ## 只在设备上跑 / Device only
 

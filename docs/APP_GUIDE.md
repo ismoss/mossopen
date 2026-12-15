@@ -1,8 +1,8 @@
 # TreaderOS 应用开发指南 / App developer guide
 
-这份文档写给想给 TreaderOS（跑在小纸 Pico / Read Pico 和 Metalio E-Ink4-Plus 上）做应用的人：从零开始，做一个应用要写什么、设备上能用哪些界面积木和接口、宿主（NAS 上的 Docker）能提供哪些能力、TF 卡和宿主上的文件放在哪、怎么读写、怎么打包安装。设计背后的理由见 [DESIGN.md](DESIGN.md)。
+这份文档写给想给 TreaderOS（跑在小纸 Pico / Read Pico 和 Metalio E-Ink4-Plus 上）做应用的人：从零开始，做一个应用要写什么、设备上能用哪些界面积木和接口、宿主（NAS 上的 Docker）能提供哪些能力、TF 卡和宿主上的文件放在哪、怎么读写、怎么打包安装。设计背后的理由在开发仓的设计文档里。
 
-This guide is for anyone building apps for TreaderOS on Read Pico and Metalio E-Ink4-Plus, from scratch: what an app consists of, the UI blocks and device APIs, what the host (Docker on a NAS) provides, where files live on the TF card and the host and how to read and write them, and how to package and install. The reasoning behind the design is in [DESIGN.md](DESIGN.md). The guide is written in Chinese; the code samples and API names read the same in any language.
+This guide is for anyone building apps for TreaderOS on Read Pico and Metalio E-Ink4-Plus, from scratch: what an app consists of, the UI blocks and device APIs, what the host (Docker on a NAS) provides, where files live on the TF card and the host and how to read and write them, and how to package and install. The reasoning behind the design lives in the design document in the development repository. The guide is written in Chinese; the code samples and API names read the same in any language.
 
 完整的例子看 [官方应用](../apps/README.md)（每个都标了适合参考哪方面）；写好了想放进仓库，见 [CONTRIBUTING.md](../CONTRIBUTING.md)。
 
@@ -109,7 +109,7 @@ apps/my.hello/
 | --- | --- |
 | `id` | 3～64 个字符，小写字母、数字和 `. _ -`；设备和宿主上唯一，**发布后不要改**（改了就是另一个应用，数据不会跟过去） |
 | `name` | 字符串或 `{"zh", "en", "ja", "ko"}`，桌面上显示的名字；按系统语言取，没有就用英文，再没有用中文（固件 0.0.28 起；老固件只认 zh、en） |
-| `description` | **必填**。字符串或 `{"zh", "en"}`，一两句话说清应用做什么（每种语言 200 字以内）；[应用商店](https://bidabrain.github.io/treaderos/store.html)用它当简介，自动检查没写就不通过。设备和宿主不读它，旧固件也不受影响 |
+| `description` | **必填**。字符串或 `{"zh", "en"}`，一两句话说清应用做什么（每种语言 200 字以内）；[应用商店](https://ismoss.github.io/mossopen/store.html)用它当简介，自动检查没写就不通过。设备和宿主不读它，旧固件也不受影响 |
 | `author` | 可选。作者名（40 字以内），应用商店里显示；社区应用建议写上 |
 | `version` | 版本号。同一个 id 内容变了就要升版本（宿主和设备按内容哈希识别，但人看版本号） |
 | `icon` | 内置图形名（见 2.3）或包里的图片路径（如 `assets/icon.png`，会裁成圆）；不写就是通用图标 |
@@ -128,7 +128,7 @@ apps/my.hello/
 
 ### 2.2.1 应用商店 / App store
 
-网页上的[应用商店](https://bidabrain.github.io/treaderos/store.html)列出 `apps/`（官方）和 `community/`（社区）里的每个应用：图标、名字、`description`、版本、权限、`server.hosts` 里的域名、要不要宿主，以及单独的 `.tpk` 下载。它由 Pages 工作流在每次推到 `main` 时用 `tools/store.py` 生成，所以官方应用改了、社区应用的 PR 合并了，商店自动更新，不用另外申请上架。本地预览：
+网页上的[应用商店](https://ismoss.github.io/mossopen/store.html)列出 `apps/`（官方）和 `community/`（社区）里的每个应用：图标、名字、`description`、版本、权限、`server.hosts` 里的域名、要不要宿主，以及单独的 `.tpk` 下载。它由 Pages 工作流在每次推到 `main` 时用 `tools/store.py` 生成，所以官方应用改了、社区应用的 PR 合并了，商店自动更新，不用另外申请上架。本地预览：
 
 ```
 python tools/store.py -o build/site/store     # 先把 site/ 拷到 build/site
@@ -138,7 +138,7 @@ python tools/store.py -o build/site/store     # 先把 site/ 拷到 build/site
 
 图标在商店里按设备上的样子显示：内置图形名用 `site/img/icons/` 里画好的图块，包里的图片转成灰阶、裁成圆。内置图标增加时，用 `TOS_ICONS=site/img/icons build/render-obj/render` 重画（先跑一遍渲染测试编好）。
 
-The web [app store](https://bidabrain.github.io/treaderos/store.html) lists every app in `apps/` (official) and `community/` (community): icon, name,
+The web [app store](https://ismoss.github.io/mossopen/store.html) lists every app in `apps/` (official) and `community/` (community): icon, name,
 `description`, version, permissions, the domains in `server.hosts`, whether it needs a host, and its own `.tpk`
 download. The Pages workflow builds it with `tools/store.py` on every push to `main`, so official changes and merged
 community pull requests show up by themselves; there is no separate listing step. `description` is required (the

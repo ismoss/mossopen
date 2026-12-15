@@ -981,7 +981,7 @@ static const char* card_why(int e, char* buf, size_t cap) {
 
 // 只读这一个固定地址：TreaderOS 的“最新构建”发布（发布说明末尾带更新记录）。/ Only this fixed address: TreaderOS's
 // latest-build release (its notes end with the changelog).
-#define RELEASE_URL "https://api.github.com/repos/bidabrain/treaderos/releases/tags/treaderos-latest"
+#define RELEASE_URL "https://api.github.com/repos/ismoss/mossopen/releases/tags/treaderos-latest"
 #define RELEASE_MAX (128 * 1024)
 
 static void run_release(const job_t* j, tos_net_result_t* r) {

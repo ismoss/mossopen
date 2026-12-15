@@ -15,7 +15,7 @@
    ```
    能打出 `.tpk`、检查通过就说明 `manifest` 没问题。最好在真机上装上用一用，三档显示大小都看一眼。
 4. 提交 PR 到 `main`，按 PR 模板勾选。自动检查会对 `apps/` 和 `community/` 里每个应用打包，检查 JS 语法和 `description`。
-5. 维护者看过代码、试过以后合并。合并后[应用商店](https://bidabrain.github.io/treaderos/store.html)自动收录你的应用（简介、权限、`.tpk` 下载），不用另外
+5. 维护者看过代码、试过以后合并。合并后[应用商店](https://ismoss.github.io/mossopen/store.html)自动收录你的应用（简介、权限、`.tpk` 下载），不用另外
    申请。之后改应用照样提 PR，记得升 `version`。
 
 1. **Fork** this repository and create a branch.
@@ -34,7 +34,7 @@
    sizes.
 4. Open a PR against `main` and fill in the template. The automatic check packs every app in `apps/` and
    `community/` and checks the JS syntax and the `description`.
-5. A maintainer reviews the code, tries it and merges. The [app store](https://bidabrain.github.io/treaderos/store.html) then lists your app (blurb,
+5. A maintainer reviews the code, tries it and merges. The [app store](https://ismoss.github.io/mossopen/store.html) then lists your app (blurb,
    permissions, `.tpk` download) by itself. Later changes come as PRs too; remember to raise `version`.
 
 ## 改系统、宿主或文档 / Changing the system, the host or the docs
