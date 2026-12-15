@@ -169,10 +169,11 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-      # 发布只在 main 上做。/ Publish only on main.
+      # 发布只在 main 上做；手动触发（workflow_dispatch）也算，推送没触发工作流时还能补发。
+      # Publish only on main, and also from a manual dispatch so a build can be published when a push did not fire the workflow.
       - name: Prepare releases
         id: rel
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -205,11 +206,11 @@ jobs:
       # between <!-- changelog --> markers: the device's update check reads only this release and shows the versions
       # newer than itself.
       - name: Release notes
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         run: python3 tools/release_notes.py "${{ steps.pkg.outputs.version }}" "${{ github.sha }}" notes
 
       - name: Publish latest build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: treaderos-latest
