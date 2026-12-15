@@ -7,7 +7,7 @@ let fwState={state:'idle'}, fwCalls=[];
 const context = vm.createContext({
   // os.t / os.lang: the firmware's translation (here Chinese, placeholders filled in).
   os:{t:(s,a)=>a?s.replace(/\{(\w+)\}/g,(m,k)=>a[k]===undefined?m:String(a[k])):s,lang:()=>'zh',install:()=>[],startPage:()=>'',apps:()=>[],info:()=>info,
-    wallpaper:{get:()=>''}, display:{scale:()=>100,textDepth:()=>0,tarot:()=>false,smooth:()=>true},
+    wallpaper:{get:()=>''}, display:{scale:()=>100,textDepth:()=>0,tarot:()=>false,smooth:()=>true,textSize:()=>1,homeFull:()=>false,lockStyle:()=>1,lockPin:()=>false,mainRefresh:()=>0,signature:()=>'',setScale:()=>{},setTextSize:()=>{},setTextDepth:()=>{},setSmooth:()=>{},setTarot:()=>{},setHomeFull:()=>{},setLockStyle:()=>{},setLockPin:()=>{},setSignature:()=>{},setMainRefresh:()=>{},panelRepair:()=>true},
     host:{status:()=>({host:'',ssid:'',paired:false,hasHost:false,wifiAlways:false})},
     frontlight:{get:()=>({...state}),set:v=>{Object.assign(state,v);return true;}},
     recents:()=>[],power:{get:()=>({idle:0,mode:0,pickup:false})},

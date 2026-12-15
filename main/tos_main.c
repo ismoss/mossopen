@@ -32,7 +32,11 @@
 #include "esp_log.h"
 #include "esp_app_desc.h"
 #include "esp_system.h"
+#if CONFIG_IDF_TARGET_ESP32S31
+#include "soc/lp_system_reg.h"
+#else
 #include "soc/rtc_cntl_reg.h"
+#endif
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -469,7 +473,11 @@ static void do_system(tos_sys_t what) {
     if (what == TOS_SYS_BOOTLOADER) {
         system_face("TreaderOS", T("正在进入 BOOT 模式…"));
         epd_poweroff();
+#if CONFIG_IDF_TARGET_ESP32S31
+        REG_WRITE(LP_SYSTEM_REG_SYS_CTRL_REG, REG_READ(LP_SYSTEM_REG_SYS_CTRL_REG) | LP_SYSTEM_REG_FORCE_DOWNLOAD_BOOT);
+#else
         REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
+#endif
         esp_restart();
     }
     system_face(T("已关机"), T("长按电源键约 1 秒开机"));
