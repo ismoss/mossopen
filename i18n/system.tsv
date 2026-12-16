@@ -44,6 +44,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 {n} / {total} 页	{n} / {total} pages	{n} / {total} ページ	{n} / {total} 페이지
 {n} 个应用	{n} apps	{n} 個のアプリ	앱 {n}개
 {n} 张	{n}	{n} 枚	{n}장
+{n} 项自定义	{n} customised	{n} 件カスタム	{n}개 사용자 지정
 {n}% 暖光	{n}% warm	暖色 {n}%	따뜻한 빛 {n}%
 {pct}%（{done} / {total} MB）。装好之前别关机。	 {pct}% ({done} / {total} MB). Do not power off before it finishes.	 {pct}%（{done} / {total} MB）。完了まで電源を切らないでください。	 {pct}%({done} / {total} MB). 완료될 때까지 전원을 끄지 마세요.
 {version} 试用中	Trying {version}	{version} 試用中	{version} 체험 중
@@ -67,6 +68,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 上一页	Previous page	前のページ	이전 페이지
 上下左右、PageUp/PageDown、空格、回车本来就能翻页，鼠标是左键下一页、右键上一页、滚轮上下翻；别的键可以在这里设。	Arrow keys, PageUp/PageDown, Space and Enter turn pages by default. With a mouse, left click is next, right click is previous, and the wheel scrolls. Set other keys here.	矢印キー、PageUp/PageDown、スペース、Enter は最初からページをめくれます。マウスは左クリックで次、右クリックで前、ホイールで前後に移動します。その他のキーはここで設定できます。	방향키, PageUp/PageDown, 스페이스, Enter로 기본적으로 페이지를 넘길 수 있어요. 마우스는 왼쪽 클릭이 다음, 오른쪽 클릭이 이전, 휠로 위아래로 넘겨요. 다른 키는 여기서 설정하세요.
 上次出错：%s	Last error: %s	前回のエラー：%s	마지막 오류: %s
+上滑	Swipe up	上スワイプ	위로 밀기
 下一章 ›	Next chapter ›	次の章 ›	다음 장 ›
 下一话 ›	Next episode ›	次の話 ›	다음 화 ›
 下一页	Next page	次のページ	다음 페이지
@@ -74,9 +76,11 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 下到的比清单说的大	 Downloaded more than the manifest says	 マニフェストより大きい	 목록보다 큽니다
 下到的比清单说的小	 Downloaded less than the manifest says	 マニフェストより小さい	 목록보다 작습니다
 下午好	Good afternoon	こんにちは	좋은 오후예요
+下滑	Swipe down	下スワイプ	아래로 밀기
 下载中途断了	 The download broke off	 ダウンロードが途中で切れました	 다운로드가 중간에 끊겼어요
 下载失败	Download failed	ダウンロードに失敗しました	다운로드에 실패했어요
 不修改 · 用路由器下发	Unchanged · from the router	変更なし · ルーターから取得	변경 없음 · 라우터 값 사용
+不操作	Do nothing	何もしない	동작 없음
 不是有效的应用包（zip 打不开）	Not a valid app package (can't open zip)	有効なアプリパッケージではありません（zipを開けません）	올바른 앱 패키지가 아니에요 (zip을 열 수 없음)
 不显示锁屏画面 · 短按电源键唤醒	No lock screen · short press the power key to wake	ロック画面なし・電源キー短押しで復帰	잠금 화면 없음 · 전원 키 짧게 눌러 깨우기
 不显示锁屏画面，短按电源键直接回到原页	No lock screen; the power button returns to the current page.	ロック画面を表示せず、電源キーですぐ元のページに戻ります	잠금 화면을 표시하지 않고 전원 키로 바로 원래 페이지로 돌아갑니다
@@ -115,6 +119,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 事情太多，顾此失彼。	Too much on your plate; things slip.	やることが多すぎて、手が回りません。	일이 너무 많아 하나를 놓쳐요.
 事情未明，别急着下结论。	Things are unclear. Don't jump to conclusions.	状況はまだ不明です。結論を急がないで。	상황이 아직 불분명해요. 섣불리 결론 내리지 마요.
 亮度	Brightness	明るさ	밝기
+仅阅读正文生效；默认 = 保持原行为	Reading text only; Default keeps the original behaviour	本文のみ有効。既定は元の動作のまま	본문에서만 적용. 기본은 원래 동작 유지
 今天就定下来。	Decide today.	今日のうちに決めましょう。	오늘 결정해요.
 今天早点休息。	Go to bed early tonight.	今日は早めに休みましょう。	오늘은 일찍 쉬어요.
 今日塔罗	Daily tarot	今日のタロット	오늘의 타로
@@ -197,6 +202,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 先理清手头的事。	Sort out what's at hand first.	まず目の前のことを整理して。	먼저 손에 든 일부터 정리해요.
 先说声谢谢。	Start by saying thank you.	まずは「ありがとう」を。	먼저 고맙다고 말해요.
 先道个歉。	Apologize first.	先に謝りましょう。	먼저 사과해요.
+全屏排不下	Does not fit full screen	全画面に収まらない	전체 화면에 들어가지 않음
 公共 DNS 默认	Public DNS (default)	公共 DNS（既定）	공용 DNS(기본)
 公平对待，结果会让人满意。	Be fair and the outcome will satisfy.	公平にふるまえば、満足のいく結果に。	공정하게 대하면 결과도 만족스러울 거예요.
 关	Off	オフ	끔
@@ -238,6 +244,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 分	Min	分	분
 分清想要和需要。	Tell wants from needs.	欲しいものと必要なものを区別しましょう。	원하는 것과 필요한 것을 구분해요.
 切不到新槽	 Could not switch to the new slot	 新しいスロットに切り替えられません	 새 슬롯으로 전환할 수 없어요
+切换全屏	Toggle full screen	全画面の切り替え	전체 화면 전환
 列一张清单。	Make a list.	リストを作りましょう。	목록을 만들어요.
 列出利弊。	List the pros and cons.	メリットとデメリットを書き出しましょう。	장단점을 적어 봐요.
 刚才安装	Just installed	インストール完了	방금 설치됨
@@ -300,6 +307,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 取消	Cancel	キャンセル	취소
 只在“锁屏时”选浅睡时有效	Only works when “When locked” is set to light sleep	「ロック時」が浅いスリープのときのみ有効	“잠금 시”가 얕은 절전일 때만 작동해요
 只差最后一步，别放弃。	Just one step left. Don't give up.	あと一歩です。あきらめないで。	마지막 한 걸음만 남았어요. 포기하지 마요.
+右滑	Swipe right	右スワイプ	오른쪽으로 밀기
 合作会让事情更好。	Working together makes things better.	協力すれば物事はうまくいきます。	함께하면 일이 더 잘돼요.
 同时打开的文件太多	Too many open files	同時に開いているファイルが多すぎます	열린 파일이 너무 많아요
 同步失败：{error}	Sync failed: {error}	同期に失敗しました：{error}	동기화 실패: {error}
@@ -444,6 +452,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 屏幕修复中…	Repairing screen…	画面修復中…	화면 복구 중…
 屏幕修复没成功	Screen repair failed	画面修復に失敗しました	화면 복구 실패
 峰值	Peak	ピーク	최고치
+左滑	Swipe left	左スワイプ	왼쪽으로 밀기
 已保存	Saved	保存済み	저장됨
 已保存“{ssid}”，下次联网先试它	Saved “{ssid}”; it will be tried first next time	「{ssid}」を保存しました。次回はこれを最初に試します	“{ssid}”을(를) 저장했어요. 다음 연결 때 먼저 시도해요
 已保存到 TF 卡	Saved to TF card	TF カードに保存しました	TF 카드에 저장했어요
@@ -552,6 +561,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 慢慢调和，一切会刚刚好。	Blend things slowly and all will be just right.	ゆっくり調和させれば、すべてがちょうどよくなります。	천천히 조화를 이루면 모든 게 딱 좋아질 거예요.
 战车	The Chariot	戦車	전차
 所有应用里的正文段落跟着变，按钮和标题不变（那些跟着显示大小）。	Body paragraphs in every app follow; buttons and titles stay (they follow the display size).	すべてのアプリの本文の段落が変わります。ボタンとタイトルは変わりません（表示サイズに従います）。	모든 앱의 본문 문단이 바뀝니다. 버튼과 제목은 그대로입니다(표시 크기를 따릅니다).
+手动全刷	Manual full refresh	手動フルリフレッシュ	수동 전체 새로 고침
 手动刷机	 Manual flashing	 手動書き込み	 수동 플래싱
 手动设置时间	Set time manually	時刻を手動設定	시간 직접 설정
 手机上传	Upload from phone	スマホからアップロード	휴대폰으로 올리기
@@ -1008,6 +1018,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 迈出一小步。	Take one small step.	小さな一歩を踏み出しましょう。	작은 한 걸음을 내디뎌요.
 迈出第一步就好。	Just take the first step.	最初の一歩を踏み出せば十分。	첫걸음만 내디디면 돼요.
 运气起伏，稳住心态。	Luck has its ups and downs. Stay steady.	運には波があります。心を落ち着けて。	운에는 기복이 있어요. 마음을 다잡아요.
+返回主页	Back to home	ホームへ戻る	홈으로 돌아가기
 还没填宿主地址	No host address yet	ホストのアドレスが未設定	호스트 주소 없음
 还没有。点下面的“搜索设备”，把遥控器调到配对状态后选它。	None yet. Tap “Search devices” below, put the remote in pairing mode, then select it.	まだありません。下の「機器を検索」をタップし、リモコンをペアリングモードにしてから選んでください。	아직 없어요. 아래 “기기 검색”을 누르고 리모컨을 페어링 모드로 바꾼 뒤 선택하세요.
 还没有书签	 No bookmarks yet	 しおりはまだありません	 아직 책갈피가 없어요
@@ -1057,6 +1068,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 选择太多，挑最实在的。	Too many options. Pick the most practical.	選択肢が多すぎます。いちばん現実的なものを。	선택지가 너무 많아요. 가장 현실적인 걸 골라요.
 选择头像	Choose an avatar	アイコンを選択	아이콘 선택
 选择字体	Choose a font	フォントを選択	글꼴 선택
+选择每个手势在阅读正文里的动作	Pick the action each gesture takes in the reading text	本文での各ジェスチャーの動作を選択	본문에서 각 제스처의 동작 선택
 选择电源菜单中“关机”的方式	Choose what “Power off” in the power menu does	電源メニューの「電源オフ」の動作を選択	전원 메뉴의 “전원 끄기” 동작 선택
 选择电源键锁屏后的画面	Choose the screen after the power key locks	電源キーでロック後の画面を選択	전원 키 잠금 후 화면 선택
 透明 PNG 书封	Transparent PNG cover	透過 PNG 表紙	투명 PNG 표지
@@ -1096,10 +1108,13 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 锁屏画面保留；深睡后短按电源键开机	Keeps the lock screen; short press the power key to start from deep sleep	ロック画面を残す・深いスリープ後は電源キー短押しで起動	잠금 화면 유지 · 깊은 절전 후 전원 키 짧게 눌러 켜기
 镜像本身不对	 The mirror itself is wrong	 ミラー自体が正しくありません	 미러 자체가 올바르지 않아요
 长久的积累带来安稳。	Long-term saving brings security.	長年の積み重ねが安定をもたらします。	오랜 축적이 안정을 가져와요.
+长按	Long press	長押し	길게 누르기
 长按电源键约 1 秒开机	Hold the power button about 1 s to turn on	電源ボタンを約1秒長押しで起動	전원 버튼을 약 1초 눌러 켜기
 长时间离线可能产生误差，建议定期重新对时。	Long offline spells can drift; syncing again now and then is a good idea.	長くオフラインだとずれることがあるので、ときどき合わせ直すのがおすすめです。	오래 오프라인이면 오차가 생길 수 있어요. 가끔 다시 맞추는 게 좋아요.
 闹钟、计时、游戏等应用发出的声音	Sounds from alarm, timer, game and other apps	アラーム、タイマー、ゲームなどのアプリの音	알람, 타이머, 게임 등 앱에서 나는 소리
 阅读	Reading	読書	독서
+阅读工具栏	Reading toolbar	読書ツールバー	읽기 도구 모음
+阅读手势	Reading gestures	読書ジェスチャー	읽기 제스처
 阅读时跳过书里的插图	Skip illustrations in books while reading	読書中は本の挿絵を飛ばします	책을 읽을 때 삽화를 건너뛰어요
 阅读票根	Reading ticket	読書チケット	독서 티켓
 阅读票根、书架拼贴、透明 PNG 书封依赖阅读器，本系统未提供。	Reading ticket, shelf collage and transparent PNG cover need the reader; not provided in this system.	読書チケット・本棚コラージュ・透過 PNG 表紙はリーダーが必要で、このシステムにはありません。	독서 티켓, 책장 콜라주, 투명 PNG 표지는 리더기가 필요하며 이 시스템에는 없습니다.
@@ -1129,6 +1144,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 鲜明	Vivid	はっきり	또렷하게
 黑白快刷，翻页更快	Black-and-white fast refresh; page turns are quicker	白黒の高速更新で、ページめくりが速くなります	흑백 고속 새로고침으로 페이지 넘김이 더 빨라요
 默认图标	Default icon	既定のアイコン	기본 아이콘
+默认（原行为）	Default (original)	既定（元の動作）	기본(원래 동작)
 ﻿# zh	en	ja	ko
 （没有写更新内容）	(No release notes)	（更新内容の記載なし）	(업데이트 내용 없음)
 ，JPEG	, JPEG	、JPEG	, JPEG

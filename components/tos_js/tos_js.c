@@ -3040,6 +3040,29 @@ static JSValue js_display_set_smooth(JSContext* c, JSValueConst t, int argc, JSV
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
+// os.display.readerGestures() → [左滑, 右滑, 上滑, 下滑, 长按] 的动作编号（0 默认、1 上一页、2 下一页、3 阅读工具栏、
+// 4 切换全屏、5 返回主页、6 手动全刷、7 不操作）；os.display.setReaderGesture(slot, action) 改一个槽并存进
+// config.json，只有桌面能改。/ os.display.readerGestures() → [left, right, up, down, hold] action numbers (0 default,
+// 1 previous, 2 next, 3 reading tools, 4 toggle full screen, 5 go home, 6 manual full refresh, 7 nothing);
+// os.display.setReaderGesture(slot, action) changes one slot and saves it to config.json, launcher only.
+static JSValue js_display_reader_gestures(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    JSValue arr = JS_NewArray(c);
+    for (int i = 0; i < TOS_READ_GESTURE_SLOTS; i++) JS_SetPropertyUint32(c, arr, (uint32_t)i, JS_NewInt32(c, st.reader_gesture[i]));
+    return arr;
+}
+static JSValue js_display_set_reader_gesture(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t slot = 0, action = 0;
+    if (argc < 2 || JS_ToInt32(c, &slot, argv[0]) || JS_ToInt32(c, &action, argv[1])) return JS_EXCEPTION;
+    if (slot < 0 || slot >= TOS_READ_GESTURE_SLOTS) return JS_ThrowRangeError(c, "gesture slot is 0 to 4");
+    if (action < 0 || action > 7) return JS_ThrowRangeError(c, "gesture action is 0 to 7");
+    const tos_net_config_t cfg = {
+        .lock_idle = -1, .lock_mode = -1, .reader_gesture_slot = (int)slot, .reader_gesture_value = (int)action};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
 // os.display.fonts() → [{name, path}]：卡上 fonts/ 里的字体；os.display.font() → {picked, current}：设置里选的
 // （"" 没选过，"builtin" 内置，否则路径）和现在用的（"builtin" 或路径）；os.display.setFont("builtin" | 路径 | "") 存进
 // config.json（"" 回到没选过），重启生效，只有桌面能改。（固件 0.0.35 起）/ os.display.fonts() → [{name, path}]: the fonts in fonts/
@@ -4764,6 +4787,8 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(display, "panelRepair", js_display_panel_repair, 0);
     put_fn(display, "smooth", js_display_smooth, 0);
     put_fn(display, "setSmooth", js_display_set_smooth, 1);
+    put_fn(display, "readerGestures", js_display_reader_gestures, 0);
+    put_fn(display, "setReaderGesture", js_display_set_reader_gesture, 2);
     put_fn(display, "fonts", js_display_fonts, 0);
     put_fn(display, "font", js_display_font, 0);
     put_fn(display, "setFont", js_display_set_font, 1);

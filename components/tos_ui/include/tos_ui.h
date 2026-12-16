@@ -451,6 +451,31 @@ void tos_ui_read_index_sweep(void);
 tos_present_t tos_ui_read_hold(void);
 /// 当前图片的卡上路径（能设成壁纸时）。/ The current picture's card path (when it can become the wallpaper).
 bool tos_ui_read_picture(char* out, size_t cap);
+
+/// 阅读正文手势的动作（照 mossread）：0 保持内置行为，其余逐个对应。/ Body gesture actions (after mossread): 0 keeps
+/// the built-in behaviour, the rest are the actions.
+typedef enum {
+    TOS_READ_GESTURE_DEFAULT = 0,  ///< 默认（原行为）/ Default (built-in behaviour)
+    TOS_READ_GESTURE_PREV,         ///< 上一页 / Previous page
+    TOS_READ_GESTURE_NEXT,         ///< 下一页 / Next page
+    TOS_READ_GESTURE_TOOLS,        ///< 阅读工具栏 / The reading toolbar
+    TOS_READ_GESTURE_FULLSCREEN,   ///< 切换全屏 / Toggle full screen
+    TOS_READ_GESTURE_HOME,         ///< 返回主页 / Back to the home page
+    TOS_READ_GESTURE_REFRESH,      ///< 手动全刷 / A manual full refresh
+    TOS_READ_GESTURE_NONE,         ///< 不操作 / Do nothing
+} tos_read_gesture_t;
+/// 手势槽位的顺序：左滑、右滑、上滑、下滑、长按。/ Gesture slots, in order: left, right, up, down, hold.
+#define TOS_READ_GESTURE_SLOTS 5
+/// 把设置里的五个手势交给阅读页（越界的值当默认）。/ Hand the five gestures from Settings to the reading page
+/// (out-of-range values count as the default).
+void tos_ui_read_set_gestures(const int* slots);
+/// 主循环识别出一个阅读手势后调一次。*handled 为假表示这个槽位没配动作（或不在正文），调用方照原来的行为走；
+/// 为真时返回要刷的方式，*home 为真表示动作是返回主页，调用方随后切到桌面。槽位顺序见 TOS_READ_GESTURE_SLOTS。
+/// / Called once by the main loop when it recognises a reader gesture. A false *handled means the slot has no action
+/// (or the text is not showing) and the caller keeps its old behaviour; otherwise the return value says how to present
+/// and a true *home means the action was "back home", which the caller then switches to.
+tos_present_t tos_ui_read_gesture(int slot, bool* handled, bool* home);
+
 const char* tos_ui_read_error(void);
 /// 现在（或最后一次）的阅读位置。/ The current (or last) reading position.
 tos_read_pos_t tos_ui_read_position(void);

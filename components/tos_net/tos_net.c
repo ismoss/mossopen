@@ -95,6 +95,11 @@ static bool s_sound = true;
 // 2 medium, 3 high).
 static bool s_touch_sound;
 static int s_volume = 2;
+// 阅读正文手势：左滑 / 右滑 / 上滑 / 下滑 / 长按，0 是内置行为（槽位个数与 tos_ui.h 的 TOS_READ_GESTURE_SLOTS 一致）。
+// Body gestures for left, right, up, down and hold; 0 keeps the built-in behaviour (same count as
+// TOS_READ_GESTURE_SLOTS in tos_ui.h).
+#define READER_GESTURE_SLOTS 5
+static int s_reader_gesture[READER_GESTURE_SLOTS];
 static char s_signature[64];
 // 设置页资料卡的设备名和头像；设备名空着就用板子给的名字。/ The settings profile card's device name and avatar; an
 // empty name falls back to the board's.
@@ -158,6 +163,35 @@ static void token_write(void* p) {
     nvs_close(h);
 }
 
+// 阅读手势在 config.json 里是一个五个整数的数组；没写的槽位保持默认，越界值也当默认。数组读不全（写坏了、长度不够）
+// 就停在能读出来的那几项，后面的照默认。
+// The reader gestures live in config.json as an array of five integers; unwritten slots keep the default and
+// out-of-range values count as the default too. A malformed or short array stops at what it could read and the rest
+// stays at the default.
+static const char* skip_ws(const char* p) {
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    return p;
+}
+
+static void reader_gesture_read(const char* p, int out[READER_GESTURE_SLOTS]) {
+    if (!p || *p != '[') return;
+    p++;
+    for (int i = 0; i < READER_GESTURE_SLOTS; i++) {
+        p = skip_ws(p);
+        if (*p != '-' && (*p < '0' || *p > '9')) return;
+        const int v = atoi(p);
+        if (v >= 0 && v <= 7) out[i] = v;
+        p = tos_json_skip(p);
+        if (!p) return;
+        p = skip_ws(p);
+        if (*p == ',') {
+            p++;
+            continue;
+        }
+        return;   // ] 或别的东西：后面都照默认 / ] or anything else: the rest stay at the default
+    }
+}
+
 void tos_net_reload(void) {
     if (!s_lock) return;
     char ssid[33] = "", host[160] = "", token[96] = "";
@@ -175,6 +209,7 @@ void tos_net_reload(void) {
     bool wifi_always = true;
     bool smooth = true, book_images = true;
     int volume = 2;
+    int reader_gesture[READER_GESTURE_SLOTS] = {0};
     char signature[64] = "";
     char device_name[64] = "", avatar[200] = "";
     char dns_main[16] = "", dns_backup[16] = "";
@@ -207,6 +242,7 @@ void tos_net_reload(void) {
         touch_sound = ts && atoi(ts) == 1;
         const char* vo = tos_json_find(cfg, "volume");
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
+        reader_gesture_read(tos_json_find(cfg, "reader_gesture"), reader_gesture);
         tos_json_get_str(cfg, "host", host, sizeof(host));
         tos_json_get_str(cfg, "wallpaper", wallpaper, sizeof(wallpaper));
         tos_json_get_str(cfg, "desktop", desktop, sizeof(desktop));
@@ -297,6 +333,7 @@ void tos_net_reload(void) {
     s_sound = sound;
     s_touch_sound = touch_sound;
     s_volume = volume;
+    memcpy(s_reader_gesture, reader_gesture, sizeof(s_reader_gesture));
     snprintf(s_signature, sizeof(s_signature), "%s", signature);
     snprintf(s_device_name, sizeof(s_device_name), "%s", device_name);
     snprintf(s_avatar, sizeof(s_avatar), "%s", avatar);
@@ -340,6 +377,10 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     char dns_main[16] = "", dns_backup[16] = "";
     int lock_idle = -1, lock_mode = -1, lock_style = -1, text_depth = -1, pickup = -1, wake_presses = -1, home_full = -1, staged_shutdown = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, book_images = -1, wifi_always = -1;
     int main_refresh = -1;
+    // 阅读手势：-1 表示卡上还没有这一项（写回时照默认补上），0–7 是现在的值。
+    // Reader gestures: -1 means the card has no such entry yet (written back as the default), 0-7 is the value now.
+    int reader_gesture[READER_GESTURE_SLOTS];
+    for (int i = 0; i < READER_GESTURE_SLOTS; i++) reader_gesture[i] = -1;
     char* cfg = NULL;
     // 文件内容不合规（手改坏了、带 BOM、超长）照样宽松读、照样能改，写回前把原文件备份成 config.json.bak；只有读卡
     // 出错才拒绝修改，免得覆盖一个只是暂时读不出的文件。/ A file that is not clean (hand-edited badly, a BOM, too long)
@@ -372,6 +413,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (ts) touch_sound = atoi(ts) == 1;
         const char* vo = tos_json_find(cfg, "volume");
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
+        reader_gesture_read(tos_json_find(cfg, "reader_gesture"), reader_gesture);
         tos_json_get_str(cfg, "host", host, sizeof(host));
         tos_json_get_str(cfg, "wallpaper", wallpaper, sizeof(wallpaper));
         tos_json_get_str(cfg, "desktop", desktop, sizeof(desktop));
@@ -451,6 +493,14 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     if (c->touch_sound > 0) touch_sound = c->touch_sound == 2;
     if (c->wifi_always > 0) wifi_always = c->wifi_always == 2;
     if (c->volume >= 1 && c->volume <= 3) volume = c->volume;
+    // 只改一个槽位：其余四个沿用卡上的值（卡上还没有这一项就照默认 0）。
+    // Only one slot changes; the other four keep the card's value (the default 0 when the card has none yet).
+    if (c->reader_gesture_slot >= 0 && c->reader_gesture_slot < READER_GESTURE_SLOTS &&
+        c->reader_gesture_value >= 0 && c->reader_gesture_value <= 7) {
+        for (int i = 0; i < READER_GESTURE_SLOTS; i++)
+            if (reader_gesture[i] < 0) reader_gesture[i] = 0;
+        reader_gesture[c->reader_gesture_slot] = c->reader_gesture_value;
+    }
     if (c->signature) snprintf(signature, sizeof(signature), "%s", c->signature);
     if (c->device_name) snprintf(device_name, sizeof(device_name), "%s", c->device_name);
     if (c->avatar) snprintf(avatar, sizeof(avatar), "%s", c->avatar);
@@ -502,6 +552,20 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (touch_sound >= 0) fprintf(f, ",\n  \"touch_sound\": %d", touch_sound);
         if (wifi_always >= 0) fprintf(f, ",\n  \"wifi_always\": %d", wifi_always);
         if (volume > 0) fprintf(f, ",\n  \"volume\": %d", volume);
+        // 手势全默认就不写这一项，config.json 干净些；有一个不是默认就整串写出来。
+        // Omit the entry while every gesture is the default so config.json stays tidy; write the whole array as soon
+        // as one differs.
+        {
+            bool any = false;
+            for (int i = 0; i < READER_GESTURE_SLOTS; i++)
+                if (reader_gesture[i] > 0) any = true;
+            if (any) {
+                fputs(",\n  \"reader_gesture\": [", f);
+                for (int i = 0; i < READER_GESTURE_SLOTS; i++)
+                    fprintf(f, "%s%d", i ? ", " : "", reader_gesture[i] < 0 ? 0 : reader_gesture[i]);
+                fputc(']', f);
+            }
+        }
         if (signature[0]) {
             fputs(",\n  \"signature\": ", f);
             put_json_str(f, signature);
@@ -620,6 +684,7 @@ void tos_net_status(tos_net_status_t* out) {
     out->sound = s_sound;
     out->touch_sound = s_touch_sound;
     out->volume = s_volume;
+    memcpy(out->reader_gesture, s_reader_gesture, sizeof(out->reader_gesture));
     memcpy(out->signature, s_signature, sizeof(out->signature));
     memcpy(out->device_name, s_device_name, sizeof(out->device_name));
     memcpy(out->avatar, s_avatar, sizeof(out->avatar));

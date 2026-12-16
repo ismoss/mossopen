@@ -305,9 +305,13 @@ static struct {
 // 书名和页码在顶上一条，底下只留一道细进度线；正文的高度和以前一样（只是整体往下挪），分页位置不变。/ The title and
 // page number sit in a strip at the top and only a thin progress line at the bottom; the body keeps its old height
 // (just moved down), so page breaks do not change.
-static int footer_h(void) { return S(56); }
+// 全屏时把页眉和页脚都收起来，正文占满整屏（阅读手势里可以切）。/ Full screen drops the header strip and the footer
+// line so the text fills the screen (toggleable from the reading gestures).
+static bool s_fullscreen;
+static int footer_h(void) { return s_fullscreen ? 0 : S(56); }
 static EpdRect body_rect(void) {
     const int m = MARGIN_PX[s_style[2]];
+    if (s_fullscreen) return (EpdRect){m, 8, W - 2 * m, H - 16};
     return (EpdRect){m, footer_h() + 8, W - 2 * m, H - footer_h() - 8 - 24};
 }
 
@@ -1078,7 +1082,7 @@ void tread_close(void) {
 /* ---- 绘制 / Drawing ---- */
 
 static void draw_footer(void) {
-    if (R.comic) return;
+    if (R.comic || s_fullscreen) return;
     const int y = 0;
     tui_fill((EpdRect){0, y, W, footer_h()}, TUI_WHITE);
     size_t ch, off;
@@ -1616,6 +1620,71 @@ tread_result_t tread_turn(int dir, bool* settle) {
 
 static bool in_rect(EpdRect r, int x, int y) {
     return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+
+/* ---- 阅读手势 / Reading gestures ---- */
+
+// 设置里的五个手势（左滑、右滑、上滑、下滑、长按）：0 是内置行为，1–7 见 tos_read_gesture_t。默认全是 0，也就是
+// 手指怎么动都还是原来那套（左右滑翻页、按住看图的菜单）。
+// The five gestures from Settings (left, right, up, down, hold): 0 is the built-in behaviour and 1-7 are
+// tos_read_gesture_t. All default to 0, so fingers keep doing what they always did (side swipes turn pages, holding a
+// picture raises its menu).
+static int s_gesture[TOS_READ_GESTURE_SLOTS];
+
+void tread_set_gestures(const int* slots) {
+    for (int i = 0; i < TOS_READ_GESTURE_SLOTS; i++) {
+        const int v = slots ? slots[i] : 0;
+        s_gesture[i] = v >= TOS_READ_GESTURE_DEFAULT && v <= TOS_READ_GESTURE_NONE ? v : TOS_READ_GESTURE_DEFAULT;
+    }
+}
+
+// 全屏：页眉页脚收起，正文占满整屏。换排版后按原来的页首位置回到同一页。
+// Full screen: the header strip and footer line go away and the text fills the screen. The layout is redone from the
+// current page start so the reader stays on the same page.
+static void toggle_fullscreen(void) {
+    s_fullscreen = !s_fullscreen;
+    if (R.on && !R.comic) {
+        const size_t off = book_layout_page_start_offset(R.page);
+        if (!load_chapter(R.chapter, off, false)) {
+            s_fullscreen = !s_fullscreen;
+            R.note = T("全屏排不下");
+        }
+    }
+    tread_draw();
+}
+
+tread_result_t tread_gesture(int slot) {
+    if (!R.on || slot < 0 || slot >= TOS_READ_GESTURE_SLOTS) return TREAD_NONE;
+    switch (s_gesture[slot]) {
+        case TOS_READ_GESTURE_PREV:
+        case TOS_READ_GESTURE_NEXT:
+            // 工具条、目录、菜单开着时先收起，手势不叠在它们上面翻页。/ A toolbar, contents page or menu closes
+            // first; the gesture never turns pages underneath it.
+            if (R.view != V_PAGE) {
+                R.view = V_PAGE;
+                tread_draw();
+                return TREAD_REDRAW;
+            }
+            if (!turn(s_gesture[slot] == TOS_READ_GESTURE_NEXT ? 1 : -1)) return TREAD_NONE;
+            tread_draw();
+            return TREAD_REDRAW;
+        case TOS_READ_GESTURE_TOOLS:
+            R.view = R.view == V_BAR ? V_PAGE : V_BAR;
+            tread_draw();
+            return TREAD_REDRAW;
+        case TOS_READ_GESTURE_FULLSCREEN:
+            toggle_fullscreen();
+            return TREAD_REDRAW;
+        case TOS_READ_GESTURE_HOME:
+            return TREAD_EXIT;
+        case TOS_READ_GESTURE_REFRESH:
+            tread_draw();
+            return TREAD_SETTLE;
+        case TOS_READ_GESTURE_NONE:
+            return TREAD_NONE;
+        default:
+            return TREAD_NONE;
+    }
 }
 
 // 换字号：保持当前页首的位置重新排版。/ Change the font size, keeping the current page's first character.

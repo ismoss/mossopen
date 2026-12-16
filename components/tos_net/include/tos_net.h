@@ -92,6 +92,10 @@ typedef struct {
     char dns_backup[16];    ///< 备 DNS，空是跟随路由器 / Backup DNS, empty follows the router
     bool frontlight_enabled;
     int frontlight_brightness, frontlight_warmth; ///< 0..100, default 50
+    int reader_gesture[5];  ///< 阅读正文手势：左滑 / 右滑 / 上滑 / 下滑 / 长按；0 保持内置行为，1 上一页、2 下一页、
+                            ///< 3 阅读工具栏、4 切换全屏、5 返回主页、6 手动全刷、7 不操作 / Body gestures for left,
+                            ///< right, up, down and hold; 0 keeps the built-in behaviour, 1 previous page, 2 next page,
+                            ///< 3 reading toolbar, 4 toggle full screen, 5 back home, 6 manual full refresh, 7 nothing
 } tos_net_status_t;
 void tos_net_status(tos_net_status_t* out);
 
@@ -138,6 +142,8 @@ typedef struct {
     int frontlight_enabled;   ///< 0 keeps, 1 off, 2 on
     int frontlight_brightness, frontlight_warmth; ///< 0 keeps, n stores n-1 (1..101)
     const char* lang;        ///< 系统语言 "zh"、"en"、"ja"、"ko"，NULL 不改 / System language, NULL keeps
+    int reader_gesture_slot;  ///< 要改的手势槽位 0–4，<0 不改 / Gesture slot to change, 0-4; <0 keeps all
+    int reader_gesture_value; ///< 该槽位的新动作 0–7，0 是默认 / The slot's new action, 0-7; 0 is the default
 } tos_net_config_t;
 esp_err_t tos_net_configure(const tos_net_config_t* c);
 

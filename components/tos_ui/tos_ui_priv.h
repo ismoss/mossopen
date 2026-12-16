@@ -154,7 +154,15 @@ void txfer_close(void);
 
 /* ---- 阅读页（tos_read.c）/ Reading page (tos_read.c) ---- */
 
-typedef enum { TREAD_NONE, TREAD_REDRAW, TREAD_EXIT, TREAD_WALLPAPER, TREAD_DELETED, TREAD_DESKTOP } tread_result_t;
+typedef enum {
+    TREAD_NONE,
+    TREAD_REDRAW,
+    TREAD_EXIT,
+    TREAD_WALLPAPER,
+    TREAD_DELETED,
+    TREAD_DESKTOP,
+    TREAD_SETTLE,   ///< 这一页重画了，并且要整屏 GC16（阅读手势的“手动全刷”）/ Redrawn, and wants a full GC16
+} tread_result_t;
 bool tread_open(const char* path, size_t chapter, size_t offset, int px, const char* save_dir);
 /// 下一次打开漫画的选项：从右往左、应用有没有上一话 / 下一话。/ Options for the next comic opened: right to left and
 /// whether the app has a previous / next episode.
@@ -188,3 +196,10 @@ bool tread_take_report(void);
 tread_result_t tread_hold(void);
 /// 当前图片的卡上路径（能设成壁纸时）。/ The current picture's card path (when it can become the wallpaper).
 bool tread_picture_path(char* out, size_t cap);
+/// 设置里的五个阅读手势（左滑、右滑、上滑、下滑、长按）；越界的值当默认。打开阅读页时用，之后改设置也生效。
+/// / The five reader gestures from Settings (left, right, up, down, hold); out-of-range values count as the default.
+/// Applied when the reading page opens and again whenever Settings changes.
+void tread_set_gestures(const int* slots);
+/// 按手势槽位做那个动作；槽位没配动作或不在正文时返回 TREAD_NONE。/ Do the action of one gesture slot; TREAD_NONE
+/// when the slot has no action or the text is not showing.
+tread_result_t tread_gesture(int slot);

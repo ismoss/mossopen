@@ -1186,6 +1186,8 @@ static void ui_run(void) {
         tos_ui_set_body_size(ns.text_size);
         // 设置里的文字平滑。/ The text smoothing saved in settings.
         ttf_set_smooth(ns.smooth);
+        // 设置里的阅读手势。/ The reading gestures saved in settings.
+        tos_ui_read_set_gestures(ns.reader_gesture);
         tos_js_set_info(esp_app_get_description()->version, ttf_font_display_name());
     }
     {
@@ -1414,7 +1416,27 @@ static void ui_run(void) {
                     } else if (abs(dx) > SWIPE_PX && abs(dx) > abs(dy) * 2 && !tos_ui_frame_pressed()) {
                         tos_ui_release(false, &out);
                         present(out);
-                        present(tos_ui_turn(dx < 0 ? 1 : -1));
+                        // 阅读正文里设了手势就先照手势：左滑是槽位 0、右滑是槽位 1；没设或不在正文照旧翻页。
+                        // / A configured reading gesture goes first in the reader text: a left swipe is slot 0, a
+                        // right swipe slot 1; otherwise the old page turn applies.
+                        bool handled = false, home = false;
+                        tos_present_t gp = {.mode = TOS_REFRESH_NONE, .area = {0}};
+                        if (tos_ui_read_active())
+                            gp = tos_ui_read_gesture(dx < 0 ? 0 : 1, &handled, &home);
+                        present(gp);
+                        if (home) to_launcher(NULL);
+                        else if (!handled) present(tos_ui_turn(dx < 0 ? 1 : -1));
+                    } else if (tos_ui_read_active() && abs(dy) > SWIPE_PX && abs(dy) > abs(dx) * 2 &&
+                               !tos_ui_frame_pressed()) {
+                        // 阅读正文里上滑是槽位 2、下滑是槽位 3；没配手势就什么都不做（正文里本来也没有竖向滚动）。
+                        // / In the reader text an up swipe is slot 2 and a down swipe slot 3; with no gesture
+                        // configured nothing happens (the text has no vertical scrolling anyway).
+                        tos_ui_release(false, &out);
+                        present(out);
+                        bool handled = false, home = false;
+                        const tos_present_t gp = tos_ui_read_gesture(dy < 0 ? 2 : 3, &handled, &home);
+                        present(gp);
+                        if (home) to_launcher(NULL);
                     } else {
                         const bool inside = abs(dx) <= TAP_SLOP && abs(dy) <= TAP_SLOP;
                         const tos_event_t ev = tos_ui_release(inside, &out);
@@ -1445,7 +1467,13 @@ static void ui_run(void) {
         if (down && !on_key_strip && !key_held && tos_ui_read_active() && now - key_down_ms >= 600 &&
             abs(lx - x0) <= TAP_SLOP && abs(ly - y0) <= TAP_SLOP) {
             key_held = true;
-            present(tos_ui_read_hold());
+            // 长按是手势槽位 4：设了就照手势，没设还是看图的菜单。/ A hold is gesture slot 4: a configured action
+            // runs first, otherwise the picture menu opens as before.
+            bool handled = false, home = false;
+            const tos_present_t gp = tos_ui_read_gesture(4, &handled, &home);
+            present(gp);
+            if (home) to_launcher(NULL);
+            else if (!handled) present(tos_ui_read_hold());
         }
         // frame 上按住不动 0.5 秒：开了 long 就给应用一个 long（松手不再给 tap）。/ Holding still on a frame for 0.5 s:
         // with long enabled the app gets a long (the release then gives no tap).

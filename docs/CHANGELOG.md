@@ -6,6 +6,10 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.48
+
+- 新增「阅读手势」：阅读正文里左滑、右滑、上滑、下滑、长按各能指定上一页 / 下一页 / 工具栏 / 切换全屏 / 返回主页 / 手动全刷 / 不操作，默认档保持原来的手感。
+
 ## 0.0.47
 
 - 设置主页顶上加了 mossread 那张资料卡：头像 + 设备名，点开能改名字、在 TF 卡 pictures 里换头像。

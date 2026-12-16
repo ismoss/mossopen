@@ -3252,6 +3252,27 @@ static void read_remember_final(void) {
 
 void tos_ui_read_comic(bool rtl, bool has_prev, bool has_next) { tread_set_comic(rtl, has_prev, has_next); }
 
+void tos_ui_read_set_gestures(const int* slots) { tread_set_gestures(slots); }
+
+tos_present_t tos_ui_read_gesture(int slot, bool* handled, bool* home) {
+    if (handled) *handled = false;
+    if (home) *home = false;
+    if (!tread_active()) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    const tread_result_t r = tread_gesture(slot);
+    if (r == TREAD_NONE) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    if (handled) *handled = true;
+    if (r == TREAD_EXIT) {
+        if (home) *home = true;
+        read_remember_final();
+        tread_close();
+        draw_frame(&s_cur);
+        s_pending = (EpdRect){0};
+        s_force_full = true;
+        return full(TOS_REFRESH_GL16);
+    }
+    return full(r == TREAD_SETTLE ? TOS_REFRESH_GC16 : TOS_REFRESH_GL16);
+}
+
 tos_present_t tos_ui_read_open(const char* path, int chapter, int offset, int px, const char* save_dir) {
     // 看书看图用不上列表缩略图：先放掉，给整屏解码腾出连续 PSRAM。/ Reading has no use for list thumbnails: free them
     // first so full-screen decoding has contiguous PSRAM.

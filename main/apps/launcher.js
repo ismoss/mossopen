@@ -60,6 +60,20 @@ const LOCK_STYLES = [
   [3, N_("透明 PNG 书封"), N_("当前页面作底 · 白底 PNG 自动去白"), false],
   [5, N_("极简时钟"), N_("大号时间与日期 · 随当前横竖屏"), true],
 ];
+// 阅读手势照 mossread：五个槽位、八个动作，点一下往后循环；默认档保持原来的滑动手感。
+// Reading gestures follow mossread: five slots and eight actions, a tap cycles forward; the default entry keeps the
+// original swipe behaviour.
+const GESTURE_SLOTS = [N_("左滑"), N_("右滑"), N_("上滑"), N_("下滑"), N_("长按")];
+const GESTURE_ACTIONS = [
+  N_("默认（原行为）"),
+  N_("上一页"),
+  N_("下一页"),
+  N_("阅读工具栏"),
+  N_("切换全屏"),
+  N_("返回主页"),
+  N_("手动全刷"),
+  N_("不操作"),
+];
 
 function badge(a) {
   if (a.builtin) return t("内置");
@@ -569,6 +583,7 @@ function settingsPage() {
   });
   body.push({ type: "row", icon: "lock", group: G, text: t("锁屏密码"), value: os.display.lockPin() ? t("已开启") : t("已关闭"), chevron: true, onTap() { pinNew = null; go("set_lockpin"); } });
   body.push({ type: "row", icon: "text_align", group: G, text: t("状态栏签名"), value: os.display.signature() || t("未设置"), chevron: true, onTap() { go("set_signature"); } });
+  body.push({ type: "row", icon: "sliders", group: G, text: t("阅读手势"), value: t("{n} 项自定义", { n: os.display.readerGestures().filter((v) => v !== 0).length }), chevron: true, onTap() { go("set_gesture"); } });
   body.push({ type: "row", icon: "picture", group: G, text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
   if (os.wallpaper.desktop) {
     const dk = os.wallpaper.desktop().name;
@@ -666,6 +681,26 @@ function signaturePage() {
   ];
   if (note) body.push({ type: "text", text: note });
   ui.render({ title: t("状态栏签名"), back: true, body });
+}
+
+// 阅读手势：五槽位一列卡片，点一下往后循环（照 mossread 的八档顺序），马上生效并存进 config.json。
+// Reading gestures: five slots as one card column; a tap cycles forward through mossread's eight entries, effective
+// at once and saved to config.json.
+function gesturePage() {
+  const cur = os.display.readerGestures();
+  const body = [{ type: "section", text: t("选择每个手势在阅读正文里的动作") }];
+  body.push(...GESTURE_SLOTS.map((name, i) => ({
+    type: "row",
+    text: t(name),
+    sub: t(GESTURE_ACTIONS[cur[i]] || GESTURE_ACTIONS[0]),
+    card: true,
+    onTap() {
+      os.display.setReaderGesture(i, (cur[i] + 1) % GESTURE_ACTIONS.length);
+      draw();
+    },
+  })));
+  body.push({ type: "text", text: t("仅阅读正文生效；默认 = 保持原行为") });
+  ui.render({ title: t("阅读手势"), back: true, body });
 }
 
 // 资料卡（照 mossread）：设备名称和更换头像两行；名字在下面的输入页改，头像在 pictures 里选。
@@ -2050,6 +2085,7 @@ function draw() {
   else if (page === "bt_dev") btDevPage();
   else if (page === "set_about") aboutPage();
   else if (page === "set_signature") signaturePage();
+  else if (page === "set_gesture") gesturePage();
   else if (page === "set_profile") profilePage();
   else if (page === "set_name") namePage();
   else if (page === "set_avatar") avatarPage();
