@@ -5,7 +5,7 @@
 | 路径 / Path | 内容 / Contents |
 | --- | --- |
 | `main/` | 固件入口：开机、主循环、刷屏、锁屏时机、桌面应用（`main/apps/launcher.js`），只经板级接口碰硬件 / Firmware entry: boot, main loop, refresh, lock timing, launcher; hardware only through the board interface |
-| `components/` | 系统组件，和硬件无关：渲染（`tos_ui`）、JS 运行时（`tos_js`）、应用包（`tos_pkg`）、联网（`tos_net`）、书和图片（`tos_book`）、字体、板级接口（`tos_board`）/ System components, hardware-independent, including the board interface |
+| `components/` | 系统组件，和硬件无关：渲染与阅读页（`tos_ui`）、JS 运行时（`tos_js`）、QuickJS（`quickjs`）、应用包（`tos_pkg`）、联网（`tos_net`）、传书（`tos_transfer`）、升级（`tos_ota`）、蓝牙（`tos_bt`）、书和图片（`tos_book`）、字体（`tos_font`）、板级接口（`tos_board`）、内存（`tos_mem`）、多语言（`tos_i18n`）、JSON（`tos_json`）、拼音（`pinyin_ime`）、WiFi 口令保管（`read_pico_wifi_vault`）、分带翻页引擎（`e0470_page_turn`）/ System components, hardware-independent, including the board interface |
 | `drivers/` | 芯片驱动，一颗芯片一个，哪块板用哪块板挑 / Chip drivers, one per chip, picked by each board |
 | `boards/` | 每块板一个目录：板级实现、这块板独有的组件和配置，见 [BOARDS.md](BOARDS.md) / One directory per board, see BOARDS.md |
 | `apps/` | 官方应用，见 [apps/README.md](../apps/README.md) / Official apps |
@@ -130,15 +130,17 @@ macOS 可直接用系统 C 编译器运行 `bash tools/render/run.sh`。主机�
 
 加 `-e TOS_FONT=<卡上字体在容器里的路径>` 用卡上的字体画（内置字体是中日韩常用字，生僻字缺）。加 `-e TOS_FONT_FULL=<完整版思源宋体在容器里的路径>` 再跑生僻字补字测试（`tools/render/font_fallback_test.c`，对比图存到 `fallback.pgm`）。
 
-**PSRAM 诊断版**：`python tools/build_board.py <板型> --heap-diag` 编到 `build-<板型>-diag/`（多带 `sdkconfig.heapdiag` 的堆追踪配置），开机起每分钟和每次打开应用时在串口打 PSRAM 清单：总量、空闲、最大连续块、按大小分档、分布图、最大的几块和分配它的调用地址（用 `xtensa-esp32s3-elf-addr2line -e build-<板型>-diag/TreaderOS.elf` 换成函数名）。RISC-V 芯片默认没有调用栈回溯，只有前面几项。正式版里这些都是空函数。/ PSRAM diagnostic build: `--heap-diag` builds into `build-<board>-diag/` and prints a PSRAM report every minute and at each app launch (totals, largest block, bands, a map, the biggest blocks and their call addresses); RISC-V chips lack the call stacks by default; empty in product builds.跑过一次以后，可以用阅读页预览任意一本书
-（比如宿主做出来的 EPUB），前几页存进指定的文件夹：
-
-Add `-e TOS_FONT=<the font's path in the container>` to draw with a card font (the built-in one has CJK common characters and lacks rare ones). Add `-e TOS_FONT_FULL=<the full Noto Serif CJK SC in the container>` to run the rare-character test as well (`tools/render/font_fallback_test.c`, picture in `fallback.pgm`). After
-one run, any book (say an EPUB made by the host) can be previewed in the reader, its first pages saved to a folder:
+跑过一次以后，可以用阅读页预览任意一本书（比如宿主做出来的 EPUB），前几页存进指定的文件夹：
 
 ```
 docker run --rm -v "$PWD:/w" -w /w -e TOS_PREVIEW_READ=/w/build/post.epub -e TOS_PREVIEW_PAGES=6 gcc:14 build/render-obj/apps build/preview
 ```
+
+Add `-e TOS_FONT=<the font's path in the container>` to draw with a card font (the built-in one has CJK common characters and lacks rare ones). Add `-e TOS_FONT_FULL=<the full Noto Serif CJK SC in the container>` to run the rare-character test as well (`tools/render/font_fallback_test.c`, picture in `fallback.pgm`). After one run, any book (say an EPUB made by the host) can be previewed in the reader, its first pages saved to a folder.
+
+**PSRAM 诊断版**：`python tools/build_board.py <板型> --heap-diag` 编到 `build-<板型>-diag/`（多带 `sdkconfig.heapdiag` 的堆追踪配置），开机起每分钟和每次打开应用时在串口打 PSRAM 清单：总量、空闲、最大连续块、按大小分档、分布图、最大的几块和分配它的调用地址（用 `xtensa-esp32s3-elf-addr2line -e build-<板型>-diag/TreaderOS.elf` 换成函数名）。RISC-V 芯片默认没有调用栈回溯，只有前面几项。正式版里这些都是空函数。
+
+PSRAM diagnostic build: `--heap-diag` builds into `build-<board>-diag/` and prints a PSRAM report every minute and at each app launch (totals, largest block, bands, a map, the biggest blocks and their call addresses); RISC-V chips lack the call stacks by default; empty in product builds.
 
 **宿主测试** / **Host tests**：
 
