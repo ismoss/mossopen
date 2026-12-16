@@ -147,7 +147,16 @@ check fails without it); `author` is optional. Icons show as on the device: buil
 
 ### 2.3 内置图标名
 
-`book`、`comic`、`scroll`、`picture`、`wifi`、`gear`、`apps`、`check`、`plus`、`bubble`、`heart`、`x`、`tomato`、`quote`、`download`、`app`、`folder`，以及照官方图标做的 `weread`、`weibo`、`xhs`。底栏按钮常用的动作图形：`search`（搜索）、`refresh`（刷新、检查更新）、`trash`（删除）、`store`（书城、发现）、`list`（列表）、`grid`（封面网格）；设置类分组用的 `server`（服务器）、`display`（显示器）、`lock`（锁）、`info`（信息）、`clock`（时钟）（固件 0.0.15 起），也可以用上面任意一个。图标是单色 Material 风格的浅灰圆角方块加黑色扁平图形（`x`、`xhs`、`weread` 是黑底白图形，固件 0.0.17 起；以前是圆形深灰图块）；想要自己的图标，放一张正方形 PNG / JPEG 到 `assets/` 并在 `icon` 里写路径。
+按用途分四组，表里每个名字都能直接写进 `icon`：
+
+| 用途 | 名字 |
+| --- | --- |
+| 内容 | `book`（书）、`comic`（漫画）、`scroll`（卷轴）、`picture`（图片）、`library`（书架）、`ticket`（票根）、`wave`（波形） |
+| 底栏动作 | `search`（搜索）、`refresh`（刷新、检查更新）、`trash`（删除）、`store`（书城、发现）、`list`（列表）、`grid`（封面网格）、`download`（下载）、`plus`（新增）、`copy`（复制）、`rotate`（旋转） |
+| 设置分组（固件 0.0.15 起，本轮补齐到与系统设置同款） | `server`（服务器）、`display`（显示器）、`lock`（锁）、`info`（信息）、`clock`（时钟）、`globe`（网络）、`wifi`、`bluetooth`、`sound`（声音）、`light` / `light_on`（前光）、`type`（字体）、`contrast`（对比度）、`sliders`（滑杆）、`eye_closed`（休眠）、`power`（电源）、`text_align`（排版）、`chip` / `memory`（内存）、`radio`（无线）、`no_picture`（关闭图片）、`zap`（充电） |
+| 品牌与杂项 | `gear`、`apps`、`check`、`bubble`、`heart`、`tomato`、`quote`、`app`、`folder`，以及照官方图标做的 `x`、`weread`、`weibo`、`xhs` |
+
+图标是单色 Material 风格的浅灰圆角方块加黑色扁平图形（`x`、`xhs`、`weread` 是黑底白图形，固件 0.0.17 起；以前是圆形深灰图块）；想要自己的图标，放一张正方形 PNG / JPEG 到 `assets/` 并在 `icon` 里写路径。新增内置图形要同时改 `components/tos_ui/tos_icons.c` 的图形数组和 `GLYPHS[]` 一行，再用 `TOS_ICONS=site/img/icons build/render-obj/render` 重画商店图块（见 2.2 末）。
 
 ### 2.4 最小的 app.js（官方样板）
 
@@ -202,7 +211,7 @@ draw();
 - **操作按钮放底栏 `dock`**（搜索、刷新、检查更新、封面 / 列表、管理、Wi-Fi 传、书城 / 发现），最多 5 个，每个配一个图标；标题栏只留返回和标题，右上角不放按钮。
 - **正文只放内容**：列表、网格、选项。确认用 `dialog`，详情页的主要动作（下载、阅读）用一个 `primary` 按钮。
 - **一屏放不下系统会翻页**：`text`、列表、`grid`、`tabs` 排不下都会自动分页，底部那条（底栏按钮和翻页键）每页都在。不要自己截断（比如只显示前 6 个标签）。
-- **三档显示大小都要排得下**（设置 › 显示大小 100% / 115% / 130%）：长度都由系统按显示大小放大，应用不写像素；短标签、短按钮文字在 130% 也放得下。用 2.6 的电脑测试在三档各截一次图看看。
+- **显示大小每一档都要排得下**（设置 › 显示 › 系统字体 › 系统字号，100%～200%，每 10% 一档）：长度都由系统按显示大小放大，应用不写像素；短标签、短按钮文字在 200% 也放得下。用 2.6 的电脑测试在 100%、130%、200% 各截一次图看看。
 - 返回键先退出“管理”这类模式，再退出应用。
 
 ### 2.5 打包、安装
@@ -263,7 +272,7 @@ ui.render({
 ui.render(page, {
   keepPage: "read",
   tapTurn: true,                  // 点正文左边三分之一上一页、右边三分之一下一页（中间不翻）；按钮、行这些能点的照常是点它们
-  text: { size: 1, lead: 3 },     // 这一页的 text 积木：size 比系统“正文字号”大几档（-3～12，一档 4 像素，0 跟系统）；
+  text: { size: 1, lead: 3 },     // 这一页的 text 积木：size 比系统正文字号大几档（-3～12，一档 4 像素，0 跟系统默认档）；
                                   // lead 行距档位：0 默认（1.5 倍），1 紧凑、2 适中（1.5 倍）、3 宽松、4 很宽
   openAt: 5,                      // 第一次显示时（这个 keepPage 名字还没记过页码）翻到 body[5] 所在的页，前面的照样能往回翻
 });
@@ -275,7 +284,7 @@ ui.page();   // → {page, pages, at: {block, offset}}：at 是这一页最上�
 
 `openAt` 和 `ui.page().at` 配着用，就能做“从上次读到的地方打开、前面还能往回翻”的阅读页，做法见 7.1。
 
-`text` 只管 `text` 积木（正文段落），按钮、标题、行这些不变（它们跟着系统的显示大小）。系统设置 › 显示 › 正文字号（小、中、大、特大）对所有应用的 `text` 积木都生效，页面的 `size` 在它上面再加减；`os.display.textSize()` 读系统这一档（0～3，1 是标准，哪个应用都能调）。换了字号、行距后分页跟着变，原来的页码对不上：用 `at` 记下读到的字，换个 `keepPage` 名字、`openAt` 指到那个段落重开（见 7.1）。
+`text` 只管 `text` 积木（正文段落），按钮、标题、行这些不变（它们跟着系统的显示大小）。固件 0.0.47 起设置里没有单独的正文字号入口了（照 mossread 的做法）：正文跟着“设置 › 显示 › 系统字体 › 系统字号”的显示大小一起放大，页面的 `size` 在系统这一档上面再加减。`os.display.textSize()` 读系统这一档（0～3，1 是标准）、`setTextSize()` 改它，两个都还在，只为老应用保留；系统设置不再提供改它的入口，所以读到的是默认值 1。换了字号、行距后分页跟着变，原来的页码对不上：用 `at` 记下读到的字，换个 `keepPage` 名字、`openAt` 指到那个段落重开（见 7.1）。
 
 老固件不认 `tapTurn`、`text`、`openAt`，照常显示（从第一页开始），`ui.page()` 也没有 `at`；要放调字号的按钮、或者靠 `openAt` 才能往回翻的写法，先用 `os.info().version` 判断是不是 0.0.36 起。
 
@@ -285,7 +294,7 @@ ui.page();   // → {page, pages, at: {block, offset}}：at 是这一页最上�
 | --- | --- | --- |
 | `section` | `text` | 灰色小标题 |
 | `text` | `text`、`style` | 正文段落，自动折行、跨页。`style: "heading"`（固件 0.0.36 起）当章名、小节名：粗体、正文的 1.3 倍、跟着正文字号和页面的 `text.size` 走，不会单独落在页底；老固件当普通正文画。一个页面最多 32 块 `text`（0.0.36 以前是 16 块），多了的不画 |
-| `row` | `text`、`sub`、`value`、`chevron`、`check`、`icon`、`pill`、`onTap` | 列表行：标题、下面一行小字、右边的值、右箭头、勾选框（`check: true/false`）。写了 `icon`（内置图形名，见 2.3）就画成设置页那种大行：左边黑色图形（照官方配色的图标画成它的小图块），名字加粗，下面灰字；`pill` 是右边的小胶囊按钮文字（如“卸载”），点整行触发 `onTap` |
+| `row` | `text`、`sub`、`value`、`chevron`、`check`、`icon`、`pill`、`group`、`card`、`flat`、`onTap` | 列表行：标题、下面一行小字、右边的值、右箭头、勾选框（`check: true/false`）。写了 `icon`（内置图形名，见 2.3）就画成设置页那种大行：左边黑色图形（照官方配色的图标画成它的小图块），名字加粗，下面灰字；`pill` 是右边的小胶囊按钮文字（如“卸载”），点整行触发 `onTap`。`group: true` 把相邻的几行并成一块圆角卡片（行间一条内缩细线，像系统设置的分组）；`card: true` 是 mossread 那种圆角选项卡（选中画浅灰底、不画勾选框，见“系统字号”的 11 档）；`flat: true` 是不画卡片底色的平铺行（Wi-Fi 这类子页用） |
 | `button` | `text`、`primary`、`disabled`、`onTap` | 按钮，`primary` 是实心 |
 | `toggle` | `text`、`value`、`onChange(v)` | 开关行 |
 | `tabs` | `items`、`value`、`onChange(i)` | 胶囊选择：按文字宽度从左排（选中的黑底，其余白底细框，固件 0.0.17 起；以前一行放得下时等分一行）；放不下（比如几十个分类）就排成两行，第二行最后一格是“更多 ›”，点了换下一批（系统自己换、不调 `onChange`，下面的内容不动），最多 64 个；`value: -1` 时没有选中项，当一排可点的标签用（比如书城分类） |
@@ -571,7 +580,7 @@ if (os.sound && os.sound.available()) {
 | `os.bt.state()` | `{on, running, scanning, connecting, connected, name, addr, learning, passkey, error}`：`on` 设置里开着，`connected` 连着一台遥控器（`name`、`addr` 是它），`error` 最近一次失败的原因 |
 | `os.bt.bonds()` | 配对过的设备 `[{addr, name}]`，最近用的在最后；蓝牙没开时是 `[]` |
 
-`os.bt.setEnabled`、`scan`、`devices`、`connect`、`disconnect`、`forget`、`learn` 给“设置 › 蓝牙”用，只有桌面能调。老固件没有 `os.bt`，先判断 `os.bt &&`。
+`os.bt.setEnabled`、`scan`、`devices`、`connect`、`disconnect`、`forget`、`learn` 给“设置 › 连接与时间 › 蓝牙翻页器”用，只有桌面能调。老固件没有 `os.bt`，先判断 `os.bt &&`。
 
 **当遥控器**（`os.bt.remote`，要 `bluetooth` 权限）：阅读器自己当 BLE 遥控器（HID over GATT，键盘报告加消费类报告），让电视盒子这类设备在它的蓝牙设置里搜到、配对；配对过的会自己连回来。蓝牙要先在设置里打开；应用退出时系统自动停，锁屏醒来自动接着当。参考 `apps/tools.tvremote`。
 
@@ -600,7 +609,7 @@ Bluetooth (firmware after 0.0.26): remotes and page turners belong to the system
 pages like a swipe, with no app code. Apps can only read the state through `os.bt.supported()`, `os.bt.state()` and
 `os.bt.bonds()`; the rest is for Settings and launcher only. Older firmware has no `os.bt`, so check `os.bt &&`.
 
-`os.host`、`os.wifi`、`os.display`、`os.wallpaper`、`os.time`（固件 0.0.15 起）、`os.power`、`os.install`、`os.uninstall`、`os.recent` 这些只有桌面能用。例外：`os.display.scale()`、`os.display.textSize()`（0.0.36 起）只读，哪个应用都能调，返回显示大小 `100`、`115` 或 `130`；画布不跟显示大小缩放，应用可以按它挑画布尺寸，好和按钮排在一页里（见 `apps/tools.tvremote`）。
+`os.host`、`os.wifi`、`os.display`、`os.wallpaper`、`os.time`（固件 0.0.15 起）、`os.power`、`os.install`、`os.uninstall`、`os.recent` 这些只有桌面能用。例外：`os.display.scale()`、`os.display.textSize()`（0.0.36 起）只读，哪个应用都能调。`scale()` 返回显示大小的百分比，现在能设 100～200 的每十位一档（0.0.46 及更早只有 100、115、130 三档）；画布不跟显示大小缩放，应用可以按它挑画布尺寸，好和按钮排在一页里（见 `apps/tools.tvremote`）。`textSize()` 返回正文字号 0～3（0 小、1 标准、2 大、3 特大）；系统设置里现在没有单独的正文字号入口，字号跟着显示大小统一放大，这个函数只为老应用保留。
 
 另一个例外是 `os.wallpaper.refresh()`（0.0.36 起，要 `pictures` 权限）：锁屏画的是设壁纸时做好的整屏缓存，应用覆盖了用户设成壁纸的那张图以后，调一次它，系统按 `config.json` 里已经设好的那张重做缓存，下次锁屏就是新图（不调要到下次开机才换）。不收路径，换不了用户选的是哪张；没设壁纸、没卡或图解不开返回 `false`。重做要解一次整图，内容变了再调，别每秒都调。做法：应用先往自己的 `pictures:<应用名>/` 里写一张固定名字的 JPEG，让用户在看图时长按设成壁纸一次，以后每次换内容都覆盖这同一张再调 `refresh()`；`os.wallpaper.get()` 返回的路径和自己那张一样，才说明用户设的是它。老固件没有这个函数，先判断 `os.wallpaper.refresh`。
 
@@ -627,9 +636,9 @@ Another exception is `os.wallpaper.refresh()` (from 0.0.36, needs the `pictures`
 
 ### 3.9 多语言 / Languages
 
-固件 0.0.28 起系统语言可以在“设置 › 语言”里换：中文、English、日本語、한국어。系统界面马上换；应用跟着系统语言显示自己的文字，下次打开时生效。没做翻译的应用照旧显示中文。
+固件 0.0.28 起系统语言可以在“设置 › 升级和恢复 › 语言”里换：中文、English、日本語、한국어。系统界面马上换；应用跟着系统语言显示自己的文字，下次打开时生效。没做翻译的应用照旧显示中文。
 
-From firmware 0.0.28 the system language is chosen in Settings › Language (Chinese, English, Japanese, Korean). The system UI switches at once; apps show their own text in the system language from their next opening. Apps without translations keep showing Chinese.
+From firmware 0.0.28 the system language is chosen in Settings › Update & restore › Language (Chinese, English, Japanese, Korean). The system UI switches at once; apps show their own text in the system language from their next opening. Apps without translations keep showing Chinese.
 
 **做法**：界面文字照旧写中文，用 `t()` 包起来；翻译放在包里的 `i18n/en.json`、`i18n/ja.json`、`i18n/ko.json`，内容是 `{"中文原文": "译文"}`。查不到时依次退回：这个语言 → 系统表 → 英文 → 中文原文。
 
@@ -672,7 +681,7 @@ throw Object.assign(new Error(tr(ctx, "先在宿主面板里填地址")), { code
 - **什么时候生效**：应用第一次调用 `t()` 时读这个语言的 `i18n/*.json`，退出时释放；换了系统语言，下次打开应用才变。中文系统什么都不读，不多占内存。字典不是越大越好：大应用的译文解析后会占几十 KB 的 JS 堆。
 - **canvas 应用**：自己排版、截短文字时按译文估宽度，别按中文字数算：中日韩字和符号算一个字号宽，拉丁字母、数字大约 0.56 个（写法见 `apps/tools.calendar/app.js` 的 `fit()`）；按钮、表头留出英文的长度，放不下就换短一点的译文。
 - **版本**：加或改翻译要升应用的 `version`，让已装的设备收到更新；`runtime` 不用动，老固件、老宿主用上面的兼容函数照样显示中文。
-- **自己试一遍**：设备上“设置 › 语言”换成 English、日本語、한국어 各看一遍，特别是标题、按钮会不会被截断；宿主面板右上角也能换语言，看设置页和定时任务的名字。
+- **自己试一遍**：设备上“设置 › 升级和恢复 › 语言”换成 English、日本語、한국어 各看一遍，特别是标题、按钮会不会被截断；宿主面板右上角也能换语言，看设置页和定时任务的名字。
 - 设备字体小、屏幕窄，译文尽量短；英文一般比中文长一半到一倍，长句子留好折行。
 - 完整写法见 `apps/library.todo`、`apps/weather.now`。
 

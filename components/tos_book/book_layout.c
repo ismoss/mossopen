@@ -47,8 +47,10 @@ static bool s_complete;
 static const blk_t* s_blocks;
 static size_t s_block_count;
 static void (*s_sizer)(blk_t* block);
+static bool s_images_visible = true;
 
 void book_layout_set_image_sizer(void (*sizer)(blk_t* block)) { s_sizer = sizer; }
+void book_layout_set_images_visible(bool visible) { s_images_visible = visible; }
 
 // 排版样式；默认就是原来的 1.5 倍行距、三分之一行段距。/ Style; the defaults are the old 1.5x line and 1/3-line gaps.
 static int s_line_pct = 150;
@@ -428,6 +430,7 @@ bool book_layout_extend(size_t pages) {
         if (!take_line(s_scan, &next, &paragraph_end, &line_px, &heading, &indent)) goto fail;
         if (skip_line(s_scan)) { s_scan = next; continue; }
         const blk_t* block = block_at(s_scan);
+        if (!s_images_visible && block && (block->image || block->image_src)) { s_scan = next; continue; }
         int line_height = row_height(block, line_px);
         if (line_height > s_rect.height) goto fail;
         if (s_used + line_height > s_rect.height) {
@@ -477,6 +480,7 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
         if (!take_line(off, &next, &paragraph_end, &line_px, &heading, &indent)) return;
         if (skip_line(off)) { off = next; continue; }
         const blk_t* block = block_at(off);
+        if (!s_images_visible && block && (block->image || block->image_src)) { off = next; continue; }
         int line_height = row_height(block, line_px);
         int image_width = 0;
         if (image_ready(block)) image_size(block, &image_width, &line_height);
@@ -516,6 +520,7 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
     }
 }
 size_t book_layout_page_images(size_t page, blk_t** out, size_t max) {
+    if (!s_images_visible) return 0;
     if (page >= book_layout_page_count() || !out) return 0;
     size_t off = s_pages[page], end = page + 1 < s_count ? s_pages[page + 1] : s_len, n = 0;
     while (off < end && n < max) {
@@ -528,6 +533,7 @@ size_t book_layout_page_images(size_t page, blk_t** out, size_t max) {
     return n;
 }
 size_t book_layout_image_at(size_t page, EpdRect rect, int x, int y, EpdRect* hit) {
+    if (!s_images_visible) return SIZE_MAX;
     if (page >= book_layout_page_count() || rect.width != s_rect.width || rect.height != s_rect.height ||
         rect.x < 0 || rect.y < 0 || rect.x > INT_MAX - rect.width || rect.y > INT_MAX - rect.height ||
         x < rect.x || y < rect.y || x >= rect.x + rect.width || y >= rect.y + rect.height) return SIZE_MAX;

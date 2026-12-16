@@ -523,7 +523,7 @@ static tos_kind_t kind_of(const char* t) {
         {"button", TOS_BUTTON},   {"toggle", TOS_TOGGLE},   {"progress", TOS_PROGRESS}, {"input", TOS_INPUT},
         {"grid", TOS_GRID},       {"stack", TOS_STACK},     {"divider", TOS_DIVIDER}, {"spacer", TOS_SPACER},
         {"qr", TOS_QR},           {"apps", TOS_APPS},       {"post", TOS_POST},       {"canvas", TOS_CANVAS},
-        {"frame", TOS_FRAME},      {"tarot", TOS_TAROT},
+        {"frame", TOS_FRAME},      {"tarot", TOS_TAROT},     {"profile", TOS_PROFILE},
     };
     for (size_t i = 0; t && i < sizeof(K) / sizeof(K[0]); i++)
         if (!strcmp(t, K[i].name)) return K[i].kind;
@@ -1004,6 +1004,21 @@ static void build_block(build_t* b, tos_node_t* parent, JSValueConst o) {
             }
             JS_FreeValue(s_ctx, c);
         }
+        if (prop_bool(o, "card")) n->flags |= TOS_F_CARD;
+        // group：并进 mossread 设置页那种整块圆角卡片（连续几行都写就合成一块）。/ group: joins the one rounded card
+        // of a mossread settings group (consecutive rows with it form one block).
+        if (prop_bool(o, "group")) n->flags |= TOS_F_GROUP;
+        // flat：平铺行，没有卡片也没有图标，名字在左、值在右、行下一道细线（mossread 的 WiFi 子页）。
+        // / flat: a flat row with no card and no icon — name on the left, value on the right, a hairline under it
+        // (mossread's WiFi sub-page).
+        if (prop_bool(o, "flat")) n->flags |= TOS_F_FLAT;
+        n->on_tap = prop_fn(o, "onTap", HK_TAP, 0);
+        break;
+    // 资料卡：{type:"profile", name, avatar, onTap}；name 是设备名，avatar 是头像图片（没给就画名字首字）。
+    // / Profile card: {type:"profile", name, avatar, onTap}; name is the device name, avatar the picture (the name's
+    // first character is drawn when absent).
+    case TOS_PROFILE:
+        n->value = prop_card_path(b, o, "avatar");
         n->on_tap = prop_fn(o, "onTap", HK_TAP, 0);
         break;
     // 帖子卡片：{type:"post", author, meta, text, lines, image, imageLeft, avatar, dot, foot, onTap}。/ Post card.
@@ -1053,6 +1068,8 @@ static void build_block(build_t* b, tos_node_t* parent, JSValueConst o) {
     case TOS_TOGGLE:
         n->num = prop_bool(o, "value");
         if (prop_bool(o, "locked")) n->flags |= TOS_F_LOCKED;
+        if (prop_bool(o, "card")) n->flags |= TOS_F_CARD;
+        if (prop_bool(o, "group")) n->flags |= TOS_F_GROUP;
         n->on_tap = prop_fn(o, "onChange", HK_TOGGLE, n->num);
         break;
     case TOS_PROGRESS: n->num = prop_int(o, "value", 0); break;
@@ -1625,12 +1642,30 @@ static JSValue js_now(JSContext* c, JSValueConst t, int argc, JSValueConst* argv
     return JS_NewFloat64(c, (double)now_ms());
 }
 
-// os.mem()：{heap, used, peak}，单位字节。/ os.mem(): {heap, used, peak} in bytes.
+// os.mem()：应用堆 {heap, used, peak}，外加内存诊断要的系统内存 {dramFree, dramLargest, dramMin,
+// psramFree, psramLargest}，全部按字节。/ os.mem(): the app heap {heap, used, peak} plus the system figures the
+// memory page shows {dramFree, dramLargest, dramMin, psramFree, psramLargest}, all in bytes.
 static JSValue js_mem(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     JSValue o = JS_NewObject(c);
     JS_SetPropertyStr(c, o, "heap", JS_NewFloat64(c, (double)s_heap_size));
     JS_SetPropertyStr(c, o, "used", JS_NewFloat64(c, (double)heap_used()));
     JS_SetPropertyStr(c, o, "peak", JS_NewFloat64(c, (double)heap_peak()));
+#ifdef ESP_PLATFORM
+    JS_SetPropertyStr(c, o, "dramFree", JS_NewFloat64(c, (double)heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+    JS_SetPropertyStr(c, o, "dramLargest",
+                      JS_NewFloat64(c, (double)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
+    JS_SetPropertyStr(c, o, "dramMin", JS_NewFloat64(c, (double)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
+    JS_SetPropertyStr(c, o, "psramFree", JS_NewFloat64(c, (double)heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+    JS_SetPropertyStr(c, o, "psramLargest",
+                      JS_NewFloat64(c, (double)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+#else
+    // 电脑上没分这两块，报 0，页面按“拿不到”处理。/ The host has no such pools; report 0 and let the page say so.
+    JS_SetPropertyStr(c, o, "dramFree", JS_NewFloat64(c, 0));
+    JS_SetPropertyStr(c, o, "dramLargest", JS_NewFloat64(c, 0));
+    JS_SetPropertyStr(c, o, "dramMin", JS_NewFloat64(c, 0));
+    JS_SetPropertyStr(c, o, "psramFree", JS_NewFloat64(c, 0));
+    JS_SetPropertyStr(c, o, "psramLargest", JS_NewFloat64(c, 0));
+#endif
     return o;
 }
 
@@ -2928,9 +2963,9 @@ static JSValue js_os_set_lang(JSContext* c, JSValueConst t, int argc, JSValueCon
     return JS_NewBool(c, ok);
 }
 
-// os.display.scale() 读显示大小；os.display.setScale(100 | 115 | 130) 改并存进 config.json，只有桌面能改。
-// os.display.scale() reads the display size; os.display.setScale(100 | 115 | 130) changes it and saves it to
-// config.json, launcher only.
+// os.display.scale() 读系统字号；os.display.setScale(100..200 每 10 一档) 改并存进 config.json，只有桌面能改。
+// os.display.scale() reads the system font size; os.display.setScale(100..200 in steps of 10) changes it and
+// saves it to config.json, launcher only.
 static JSValue js_display_scale(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     return JS_NewInt32(c, tos_ui_scale());
 }
@@ -2938,15 +2973,15 @@ static JSValue js_display_set_scale(JSContext* c, JSValueConst t, int argc, JSVa
     if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
     int32_t pct = 100;
     if (argc < 1 || JS_ToInt32(c, &pct, argv[0])) return JS_EXCEPTION;
-    if (pct != 100 && pct != 115 && pct != 130) return JS_ThrowRangeError(c, "scale is 100, 115 or 130");
+    if (pct < 100 || pct > 200) return JS_ThrowRangeError(c, "scale is 100..200");
     tos_ui_set_scale(pct);
     const tos_net_config_t cfg = {.scale = pct, .lock_idle = -1, .lock_mode = -1};
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
-// os.display.textDepth() 读文字深浅（0 标准、1 深、2 更深）；os.display.setTextDepth(0 | 1 | 2) 改并存进
-// config.json，只有桌面能改。/ os.display.textDepth() reads text darkness (0 standard, 1 dark, 2 darker);
-// os.display.setTextDepth(0 | 1 | 2) changes it and saves it to config.json, launcher only.
+    // os.display.textDepth() 读系统对比度（0 柔和…4 高对比）；os.display.setTextDepth(0..4) 改并存进
+    // config.json，只有桌面能改。/ os.display.textDepth() reads system contrast (0 soft…4 high);
+    // os.display.setTextDepth(0..4) changes it and saves it to config.json, launcher only.
 static JSValue js_display_depth(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     return JS_NewInt32(c, tos_ui_text_depth());
 }
@@ -2954,7 +2989,7 @@ static JSValue js_display_set_depth(JSContext* c, JSValueConst t, int argc, JSVa
     if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
     int32_t level = 0;
     if (argc < 1 || JS_ToInt32(c, &level, argv[0])) return JS_EXCEPTION;
-    if (level < 0 || level > 2) return JS_ThrowRangeError(c, "text depth is 0, 1 or 2");
+    if (level < 0 || level > 4) return JS_ThrowRangeError(c, "text depth is 0 to 4");
     tos_ui_set_text_depth(level);
     const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .text_depth = level + 1};
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
@@ -2974,6 +3009,20 @@ static JSValue js_display_set_text_size(JSContext* c, JSValueConst t, int argc, 
     if (level < 0 || level >= TOS_BODY_SIZE_N) return JS_ThrowRangeError(c, "text size is 0, 1, 2 or 3");
     tos_ui_set_body_size(level);
     const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .text_size = level + 1};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
+// os.display.bookImages() 读书内图片开关（默认 true）；os.display.setBookImages(bool) 改、马上生效并存进
+// config.json，只有桌面能改。/ os.display.bookImages() reads the in-book images setting (on by default);
+// os.display.setBookImages(bool) changes it at once and saves it to config.json, launcher only.
+static JSValue js_display_book_images(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    return JS_NewBool(c, tos_ui_book_images());
+}
+static JSValue js_display_set_book_images(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const bool on = argc > 0 && JS_ToBool(c, argv[0]);
+    tos_ui_set_book_images(on);
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .book_images = on ? 2 : 1};
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
@@ -3114,6 +3163,45 @@ static JSValue js_display_set_signature(JSContext* c, JSValueConst t, int argc, 
     const char* v = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
     if (!v) return JS_EXCEPTION;
     const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .signature = v};
+    const bool ok = tos_net_configure(&cfg) == ESP_OK;
+    JS_FreeCString(c, v);
+    return JS_NewBool(c, ok);
+}
+
+// os.display.deviceName() 读资料卡的设备名（没设过是空串，页面自己回落到 os.info().device）；
+// os.display.setDeviceName(text) 改并存进 config.json（"" 回到板子的名字），只有桌面能改。
+// os.display.deviceName() reads the profile card's device name (empty when never set; the page falls back to
+// os.info().device); os.display.setDeviceName(text) changes and saves it to config.json ("" back to the board's name),
+// launcher only.
+static JSValue js_display_device_name(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewString(c, st.device_name);
+}
+static JSValue js_display_set_device_name(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const char* v = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    if (!v) return JS_EXCEPTION;
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .device_name = v};
+    const bool ok = tos_net_configure(&cfg) == ESP_OK;
+    JS_FreeCString(c, v);
+    return JS_NewBool(c, ok);
+}
+
+// os.display.avatar() 读资料卡头像（pictures/ 下的相对路径，空是没有）；os.display.setAvatar(path) 改并存进
+// config.json（"" 回到默认图标），只有桌面能改。/ os.display.avatar() reads the profile avatar (a path under
+// pictures/, empty for none); os.display.setAvatar(path) changes and saves it to config.json ("" back to the default
+// icon), launcher only.
+static JSValue js_display_avatar(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewString(c, st.avatar);
+}
+static JSValue js_display_set_avatar(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const char* v = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    if (!v) return JS_EXCEPTION;
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .avatar = v};
     const bool ok = tos_net_configure(&cfg) == ESP_OK;
     JS_FreeCString(c, v);
     return JS_NewBool(c, ok);
@@ -3313,6 +3401,12 @@ static JSValue js_time_set_local(JSContext* c, JSValueConst t, int argc, JSValue
         if (argc <= i || JS_ToInt32(c, &v[i], argv[i])) return JS_ThrowTypeError(c, "os.time.setLocal(y, m, d, h, min)");
     return JS_NewBool(c, tos_time_set_local(v[0], v[1], v[2], v[3], v[4]) == ESP_OK);
 }
+// os.time.sync() → 立刻联网对一次时（不看自动校时开关），对上返回 true。只有桌面能调。
+// os.time.sync() → sync the clock online now regardless of the auto switch; true when it landed. Launcher only.
+static JSValue js_time_sync(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    return JS_NewBool(c, tos_time_sync_now(6000));
+}
 
 // os.wallpaper.get() → 锁屏壁纸（pictures/ 下的相对路径，"" 是不用）；os.wallpaper.set(name) 改并存进 config.json，
 // name 要是 pictures/ 里有的 JPEG / PNG，"" 是不用。只有桌面能用。
@@ -3489,6 +3583,7 @@ static JSValue js_power_get(JSContext* c, JSValueConst t, int argc, JSValueConst
     JS_SetPropertyStr(c, o, "mode", JS_NewString(c, st.lock_mode == 1 ? "off" : st.lock_mode == 2 ? "deep" : "sleep"));
     JS_SetPropertyStr(c, o, "pickup", JS_NewBool(c, st.pickup_wake));
     JS_SetPropertyStr(c, o, "wakePresses", JS_NewInt32(c, st.wake_presses));
+    JS_SetPropertyStr(c, o, "stagedShutdown", JS_NewBool(c, st.staged_shutdown));
     return o;
 }
 static JSValue js_power_set(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
@@ -3518,6 +3613,9 @@ static JSValue js_power_set(JSContext* c, JSValueConst t, int argc, JSValueConst
     if (JS_IsNumber(wp) && !JS_ToInt32(c, &presses, wp) && (presses == 1 || presses == 2))
         cfg.wake_presses = (int)presses;
     JS_FreeValue(c, wp);
+    JSValue st = JS_GetPropertyStr(c, argv[0], "stagedShutdown");
+    if (JS_IsBool(st)) cfg.staged_shutdown = JS_ToBool(c, st) ? 2 : 1;
+    JS_FreeValue(c, st);
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
@@ -3708,6 +3806,31 @@ static JSValue js_wifi_forget(JSContext* c, JSValueConst t, int argc, JSValueCon
 static JSValue js_host_unpair(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
     return JS_NewBool(c, tos_net_set_token(NULL) == ESP_OK);
+}
+
+// os.host.dns() 读设置里选的 DNS：{main, backup}，两个都是空串表示跟随路由器。
+// os.host.dns() reads the DNS picked in Settings: {main, backup}; both empty means it follows the router.
+static JSValue js_host_dns(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "main", JS_NewString(c, st.dns_main));
+    JS_SetPropertyStr(c, o, "backup", JS_NewString(c, st.dns_backup));
+    return o;
+}
+
+// os.host.setDns(main, backup)：存进 config.json 并立刻生效；两个都给空串就回到跟随路由器，只有桌面能改。
+// os.host.setDns(main, backup) saves it to config.json and applies it at once; two empty strings go back to following
+// the router; launcher only.
+static JSValue js_host_set_dns(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const char* main_ip = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char* backup_ip = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .dns_main = main_ip, .dns_backup = backup_ip};
+    const bool ok = tos_net_configure(&cfg) == ESP_OK;
+    if (main_ip) JS_FreeCString(c, main_ip);
+    if (backup_ip) JS_FreeCString(c, backup_ip);
+    return JS_NewBool(c, ok);
 }
 
 // 结果回来：按种类变成 JS 值，再兑现 Promise。/ A result came back: turn it into a JS value per kind and settle the
@@ -4620,6 +4743,8 @@ put_fn(os, "bootloader", js_bootloader, 0);
     put_fn(display, "setTextDepth", js_display_set_depth, 1);
     put_fn(display, "textSize", js_display_text_size, 0);
     put_fn(display, "setTextSize", js_display_set_text_size, 1);
+    put_fn(display, "bookImages", js_display_book_images, 0);
+    put_fn(display, "setBookImages", js_display_set_book_images, 1);
     put_fn(display, "tarot", js_display_tarot, 0);
 put_fn(display, "setTarot", js_display_set_tarot, 1);
 put_fn(display, "homeFull", js_display_home_full, 0);
@@ -4630,6 +4755,10 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(display, "setMainRefresh", js_display_set_main_refresh, 1);
     put_fn(display, "signature", js_display_signature, 0);
     put_fn(display, "setSignature", js_display_set_signature, 1);
+    put_fn(display, "deviceName", js_display_device_name, 0);
+    put_fn(display, "setDeviceName", js_display_set_device_name, 1);
+    put_fn(display, "avatar", js_display_avatar, 0);
+    put_fn(display, "setAvatar", js_display_set_avatar, 1);
     put_fn(display, "lockPin", js_display_lock_pin, 0);
     put_fn(display, "setLockPin", js_display_set_lock_pin, 2);
     put_fn(display, "panelRepair", js_display_panel_repair, 0);
@@ -4680,6 +4809,7 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(tm, "get", js_time_get, 0);
     put_fn(tm, "set", js_time_set, 1);
     put_fn(tm, "setLocal", js_time_set_local, 5);
+    put_fn(tm, "sync", js_time_sync, 0);
     JS_SetPropertyStr(s_ctx, os, "time", tm);
     JSValue power = JS_NewObject(s_ctx);
     put_fn(power, "get", js_power_get, 0);
@@ -4699,6 +4829,8 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(host, "request", js_host_request, 2);
     put_fn(host, "download", js_host_download, 2);
     put_fn(host, "unpair", js_host_unpair, 0);
+    put_fn(host, "dns", js_host_dns, 0);
+    put_fn(host, "setDns", js_host_set_dns, 2);
     JS_SetPropertyStr(s_ctx, os, "host", host);
     JSValue wifi = JS_NewObject(s_ctx);
     put_fn(wifi, "known", js_wifi_known, 0);

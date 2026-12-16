@@ -17,6 +17,7 @@
 
 #include "board_priv.h"
 #include "e0470_epaper_waveform.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "pico_battery.h"
@@ -74,6 +75,79 @@ const EpdWaveform* tos_board_waveform(void) { return &E0470_WAVEFORM; }
 
 const EpdWaveform* tos_board_follow_waveform(void) { return &E0470_FOLLOW_WAVEFORM; }
 const EpdWaveform* tos_board_gray8_waveform(void) { return &E0470_GRAY8_WAVEFORM; }
+// 设置滚动只撤掉末尾四相补白（照 mossread 的 display_settings_scroll_waveform）：原波形没有可用的 37 相 GL16 表就退回
+// 默认。/ Settings scrolling drops only the four trailing whitening phases (as mossread's
+// display_settings_scroll_waveform does); falls back to the default when the original has no usable 37-phase GL16 table.
+const EpdWaveform* tos_board_settings_scroll_waveform(void) {
+    static EpdWaveformPhases phases;
+    static const EpdWaveformPhases* ranges[] = {&phases};
+    static EpdWaveformMode mode = {MODE_GL16, 1, ranges};
+    static const EpdWaveformMode* modes[] = {&mode};
+    static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
+    if (phases.luts) return &waveform;
+    const EpdWaveform* base = tos_board_waveform();
+    const EpdWaveformPhases* original = e0470_waveform_phases(base, MODE_GL16);
+    if (!original || !original->luts || original->phases != E0470_GL16_FRAMES || original->phase_times) return base;
+    uint8_t* data = heap_caps_malloc(E0470_GL16_FRAMES * 16 * 4, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!data) return base;
+    memcpy(data, original->luts, E0470_GL16_FRAMES * 16 * 4);
+    for (int f = E0470_FULL_DU_FRAMES; f < E0470_GL16_FRAMES; ++f) memset(data + (f * 16 + 15) * 4, 0, 4);
+    phases = (EpdWaveformPhases){E0470_GL16_FRAMES, data, NULL};
+    waveform.temp_intervals = base->temp_intervals;
+    return &waveform;
+}
+// 主页刷新模式「水波纹」：黑/白端点单向驱动，中灰用原 GL16 相位（照 mossread display_main_water_waveform）。/ Main
+// refresh mode "water": directional endpoints with the original GL16 midgray phases.
+static int board_water_endpoint_action(const EpdWaveformPhases* bw, int f, int to, int from) {
+    if (to == from) return 0;
+    if (f < bw->phases) return e0470_phase_action(bw, f, to, from);
+    return to == 15 && f < bw->phases + 4 ? 2 : 0;
+}
+const EpdWaveform* tos_board_water_waveform(void) {
+    static uint8_t data[E0470_GL16_FRAMES][16][4];
+    static EpdWaveformPhases phases;
+    static const EpdWaveformPhases* ranges[] = {&phases};
+    static EpdWaveformMode mode = {MODE_GL16, 1, ranges};
+    static const EpdWaveformMode* modes[] = {&mode};
+    static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
+    if (phases.luts) return &waveform;
+    const EpdWaveformPhases* bw = e0470_waveform_phases(&E0470_WAVEFORM, MODE_DU);
+    const EpdWaveformPhases* gl = e0470_waveform_phases(&E0470_WAVEFORM, MODE_GL16);
+    if (!bw || !gl || !bw->luts || !gl->luts || bw->phases != E0470_FULL_DU_FRAMES ||
+        gl->phases != E0470_GL16_FRAMES || bw->phase_times || gl->phase_times)
+        return &E0470_WAVEFORM;
+    memset(data, 0, sizeof(data));
+    for (int to = 0; to < 16; ++to)
+        for (int from = 0; from < 16; ++from)
+            for (int f = 0; f < E0470_GL16_FRAMES; ++f) {
+                const int action = to == from ? 0 : to == 0 || to == 15
+                    ? board_water_endpoint_action(bw, f, to, from) : e0470_phase_action(gl, f, to, from);
+                data[f][to][from / 4] |= (uint8_t)(action << (6 - 2 * (from % 4)));
+            }
+    phases = (EpdWaveformPhases){E0470_GL16_FRAMES, (const uint8_t*)data, NULL};
+    waveform.temp_intervals = E0470_WAVEFORM.temp_intervals;
+    return &waveform;
+}
+// 主页刷新模式「快刷」：完整 DU 表只留变化像素，等灰不驱动（照 mossread display_main_bw_waveform）。/ Main refresh
+// mode "fast": the full DU table with equal-grey transitions cleared.
+const EpdWaveform* tos_board_bw_waveform(void) {
+    static uint8_t data[E0470_FULL_DU_FRAMES][16][4];
+    static EpdWaveformPhases phases;
+    static const EpdWaveformPhases* ranges[] = {&phases};
+    static EpdWaveformMode mode = {MODE_DU, 1, ranges};
+    static const EpdWaveformMode* modes[] = {&mode};
+    static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
+    if (phases.luts) return &waveform;
+    const EpdWaveformPhases* bw = e0470_waveform_phases(&E0470_WAVEFORM, MODE_DU);
+    if (!bw || !bw->luts || bw->phases != E0470_FULL_DU_FRAMES || bw->phase_times) return &E0470_WAVEFORM;
+    memcpy(data, bw->luts, sizeof(data));
+    for (int f = 0; f < E0470_FULL_DU_FRAMES; ++f)
+        for (int v = 0; v < 16; ++v)
+            data[f][v][v / 4] &= (uint8_t)~(3u << (6 - 2 * (v % 4)));
+    phases = (EpdWaveformPhases){E0470_FULL_DU_FRAMES, (const uint8_t*)data, NULL};
+    waveform.temp_intervals = E0470_WAVEFORM.temp_intervals;
+    return &waveform;
+}
 // 小纸官方固件补全刷也用裁剪过的表，VCOM 开机读一次不再变。/ The Read Pico vendor firmware cleans up with the trimmed
 // tables too, and VCOM is read once at boot.
 const EpdWaveform* tos_board_cleanup_waveform(void) { return NULL; }
@@ -88,6 +162,12 @@ void tos_board_epd_prepare(const EpdWaveform* waveform, enum EpdDrawMode mode, b
     // High-level updates scan the full panel; two 63-slot queues start before line 127 is enqueued. While online, TLS
     // and Wi-Fi buffers in PSRAM compete with line feeding.
     epd_lcd_set_prefill_lines(bulk_io ? 127 : (fast ? 64 : 32));
+}
+
+void tos_board_epd_prepare_turn(const EpdWaveform* waveform) {
+    (void)waveform;
+    read_pico_epd_use_scan(READ_PICO_EPD_SCAN_FAST);
+    epd_lcd_set_prefill_lines(127);
 }
 
 bool tos_board_epd_release_drive(void) { return read_pico_epd_release_drive(); }

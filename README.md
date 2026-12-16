@@ -32,15 +32,15 @@ for the device and checks the file and the connected chip.
 - **系统小，应用多。** 固件只提供渲染、触摸、阅读页、存储和联网这些底层能力，功能都放进应用，加功能不用重新刷机。
 - **一个应用，两半。** 设备上的 `app.js` 管界面和离线逻辑；宿主上的 `server.js` 干重活：抓网页、用浏览器登录、转图、
   打包。两半在同一个安装包里，版本始终一致。
-- **为墨水屏设计。** 应用只描述界面（积木），排版、分页、三档显示大小和刷新方式都由系统决定，残影和闪烁由系统统一处理。
+- **为墨水屏设计。** 应用只描述界面（积木），排版、分页、显示大小（100%～200% 每十位一档）和刷新方式都由系统决定，残影和闪烁由系统统一处理。
 - **离线优先，数据在卡上。** 内容先存到 TF 卡，断网照样看；缓存写成大文件，不写内部 flash。
 
 - **A small system, many apps.** The firmware offers rendering, touch, the reader, storage and networking; features
   live in apps, so adding one needs no reflash.
 - **One app, two halves.** `app.js` on the device runs the UI and offline logic; `server.js` on the host does the
   heavy work (fetching, browser sign-ins, image conversion, packing). Both ship in one package and never drift apart.
-- **Built for e-ink.** Apps describe the UI in blocks; the system handles layout, paging, three display sizes and the
-  refresh modes, keeping ghosting and flashing in check.
+- **Built for e-ink.** Apps describe the UI in blocks; the system handles layout, paging, the display size (100% to
+  200%, ten points a step) and the refresh modes, keeping ghosting and flashing in check.
 - **Offline first, data on the card.** Content lands on the TF card and stays readable offline; caches are large files,
   never written to internal flash.
 
@@ -49,7 +49,7 @@ for the device and checks the file and the connected chip.
 - 装、更新、卸载应用像手机一样，不用碰固件；用 JavaScript 写应用，不用编译。
 - 设备只连一个宿主地址，所有联网应用都走它；宿主一个 Docker 部署在 NAS 上，**没有 NAS 或服务器也可以装一个 App，把安卓手机变成宿主**（[安卓宿主](host/android/README.md)）。
 - 重活放在宿主上，设备省内存、省电，翻页和唤醒都快。
-- 应用的界面自动适配三档显示大小，按 Treader 的风格统一。
+- 应用的界面自动适配每一档显示大小（100%～200%），按 Treader 的风格统一。
 - 官方应用就是完整的示例，社区可以把自己的应用 PR 进来；所有应用都在[应用商店](https://ismoss.github.io/mossopen/store.html)单独下载，合并后自动上架。
 
 - Install, update and remove apps like on a phone, without touching the firmware; write them in JavaScript with no
@@ -57,7 +57,7 @@ for the device and checks the file and the connected chip.
 - The device talks to a single host address for every online app; the host is one Docker deployment on a NAS, or,
   **without a NAS or server, one app that turns an Android phone into the host** ([Android host](host/android/README.md)).
 - Heavy work stays on the host, so the device saves memory and power and turns pages and wakes quickly.
-- App UIs fit all three display sizes in a consistent, Treader-style look.
+- App UIs fit every display size from 100% to 200% in a consistent, Treader-style look.
 - The official apps are complete examples, and anyone can contribute apps by PR; every app can be downloaded on its
   own from the [app store](https://ismoss.github.io/mossopen/store.html), listed automatically once merged.
 

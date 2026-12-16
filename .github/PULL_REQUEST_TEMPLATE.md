@@ -14,5 +14,5 @@ whether it needs the host. -->
 - [ ] 外网只走 `ctx.fetch`，`server.hosts` 如实列出所有域名 / Internet access only via `ctx.fetch`, every domain listed
       in `server.hosts`
 - [ ] 不收集用户数据，代码里没有密钥和账号 / No user data collected, no keys or accounts in the code
-- [ ] 在真机或渲染测试里看过三档显示大小 / Checked at all three display sizes on a device or in the render tests
+- [ ] 在真机或渲染测试里看过 100%、130%、200% 三档显示大小 / Checked the 100%, 130% and 200% display sizes on a device or in the render tests
 - [ ] 改了已有应用的话升了 `version` / Raised `version` when changing an existing app

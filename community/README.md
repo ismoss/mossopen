@@ -29,7 +29,7 @@ community/
 - 不收集、不上传用户数据；密钥和账号只放在应用设置里，不写进代码。
 - 对网站有礼貌：请求少而慢，不绕过验证码，不做批量下载、刷量这类事。
 - 不放受版权保护的内容（图片、字体、书）；第三方代码保留原许可声明。
-- 界面放得下三档显示大小（正常、大、特大），按钮放底栏。
+- 界面放得下每一档显示大小（100%～200%，每十位一档），按钮放底栏。
 
 - Put a `description` in `manifest.json` (`{"zh": "...", "en": "..."}`, a sentence or two on what it does), and
   `author` if you like. Once merged, the [app store](https://ismoss.github.io/mossopen/store.html) lists your app with them automatically; the check
@@ -41,7 +41,7 @@ community/
 - Collect and upload no user data; keys and accounts belong in the app's settings, never in code.
 - Be polite to websites: few, slow requests, no CAPTCHA bypassing, no bulk downloading or fake engagement.
 - No copyrighted content (pictures, fonts, books); keep third-party license notices.
-- The UI fits all three display sizes (normal, large, extra large), with actions in the dock.
+- The UI fits every display size from 100% to 200% (ten points a step), with actions in the dock.
 
 ## 安装别人的应用 / Installing an app from here
 

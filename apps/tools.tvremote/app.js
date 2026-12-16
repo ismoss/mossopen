@@ -55,7 +55,7 @@ function discSide() {
   try {
     if (os.display && os.display.scale) pct = os.display.scale();
   } catch (e) {}
-  return pct >= 130 ? 448 : pct >= 115 ? 504 : 560;
+  return pct >= 175 ? 448 : pct >= 130 ? 504 : 560;
 }
 
 // 广播名：设备名加“遥控”，放不下（24 字节）就用通用的。/ The advertised name: the device name plus 遥控, or a generic

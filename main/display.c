@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 #include "app_config.h"
+#include "e0470_page_turn.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "tos_board.h"
@@ -109,7 +110,7 @@ static bool recover_baseline(EpdiyHighlevelState* hl);
 
 static enum EpdDrawError hl_update(
     EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode, bool full,
-    const EpdRect* area
+    const EpdRect* area, bool allow_gl16_diff
 ) {
     // 上次恢复没成：先恢复（会把当前目标整屏画好），再照常推这次。/ The last recovery failed: recover first (it
     // draws the current target in full), then push this update as usual.
@@ -117,7 +118,10 @@ static enum EpdDrawError hl_update(
         if (!recover_baseline(hl)) return EPD_DRAW_EMPTY_LINE_QUEUE;
         use_scan_for(waveform, mode);
     }
-    full = full || (mode & 0xF) == MODE_GL16;
+    // GL16 默认整块重写（灰底才清得干净）；allow_gl16_diff 的调用方（设置滚动）要的是只驱动变化的像素，
+    // 滚多少次都不会黑一下。/ GL16 normally rewrites the whole area so the gray floor clears; callers passing
+    // allow_gl16_diff (settings scrolling) want only changed pixels driven, so any number of notches never wipes.
+    full = full || ((mode & 0xF) == MODE_GL16 && !allow_gl16_diff);
     // VCOM 换了新值：这一次升成整屏 GC16。/ VCOM changed: make this one a full-screen GC16.
     if (tos_board_epd_vcom_changed()) {
         mode = (enum EpdDrawMode)((mode & ~0xF) | MODE_GC16);
@@ -162,7 +166,7 @@ enum EpdDrawError update_display_mode(
 ) {
     use_scan_for(tos_board_waveform(), mode);
     epd_poweron();
-    enum EpdDrawError result = hl_update(hl, tos_board_waveform(), mode, false, NULL);
+    enum EpdDrawError result = hl_update(hl, tos_board_waveform(), mode, false, NULL, false);
     rails_keepalive();
     return result;
 }
@@ -206,7 +210,7 @@ bool display_take_white_exit(void) {
 enum EpdDrawError update_display_full(EpdiyHighlevelState* hl) {
     use_scan_for(tos_board_waveform(), MODE_GC16);
     epd_poweron();
-    enum EpdDrawError result = hl_update(hl, tos_board_waveform(), MODE_GC16, true, NULL);
+    enum EpdDrawError result = hl_update(hl, tos_board_waveform(), MODE_GC16, true, NULL, false);
     rails_keepalive();
     return result;
 }
@@ -219,7 +223,7 @@ enum EpdDrawError update_display_with(
     use_scan_for(waveform, mode);
     epd_poweron();
     epd_hl_waveform(hl, waveform);
-    enum EpdDrawError result = hl_update(hl, waveform, mode, false, NULL);
+    enum EpdDrawError result = hl_update(hl, waveform, mode, false, NULL, false);
     epd_hl_waveform(hl, tos_board_waveform());
     rails_keepalive();
     return result;
@@ -232,10 +236,88 @@ enum EpdDrawError update_display_area_with(
     use_scan_for(waveform, mode);
     epd_poweron();
     epd_hl_waveform(hl, waveform);
-    enum EpdDrawError result = hl_update(hl, waveform, mode, false, &area);
+    enum EpdDrawError result = hl_update(hl, waveform, mode, false, &area, false);
     epd_hl_waveform(hl, tos_board_waveform());
     rails_keepalive();
     return result;
+}
+
+// 只驱动变化像素的局部刷：设置整页滚动用它，滚一格只重画移动了的那几行。/ A partial update that drives changed
+// pixels only: the scrolling settings page uses it, so one notch redraws only the rows that moved.
+enum EpdDrawError update_display_area_diff_with(
+    EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode,
+    EpdRect area
+) {
+    use_scan_for(waveform, mode);
+    epd_poweron();
+    epd_hl_waveform(hl, waveform);
+    enum EpdDrawError result = hl_update(hl, waveform, mode, false, &area, true);
+    epd_hl_waveform(hl, tos_board_waveform());
+    rails_keepalive();
+    return result;
+}
+
+enum EpdDrawError update_display_page_turn(
+    EpdiyHighlevelState* hl, EpdRect area, e0470_turn_dir_t dir
+) {
+    tos_board_epd_prepare_turn(tos_board_waveform());
+    epd_poweron();
+    const int prior_tick = e0470_page_turn_tick_us();
+    e0470_page_turn_set_tick_us(E0470_TURN_FAST_TICK_US);
+    const enum EpdDrawError result =
+        e0470_page_turn_with_waveform_compact(hl, area, dir, tos_board_waveform(), E0470_TURN_FAST_BANDS);
+    e0470_page_turn_set_tick_us(prior_tick);
+    if (result == EPD_DRAW_SUCCESS) {
+        if (APP_GC16_EVERY > 0 && ++s_soft_refreshes >= APP_GC16_EVERY) {
+            s_soft_refreshes = 0;
+            return update_display_full(hl);
+        }
+        rails_keepalive();
+        return result;
+    }
+    if (result == EPD_DRAW_NO_PHASES_AVAILABLE) {
+        use_scan_for(tos_board_waveform(), MODE_GL16);
+        return update_display_area_with(hl, tos_board_waveform(), MODE_GL16, area);
+    }
+    if (result & EPD_DRAW_EMPTY_LINE_QUEUE) tos_board_epd_underrun();
+    use_scan_for(tos_board_waveform(), MODE_GC16);
+    epd_clear();
+    const enum EpdDrawError recovered = epd_hl_update_screen_from_white(hl, MODE_GC16, 25);
+    s_soft_refreshes = 0;
+    rails_keepalive();
+    ESP_LOGW(TAG, "page turn failed (%d), recovery=%d", result, recovered);
+    return recovered;
+}
+
+// 主页刷新模式「水波纹」翻页：水波纹波形 + 8 带紧节拍（照 mossread main_begin 的水波纹分支）。/ The main refresh
+// mode "water" page turn: the water waveform with eight fast bands.
+enum EpdDrawError update_display_page_turn_water(
+    EpdiyHighlevelState* hl, EpdRect area, e0470_turn_dir_t dir
+) {
+    tos_board_epd_prepare_turn(tos_board_water_waveform());
+    epd_poweron();
+    const int prior_tick = e0470_page_turn_tick_us();
+    e0470_page_turn_set_tick_us(E0470_TURN_FAST_TICK_US);
+    const enum EpdDrawError result =
+        e0470_page_turn_with_waveform_compact(hl, area, dir, tos_board_water_waveform(), E0470_TURN_FAST_BANDS);
+    e0470_page_turn_set_tick_us(prior_tick);
+    e0470_page_turn_release();
+    if (result == EPD_DRAW_SUCCESS) {
+        rails_keepalive();
+        return result;
+    }
+    if (result == EPD_DRAW_NO_PHASES_AVAILABLE) {
+        use_scan_for(tos_board_waveform(), MODE_GL16);
+        return update_display_area_with(hl, tos_board_waveform(), MODE_GL16, area);
+    }
+    if (result & EPD_DRAW_EMPTY_LINE_QUEUE) tos_board_epd_underrun();
+    use_scan_for(tos_board_waveform(), MODE_GC16);
+    epd_clear();
+    const enum EpdDrawError recovered = epd_hl_update_screen_from_white(hl, MODE_GC16, 25);
+    s_soft_refreshes = 0;
+    rails_keepalive();
+    ESP_LOGW(TAG, "water page turn failed (%d), recovery=%d", result, recovered);
+    return recovered;
 }
 
 // 清屏再从白底整屏重画，最多 3 次；返回成没成。/ Clear, then redraw the whole frame from white, up to 3 times;

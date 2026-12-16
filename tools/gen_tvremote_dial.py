@@ -8,15 +8,16 @@ tile tables into app.js.
 
   python tools/gen_tvremote_dial.py
 
-圆盘有几种边长（屏幕像素），应用按显示大小挑一种，三档都能和按钮排在一页里。每种四瓣（上、右、下、左）加中间的
-“确定”，切成 n×n 块，相同的块只存一份。图集存半分辨率，画布放大 2 倍。块号表写在 app.js 的“<dial-tables>”两行
-标记之间。“确定”两个字由画布的文字指令画，不在图里。点了不刷屏，所以只有平时一种样子。
+圆盘有几种边长（屏幕像素），应用按显示大小挑一种：100% 用最大的 560，130%～170% 用 504，175% 以上用 448，每一档
+都能和按钮排在一页里。每种四瓣（上、右、下、左）加中间的“确定”，切成 n×n 块，相同的块只存一份。图集存半分辨率，
+画布放大 2 倍。块号表写在 app.js 的“<dial-tables>”两行标记之间。“确定”两个字由画布的文字指令画，不在图里。点了
+不刷屏，所以只有平时一种样子。
 右下角圆外还有一个和瓣同样式的小圆键（长按确定），按画布宽 620 算出能放下的最大半径，圆外透明，贴在角上。
-The disc comes in a few sides (screen pixels); the app picks one by display size so all three sizes fit on one page
-with the buttons. Each has four petals (up, right, down, left) and OK in the middle, cut into n x n tiles, identical
-tiles stored once. Sheets are half resolution drawn at scale 2. The tile tables go between the two "<dial-tables>"
-marker lines in app.js. The word 确定 is drawn by a canvas text op, not in the image. A tap draws nothing, so there is
-only the idle look.
+The disc comes in a few sides (screen pixels) and the app picks one by display size: the largest, 560, at 100%; 504
+from 130% to 170%; 448 from 175% up, so every size fits on one page with the buttons. Each has four petals (up,
+right, down, left) and OK in the middle, cut into n x n tiles, identical tiles stored once. Sheets are half
+resolution drawn at scale 2. The tile tables go between the two "<dial-tables>" marker lines in app.js. The word 确定
+is drawn by a canvas text op, not in the image. A tap draws nothing, so there is only the idle look.
 A small round key in the petals' style (long OK) sits in the bottom-right corner outside the disc: the largest radius
 that fits on a 620-wide canvas, transparent outside the circle, against the corner.
 """

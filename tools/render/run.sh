@@ -14,7 +14,7 @@ set -euo pipefail
 OUT=${OUT:-build/render}
 OBJ=build/render-obj
 mkdir -p "$OUT" "$OBJ" build/sdcard/TreaderOS
-INC="-Icomponents/tos_i18n/include -Icomponents/tos_book/include -Icomponents/tos_pkg/include -Icomponents/tos_book -Icomponents/tos_book/vendor -Icomponents/pinyin_ime/include -Itools/render/stubs -Idrivers/epdiy/src -Idrivers/epdiy/include -Icomponents/tos_ui/include -Icomponents/tos_ui -Icomponents/tos_font/include -Icomponents/tos_mem/include -Icomponents/tos_font -Icomponents/tos_ota/include -Imain/demo"
+INC="-Icomponents/tos_i18n/include -Icomponents/tos_book/include -Icomponents/tos_pkg/include -Icomponents/tos_book -Icomponents/tos_book/vendor -Icomponents/pinyin_ime/include -Itools/render/stubs -Idrivers/epdiy/src -Idrivers/epdiy/include -Icomponents/tos_ui/include -Icomponents/tos_ui -Icomponents/tos_font/include -Icomponents/tos_mem/include -Icomponents/tos_font -Icomponents/tos_ota/include -Icomponents/e0470_page_turn/include -Imain/demo -Imain"
 CFLAGS="-std=gnu11 -O1 -g -w -include tools/render/host_fs.h"
 if [ "$(uname -s)" = Darwin ]; then
     python3 tools/render/embed_macos.py components/tos_font/assets/builtin.ttf builtin_ttf "$OBJ/builtin_ttf.o"
@@ -68,7 +68,7 @@ gcc $CFLAGS -DTOS_APPS_RUNNER -DTOS_HOST_LOG $INC -Icomponents/tos_js/include -I
     components/tos_book/book_image.c tools/render/book_jpegdec_host.c components/tos_book/vendor/tjpgd.c \
     components/tos_book/html_text.c \
     components/tos_book/book_layout.c components/tos_book/gbk.c components/tos_ui/tos_read.c components/tos_ui/tos_read_marks.c components/tos_ui/vendor/qrcodegen.c \
-    components/tos_json/tos_json.c components/tos_net/tos_time.c tools/render/net_stub.c tools/render/transfer_stub.c components/tos_transfer/transfer_rules.c \
+    components/tos_json/tos_json.c components/tos_net/tos_time.c tools/render/net_stub.c tools/render/transfer_stub.c tools/render/page_turn_stub.c components/tos_transfer/transfer_rules.c \
     components/tos_font/ttf_font.c components/quickjs/quickjs-amalgam.c \
     "$OBJ/builtin_ttf.o" "$OBJ/pinyin_lexicon.o" -lz -lm -lpthread -o "$OBJ/apps"
 "$OBJ/apps" "$OUT"

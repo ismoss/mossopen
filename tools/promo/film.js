@@ -488,8 +488,8 @@ function sceneEink(ctx, lt) {
     tag(ctx, "照样看", dev.x, dev.y - MET.h * dev.scale / 2 - 40, seg(lt, 5.4, 5.9), { bg: C.ink });
   } else {
     const l2 = lt - 9;
-    heading(ctx, l2, { x: 120, y: 200, num: "10 — BUILT FOR E-INK", title: "Built for\ne-ink.", size: 84, zh: "应用只描述界面；\n排版、分页、三档显示大小\n和刷新方式由系统决定。" });
-    [["home_100", "正常"], ["home_115", "大"], ["home_130", "特大"]].forEach(([img, name], i) => {
+    heading(ctx, l2, { x: 120, y: 200, num: "10 — BUILT FOR E-INK", title: "Built for\ne-ink.", size: 84, zh: "应用只描述界面；\n排版、分页、显示大小\n和刷新方式由系统决定。" });
+    [["home_100", "正常"], ["home_130", "大"], ["home_200", "特大"]].forEach(([img, name], i) => {
       const o = { kind: "pico", x: 880 + i * 360, y: 560, scale: 0.66, a: [-2, 1, 3][i] };
       const e = out(seg(l2, 0.6 + i * 0.35, 1.5 + i * 0.35));
       device(ctx, l2, { ...o, y: o.y + 60 * (1 - e), alpha: e,
@@ -601,7 +601,7 @@ function drawFilm(ctx, t) {
 }
 
 const IMAGES = ["icon", "app_promo_apps_before", "app_promo_apps_after", ...STORE_APPS.map(([n]) => "icon:" + n), "host:android-main.png", "app_promo_home", "app_promo_feed", "app_promo_reader", "app_promo_reader_big", "app_promo_store",
-  "app_promo_detail", "app_promo_hello", "app_boot_splash", "home_100", "home_115", "home_130", "text_100", "text_115", "text_130",
+  "app_promo_detail", "app_promo_hello", "app_boot_splash", "home_100", "home_130", "home_200", "text_100", "text_130", "text_200",
   ...OPEN_ICONS.map((n) => "icon:" + n), ...CORE_APPS.map(([n]) => "icon:" + n), "icon:app",
   ...GROUPS.flatMap((g) => g.apps.flatMap((a) => a.screens))];
 startPlayer({ dur: DUR, fade: 4, draw: drawFilm, images: IMAGES });

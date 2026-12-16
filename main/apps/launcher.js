@@ -45,19 +45,21 @@ let btTimer = 0;            // 蓝牙页每秒看一次状态 / The Bluetooth pa
 let btSig = "";             // 上次画的蓝牙状态 / The Bluetooth state last drawn
 let btLearning = 0;         // 正在设的翻页键方向 / The page key direction being set
 
-const IDLE_MIN = [1, 2, 5, 10, 0];
 // 锁屏三选一，照 Treader。/ The three lock choices, after Treader.
 const LOCK_MODES = ["sleep", "deep", "off"];
 const LOCK_NAMES = [N_("浅睡"), N_("深睡"), N_("关机")];
 const LOCK_NOTES = [N_("短按电源键，回到当前页。"), N_("断电，再短按开机。"), N_("断电，长按约 1 秒开机。")];
+// 锁屏样式照 mossread 的六档与顺序；票根、拼贴、透明书封依赖阅读器，这里留着但不可选。
+// Lock styles follow mossread's six entries and order; the ticket, shelf collage and transparent cover need the
+// reader, so they are listed but not selectable here.
 const LOCK_STYLES = [
-  [1, N_("壁纸锁屏"), N_("用 TF 卡里的壁纸，没选就显示 TreaderOS")],
-  [5, N_("极简时钟"), N_("大号时间与日期")],
-  [4, N_("关闭锁屏"), N_("不显示锁屏画面，短按电源键直接回到原页")],
+  [4, N_("关闭锁屏"), N_("不显示锁屏画面 · 短按电源键唤醒"), true],
+  [1, N_("壁纸锁屏"), N_("使用 TF 卡中的 JPG / PNG 图片"), true],
+  [0, N_("阅读票根"), N_("书封、进度和阅读记录"), false],
+  [2, N_("书架拼贴"), N_("真实封面 · 名称与数量 · 系统字体"), false],
+  [3, N_("透明 PNG 书封"), N_("当前页面作底 · 白底 PNG 自动去白"), false],
+  [5, N_("极简时钟"), N_("大号时间与日期 · 随当前横竖屏"), true],
 ];
-const IDLE_NAMES = [N_("1 分钟"), N_("2 分钟"), N_("5 分钟"), N_("10 分钟"), N_("从不")];
-const SCALES = [100, 115, 130];
-const SCALE_NAMES = [N_("正常"), N_("大"), N_("特大")];
 
 function badge(a) {
   if (a.builtin) return t("内置");
@@ -71,6 +73,7 @@ function go(p) {
   note = "";
   if (p !== "set_factory") resetConfirm = false;
   if (p !== "set_config") backupConfirm = false;
+  if (p === "font") fontPageNo = 0;
   picCache = null;   // 换页面就重新扫图 / A page change rescans the pictures
   picFolder = null;
   draw();
@@ -401,17 +404,16 @@ async function syncApps() {
 
 /* ---- 设置 / Settings ---- */
 
-const DEPTH_NAMES = [N_("标准"), N_("深"), N_("更深")];
+const DEPTH_NAMES = [N_("柔和"), N_("标准"), N_("清晰"), N_("鲜明"), N_("高对比")];
 // 正文字号：所有应用的正文段落跟着变，按钮、标题不变（固件 0.0.36 起）。/ Body text size: body paragraphs in every
 // app follow, buttons and titles stay (firmware 0.0.36+).
-const TEXT_SIZE_NAMES = [N_("小"), N_("中"), N_("大"), N_("特大")];
 const VOLUME_NAMES = [N_("低"), N_("中"), N_("高")];
 
 /* ---- 设置：整页滚动 / Settings: one scrolling page ---- */
 
 // 设置改成一整页滚动，分组和顺序照 mossread 的设置主页：连接与时间 / 显示 / 个性化功能 / 桌面 / 升级和恢复。
 // 684×1216 的版面：标题栏 132+8，底栏 88+8，中间正文区 980 px（140~1120）。块高：section 60、tabs 72、
-// row 80（带 sub 104）、toggle 88（带 sub 104）；一屏约 9 个普通块，这一页二十来个块约两屏，所以用整页滚动。
+// row 80（带 sub 104）、card 114（带 sub 156）、toggle 88（带 sub 104）；一屏约 9 个普通块，这一页二十来个块约两屏，所以用整页滚动。
 // 进入时标题变了走 TOS_COMMIT_NAV → 整屏 GL16 一次；一次手势只推一格（tos_ui_scroll_by 差分刷正文区，题头
 // 与底栏不动），松手不再补刷。
 // Settings is one scrolling page grouped 连接与时间 / 显示 / 个性化功能 / 桌面 / 升级和恢复 after mossread's
@@ -425,72 +427,66 @@ function settingsPage() {
   const pw = os.power.get();
   const wp = os.wallpaper.get();
   const host = st.host.replace(/^https?:\/\//, "");
-  const idle = t(IDLE_NAMES[Math.max(0, IDLE_MIN.indexOf(pw.idle))]);
   const body = [];
+
+// 每一组是 mossread 那种一整块圆角卡片：group: true 的连续行合成一块，行高 82、行间内缩细线。
+// Each group is one rounded card as in mossread: consecutive rows with group: true form one block, 82 tall per row
+// with an inset hairline between them.
+  const G = true;
+
+  // 最上面是 mossread 那张资料卡：头像 + 设备名，右边“编辑 ›”，点开能改名字和头像。
+  // The mossread profile card sits on top: avatar and device name with 编辑 › on the right; tapping it edits the name and
+  // the avatar.
+  body.push({
+    type: "profile",
+    text: os.display.deviceName() || info.device || "TreaderOS",
+    avatar: os.display.avatar() || undefined,
+    onTap() { go("set_profile"); },
+  });
 
   // ---- 连接与时间 / Connection & time ----
   body.push({ type: "section", text: t("连接与时间") });
-  body.push({ type: "row", text: "Wi-Fi", value: st.ssid || t("未连接"), chevron: true, onTap() { go("wifi"); } });
+  // Wi-Fi 行的值和 mossread 一样：连着就写网络名，存过但没连写“未连接”，没配过写“未配置”。
+  // The Wi-Fi row's value follows mossread: the network name when connected, 未连接 when one is saved but not
+  // connected, 未配置 otherwise.
+  const wifiSaved = os.wifi.known().length > 0;
   body.push({
-    type: "toggle",
-    text: t("Wi-Fi 常开"),
-    sub: st.wifiAlways ? t("一直连着，随时可以联网；掉线会自动重连") : t("空闲 30 秒断开，省电；需要联网时才连"),
-    value: st.wifiAlways,
-    onChange() { note = os.host.configure({ wifiAlways: !st.wifiAlways }) ? t("已保存") : t("写不进 TF 卡"); draw(); },
+    type: "row",
+    icon: "wifi",
+    group: G,
+    text: "Wi-Fi",
+    value: st.online && st.ssid ? st.ssid : wifiSaved ? t("未连接") : t("未配置"),
+    chevron: true,
+    onTap() { go("wifi"); },
   });
   if (os.bt && os.bt.supported()) {
     const bt = os.bt.state();
     body.push({
       type: "row",
-      text: t("蓝牙"),
-      sub: !bt.on ? t("关闭") : bt.connected ? t("已连接 · {name}", { name: bt.name }) : bt.connecting ? t("正在连接 {name}", { name: bt.name }) : t("已打开"),
+      icon: "bluetooth",
+      group: G,
+      text: t("蓝牙翻页器"),
+      value: !bt.on ? t("已关闭") : bt.connected ? t("已连接 · {name}", { name: bt.name }) : bt.connecting ? t("正在连接 {name}", { name: bt.name }) : t("已开启"),
       chevron: true,
       onTap() { go("set_bt"); },
     });
   }
-  body.push({ type: "row", text: t("时间与时区"), sub: timeSummary(), chevron: true, onTap() { go("set_time"); } });
+  body.push({ type: "row", icon: "clock", group: G, text: t("日期与时间"), value: t("设置"), chevron: true, onTap() { go("set_time"); } });
+  body.push({ type: "row", icon: "globe", group: G, text: t("DNS 设置"), value: dnsValue(), chevron: true, onTap() { go("set_dns"); } });
 
   // ---- 显示 / Display ----
   body.push({ type: "section", text: t("显示") });
-  body.push({
-    type: "tabs",
-    items: SCALE_NAMES.map((s) => t(s)),
-    value: Math.max(0, SCALES.indexOf(os.display.scale())),
-    onChange(i) { os.display.setScale(SCALES[i]); draw(); },
-  });
-  if (os.frontlight && os.frontlight.get().available) {
-    const fl = os.frontlight.get();
-    body.push({ type: "row", text: t("前光"), value: fl.enabled ? fl.brightness + "%" : t("关闭"), chevron: true, onTap() { go("frontlight"); } });
-  }
   if (os.display.fonts) {
     const f = fontChoice();
-    body.push({ type: "row", text: t("字体"), value: f.want === "builtin" ? t("内置") : fontName(f.want), chevron: true, onTap() { go("font"); } });
+    const fname = f.want === "builtin" ? t("内置") : fontName(f.want);
+    body.push({ type: "row", icon: "type", group: G, text: t("系统字体"), value: fname + " · " + os.display.scale() + "%", chevron: true, onTap() { go("font"); } });
   }
-  if (os.display.textSize) {
-    body.push({
-      type: "tabs",
-      items: TEXT_SIZE_NAMES.map((s) => t(s)),
-      value: os.display.textSize(),
-      onChange(i) { os.display.setTextSize(i); draw(); },
-    });
-  }
-  body.push({
-    type: "tabs",
-    items: DEPTH_NAMES.map((s) => t(s)),
-    value: os.display.textDepth(),
-    onChange(i) { os.display.setTextDepth(i); draw(); },
-  });
-  const smooth = os.display.smooth();
-  body.push({
-    type: "toggle",
-    text: t("文字平滑"),
-    sub: t("字边有灰阶过渡；关掉后只有黑白，翻页残影更少"),
-    value: smooth,
-    onChange() { os.display.setSmooth(!smooth); draw(); },
-  });
+  body.push({ type: "row", icon: "contrast", group: G, text: t("系统对比度"), value: (100 + os.display.textDepth() * 10) + "%", chevron: true, onTap() { go("set_depth"); } });
   const mrCur = os.display.mainRefresh();
   body.push({
     type: "row",
+    icon: "sliders",
+    group: G,
     text: t("主页刷新模式"),
     value: t(["普通", "快刷", "水波纹"][mrCur] || "普通"),
     chevron: true,
@@ -498,43 +494,92 @@ function settingsPage() {
   });
   const homeFull = os.display.homeFull ? os.display.homeFull() : false;
   body.push({
-    type: "toggle",
+    type: "row",
+    icon: "refresh",
+    group: G,
     text: t("首页强刷"),
-    sub: t("每次回到首页整屏刷新一次，残影更少（稍慢）"),
-    value: homeFull,
-    onChange() { os.display.setHomeFull(!homeFull); draw(); },
+    value: homeFull ? t("开启") : t("关闭"),
+    chevron: true,
+    onTap() { os.display.setHomeFull(!homeFull); draw(); },
+  });
+  // 和子页一致：只有 1 / 5 / 10 分钟三档，旧设置里的 2 分钟按 1 分钟显示。/ Same steps as the subpage: 1, 5 or 10
+  // minutes only, and an old 2-minute value reads as 1.
+  const idleMin = pw.idle === 2 ? 1 : pw.idle;
+  const idleText = idleMin === 1 ? t("1 分钟") : idleMin === 5 ? t("5 分钟") : idleMin === 10 ? t("10 分钟") : t("关闭");
+  body.push({
+    type: "row",
+    icon: "eye_closed",
+    group: G,
+    text: t("自动休眠锁屏"),
+    value: idleText,
+    chevron: true,
+    onTap() { go("set_autolock"); },
+  });
+  body.push({
+    type: "toggle",
+    icon: "lock",
+    group: G,
+    text: t("双击解锁"),
+    value: pw.wakePresses === 2,
+    onChange() { os.power.set({ wakePresses: pw.wakePresses === 2 ? 1 : 2 }); draw(); },
   });
   body.push({
     type: "row",
-    text: t("睡眠与锁屏"),
-    sub: (pw.idle ? t("{idle}后自动锁屏", { idle }) : t("不自动锁屏")) + " · " +
-      t("锁屏时{mode}", { mode: t(LOCK_NAMES[Math.max(0, LOCK_MODES.indexOf(pw.mode))]) }) +
-      (pw.pickup ? " · " + t("抬起唤醒") : ""),
+    icon: "power",
+    group: G,
+    text: t("关机睡眠"),
+    value: pw.stagedShutdown ? t("先浅后深") : t("彻底断电"),
     chevron: true,
-    onTap() { go("set_sleep"); },
+    onTap() { go("set_powersleep"); },
+  });
+  const bookImages = os.display.bookImages ? os.display.bookImages() : true;
+  body.push({
+    type: "row",
+    icon: "no_picture",
+    group: G,
+    text: t("关闭书内图片"),
+    value: bookImages ? t("关闭") : t("开启"),
+    chevron: true,
+    onTap() { os.display.setBookImages(!bookImages); draw(); },
+  });
+  if (os.frontlight && os.frontlight.get().available) {
+    const fl = os.frontlight.get();
+    body.push({ type: "row", icon: "light", group: G, text: t("前光"), value: fl.enabled ? fl.brightness + "%" : t("关闭"), chevron: true, onTap() { go("frontlight"); } });
+  }
+  const smooth = os.display.smooth();
+  body.push({
+    type: "toggle",
+    icon: "wave",
+    group: G,
+    text: t("文字平滑"),
+    value: smooth,
+    onChange() { os.display.setSmooth(!smooth); draw(); },
   });
 
   // ---- 个性化功能 / Personalisation ----
   body.push({ type: "section", text: t("个性化功能") });
-  body.push({ type: "row", text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
-  if (os.wallpaper.desktop) {
-    const dk = os.wallpaper.desktop().name;
-    body.push({ type: "row", text: t("桌面背景"), value: dk ? dk.split("/").pop() : t("不用"), chevron: true, onTap() { go("desk"); } });
-  }
   body.push({
     type: "row",
+    icon: "ticket",
+    group: G,
     text: t("锁屏样式"),
     value: t((LOCK_STYLES.find((x) => x[0] === os.display.lockStyle()) || LOCK_STYLES[0])[1]),
     chevron: true,
     onTap() { go("set_lockstyle"); },
   });
-  body.push({ type: "row", text: t("锁屏密码"), value: os.display.lockPin() ? t("已开启") : t("已关闭"), chevron: true, onTap() { pinNew = null; go("set_lockpin"); } });
-  body.push({ type: "row", text: t("状态栏签名"), value: os.display.signature() || t("未设置"), chevron: true, onTap() { go("set_signature"); } });
+  body.push({ type: "row", icon: "lock", group: G, text: t("锁屏密码"), value: os.display.lockPin() ? t("已开启") : t("已关闭"), chevron: true, onTap() { pinNew = null; go("set_lockpin"); } });
+  body.push({ type: "row", icon: "text_align", group: G, text: t("状态栏签名"), value: os.display.signature() || t("未设置"), chevron: true, onTap() { go("set_signature"); } });
+  body.push({ type: "row", icon: "picture", group: G, text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
+  if (os.wallpaper.desktop) {
+    const dk = os.wallpaper.desktop().name;
+    body.push({ type: "row", icon: "display", group: G, text: t("桌面背景"), value: dk ? dk.split("/").pop() : t("不用"), chevron: true, onTap() { go("desk"); } });
+  }
   const tarot = os.display.tarot();
   body.push({
     type: "toggle",
+    icon: "heart",
+    group: G,
     text: t("今日塔罗"),
-    sub: t("锁屏上显示今天的塔罗牌，每天一张"),
     value: tarot,
     onChange() { os.display.setTarot(!tarot); draw(); },
   });
@@ -542,8 +587,9 @@ function settingsPage() {
   const homeTarot = homeTarotOn();
   body.push({
     type: "toggle",
+    icon: "tomato",
+    group: G,
     text: t("桌面今日塔罗"),
-    sub: desk ? t("用了桌面背景时不能打开") : t("桌面顶上显示今天的牌，和锁屏同一张"),
     value: homeTarot,
     locked: !!desk,
     onChange() {
@@ -555,11 +601,13 @@ function settingsPage() {
 
   // ---- 桌面 / Desktop ----
   body.push({ type: "section", text: t("桌面") });
-  body.push({ type: "row", text: t("桌面排列"), value: t("{n} 个应用", { n: orderedApps().length }), chevron: true, onTap() { go("order"); } });
+  body.push({ type: "row", icon: "grid", group: G, text: t("桌面排列"), value: t("{n} 个应用", { n: orderedApps().length }), chevron: true, onTap() { go("order"); } });
   body.push({
     type: "row",
+    icon: "server",
+    group: G,
     text: t("宿主"),
-    sub: st.paired ? t("已配对 · {host}", { host }) : st.hasHost ? t("未配对 · {host}", { host }) : t("还没填宿主地址"),
+    value: st.paired ? t("已配对") : st.hasHost ? t("未配对") : t("未配置"),
     chevron: true,
     onTap() { go("set_host"); },
   });
@@ -567,36 +615,40 @@ function settingsPage() {
   // ---- 升级和恢复 / Update & restore ----
   body.push({ type: "section", text: t("升级和恢复") });
   if (info.firmwareUpdates !== false) {
-    body.push({ type: "row", text: t("系统更新"), sub: t("当前版本 {version}", { version: info.version }), chevron: true, onTap() { go("update"); } });
+    body.push({ type: "row", icon: "download", group: G, text: t("系统升级"), value: t("OTA / TF 卡"), chevron: true, onTap() { go("update"); } });
   }
+  body.push({ type: "row", icon: "copy", group: G, text: t("保存与恢复"), value: t("配置"), chevron: true, onTap() { go("set_config"); } });
+  body.push({ type: "row", icon: "rotate", group: G, text: t("屏幕修复"), value: t("清除条纹"), chevron: true, onTap() { go("set_repair"); } });
+  body.push({ type: "row", icon: "chip", group: G, text: t("BOOT 刷机"), value: t("电脑刷机"), chevron: true, onTap() { go("set_boot"); } });
+  body.push({ type: "row", icon: "refresh", group: G, text: t("恢复出厂设置"), value: t("重置系统"), chevron: true, onTap() { go("set_factory"); } });
+  body.push({ type: "row", icon: "memory", group: G, text: t("内存诊断"), value: t("RAM / PSRAM 峰值"), chevron: true, onTap() { go("set_mem"); } });
   if (os.sound && os.sound.supported()) {
     const parts = [];
     parts.push(t("应用提示音{state}", { state: os.sound.enabled() ? t("开") : t("关") }));
     parts.push(t("触摸音{state}", { state: os.sound.touch() ? t("开") : t("关") }));
     parts.push(t("音量{level}", { level: t(VOLUME_NAMES[os.sound.volume() - 1]) }));
-    body.push({ type: "row", text: t("声音"), sub: parts.join(" · "), chevron: true, onTap() { go("set_sound"); } });
+    body.push({ type: "row", icon: "sound", group: G, text: t("声音"), value: parts.join(" · "), chevron: true, onTap() { go("set_sound"); } });
   }
   body.push({
     type: "row",
+    icon: "globe",
+    group: G,
     text: t("语言"),
-    sub: (LANGS.find((l) => l[0] === os.lang()) || LANGS[0])[1],
+    value: (LANGS.find((l) => l[0] === os.lang()) || LANGS[0])[1],
     chevron: true,
     onTap() { go("set_lang"); },
   });
   body.push({
     type: "row",
+    icon: "info",
+    group: G,
     text: t("关于 TreaderOS"),
-    sub: t("版本 {version}", { version: info.version }) + " · " + t("字体{font}", { font: info.font || t("内置") }),
+    value: t("版本 {version}", { version: info.version }),
     chevron: true,
     onTap() { go("set_about"); },
   });
-  body.push({ type: "row", text: t("屏幕修复"), sub: t("整屏重画清残影；若条纹仍在可再做一次"), chevron: true, onTap() { go("set_repair"); } });
-  body.push({ type: "row", text: t("保存与恢复"), sub: t("备份个性化设置到 TF 卡"), chevron: true, onTap() { go("set_config"); } });
-  body.push({ type: "row", text: t("BOOT 刷机"), sub: t("用 USB 连接电脑，再打开官网刷机页"), chevron: true, onTap() { go("set_boot"); } });
-  body.push({ type: "row", text: t("恢复出厂设置"), sub: t("清除全部设置并重启"), chevron: true, onTap() { go("set_factory"); } });
-  body.push({ type: "row", text: t("内存诊断"), sub: t("堆内存用量与峰值"), chevron: true, onTap() { go("set_mem"); } });
 
-  ui.render({ title: t("设置"), back: true, body, dialog: clashDialog() }, { scroll: true });
+  ui.render({ title: t("设置"), back: true, body, dialog: clashDialog() }, { scroll: true, keepPage: "settings" });
 }
 
 // 状态栏签名：状态栏中间显示的那行字，留空则隐藏。/ Status-bar signature: the centred text, empty to hide.
@@ -614,6 +666,80 @@ function signaturePage() {
   ];
   if (note) body.push({ type: "text", text: note });
   ui.render({ title: t("状态栏签名"), back: true, body });
+}
+
+// 资料卡（照 mossread）：设备名称和更换头像两行；名字在下面的输入页改，头像在 pictures 里选。
+// The profile card (after mossread): a device name and a change-avatar row; the name is edited on the input page below
+// and the avatar picked from pictures.
+function profilePage() {
+  const name = os.display.deviceName() || os.info().device || "";
+  const av = os.display.avatar();
+  const body = [
+    { type: "text", text: t("自定义名称与头像") },
+    { type: "row", text: t("设备名称"), value: name, chevron: true, onTap() { go("set_name"); } },
+    {
+      type: "row",
+      text: t("更换头像"),
+      value: av ? t("已选择图片") : t("默认图标"),
+      chevron: true,
+      onTap() { go("set_avatar"); },
+    },
+  ];
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("个人资料"), back: true, body });
+}
+
+// 设备名称：输入页，留空回到板子给的名字。/ Device name: an input page; empty goes back to the board's name.
+function namePage() {
+  const body = [
+    { type: "text", text: t("显示在设置页的资料卡") },
+    {
+      type: "input",
+      text: t("设备名称"),
+      value: os.display.deviceName(),
+      placeholder: os.info().device || "",
+      chinese: true,
+      onSubmit(v) { note = os.display.setDeviceName(v.trim()) ? t("已保存") : t("写不进 TF 卡"); draw(); },
+    },
+  ];
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("设备名称"), back: true, body });
+}
+
+// 换头像：照 mossread 的选择头像页，第一行“使用默认图标”，下面列 pictures 里的图，当前那张在值上写“当前”。
+// Change avatar: after mossread's picker — 使用默认图标 first, then the pictures, the chosen one marked 当前.
+function avatarPage() {
+  const cur = os.display.avatar();
+  const list = pictures();
+  const body = [];
+  body.push({ type: "text", text: t("TF 卡 pictures 文件夹中的 JPG / PNG 图片") });
+  body.push({
+    type: "row",
+    text: t("使用默认图标"),
+    value: cur ? t("选择") : t("当前"),
+    chevron: !cur,
+    onTap() {
+      if (!cur) return;
+      note = os.display.setAvatar("") ? t("已换回默认图标") : t("写不进 TF 卡");
+      draw();
+    },
+  });
+  if (!list.length) {
+    body.push({ type: "text", text: t("卡上的 pictures 文件夹里还没有图。点下面“手机上传”用手机浏览器传上来；也可以在小红书、微博、X 看图时点“存图”，或者用电脑把 JPEG、PNG 拷进去。") });
+  } else {
+    for (const n of list) {
+      const on = cur && cur === "pictures:" + n;
+      body.push({
+        type: "row",
+        text: n.split("/").pop().replace(PIC, ""),
+        value: on ? t("当前") : undefined,
+        check: on,
+        onTap() { note = os.display.setAvatar("pictures:" + n) ? t("头像已换好") : t("写不进 TF 卡"); draw(); },
+      });
+    }
+  }
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("选择头像"), back: true, body, dock: [{ text: t("手机上传"), icon: "wifi", onTap: uploadPictures }] });
 }
 
 // 锁屏密码：4 位数字，只存加盐哈希（TF 卡 TreaderOS/lock_pin.txt）。/ Lock-screen PIN: 4 digits, salted hash only.
@@ -658,17 +784,26 @@ function repairPage() {
   ui.render({ title: t("屏幕修复"), back: true, body });
 }
 
-// 内存诊断：堆用量一眼。/ Memory diagnostics: heap usage at a glance.
+// 内存诊断：照 mossread 分内部 SRAM 与 PSRAM 两段，各报空闲、最大连续、当前状态。/ Memory diagnostics:
+// mossread's two blocks, internal SRAM and PSRAM, each with free, largest block and a verdict.
 function memPage() {
   const m = os.mem();
-  const kb = (n) => Math.round(n / 1024);
-  const free = Math.max(0, m.heap - m.used);
+  const kb = (n) => Math.round((n || 0) / 1024);
+  const dramState = m.dramMin < 8 * 1024 ? t("历史最低危险") : m.dramFree < 24 * 1024 ? t("偏紧") : t("健康");
+  const psramState = m.psramLargest < 128 * 1024 ? t("最大连续偏小") : t("健康");
   const body = [
-    { type: "row", text: t("总堆"), value: kb(m.heap) + " KB" },
-    { type: "row", text: t("已用"), value: kb(m.used) + " KB" },
-    { type: "row", text: t("空闲"), value: kb(free) + " KB" },
-    { type: "row", text: t("峰值"), value: kb(m.peak) + " KB" },
-    { type: "text", text: t("空闲低于 24 KB 偏紧，高于 60 KB 健康。") },
+    { type: "section", text: t("内部 SRAM（DIRAM）") },
+    { type: "row", text: t("空闲"), value: kb(m.dramFree) + " KB", group: true },
+    { type: "row", text: t("最大连续"), value: kb(m.dramLargest) + " KB", group: true },
+    { type: "row", text: t("当前状态"), value: dramState, group: true },
+    { type: "text", text: t("空闲过低易缺字/闪退；历史最低接近 0 表示曾有页面几乎耗尽") },
+    { type: "text", text: t("参考：空闲 < 24 KB 偏紧，> 60 KB 健康") },
+    { type: "section", text: "PSRAM" },
+    { type: "row", text: t("空闲"), value: kb(m.psramFree) + " KB", group: true },
+    { type: "row", text: t("最大连续"), value: kb(m.psramLargest) + " KB", group: true },
+    { type: "row", text: t("当前状态"), value: psramState, group: true },
+    { type: "text", text: t("PSRAM 通常充裕；最大连续偏小会限制大图/封面解码") },
+    { type: "text", text: t("数值为当前运行态，进出不同页面后再看会变化") },
   ];
   ui.render({ title: t("内存诊断"), back: true, body });
 }
@@ -729,28 +864,36 @@ function configBackupPage() {
 // 主页刷新模式：照 mossread 的三档（普通 / 快刷 / 水波纹）。/ Main refresh mode: mossread's three options.
 function mainRefreshPage() {
   const cur = os.display.mainRefresh();
-  const modes = [[0, "普通", "保留灰阶层次，兼顾画面清晰度"], [1, "快刷", "黑白快刷，翻页更快"], [2, "水波纹", "以水波纹切换页面，保留灰阶"]];
-  const body = modes.map(([v, name, sub]) => ({
+  const modes = [[0, "普通", "保留灰阶层次，兼顾画面清晰度"], [1, "快刷", "黑白快刷，亚克力用细棋盘格"], [2, "水波纹", "以水波纹切换页面，保留灰阶"]];
+  const body = [{ type: "section", text: t("首页 · 书架 · 文件管理 · 设置") }];
+  body.push(...modes.map(([v, name, sub]) => ({
     type: "row",
     text: t(name),
     sub: t(sub),
+    card: true,
     check: cur === v,
     onTap() { os.display.setMainRefresh(v); draw(); },
-  }));
-  body.push({ type: "text", text: t("作用于桌面、书架、文件管理和设置页面。") });
+  })));
   ui.render({ title: t("主页刷新模式"), back: true, body });
 }
 
-// 锁屏样式：用 mossread 的六档数值，本系统支持其中三档 / Lock style: mossread's six values, three supported here.
+// 锁屏样式：照 mossread 的六档一列卡片，本系统支持其中三档（其余置灰、点不了）。
+// Lock style: mossread's six entries as one card column; three are supported here and the rest are grayed out.
 function lockStylePage() {
   const cur = os.display.lockStyle();
-  const body = LOCK_STYLES.map(([v, name, sub]) => ({
+  const body = [{ type: "section", text: t("选择电源键锁屏后的画面") }];
+  body.push(...LOCK_STYLES.map(([v, name, sub, ok]) => ({
     type: "row",
     text: t(name),
     sub: t(sub),
+    card: true,
     check: cur === v,
+    disabled: !ok,
     onTap() { os.display.setLockStyle(v); draw(); },
-  }));
+  })));
+  body.push({ type: "text", text: t("透明书封放入 pictures · 推荐 684 × 1216") });
+  const wp = os.wallpaper.get();
+  if (wp) body.push({ type: "row", text: t("当前壁纸"), value: wp });
   body.push({ type: "text", text: t("阅读票根、书架拼贴、透明 PNG 书封依赖阅读器，本系统未提供。") });
   ui.render({ title: t("锁屏样式"), back: true, body });
 }
@@ -762,6 +905,7 @@ function langPage() {
   const body = LANGS.map(([code, name]) => ({
     type: "row",
     text: name,
+    card: true,
     check: code === cur,
     onTap() { if (code !== cur) os.setLang(code); draw(); },
   }));
@@ -816,6 +960,7 @@ function btPage() {
     type: "toggle",
     text: t("使用蓝牙"),
     sub: t("连蓝牙翻页器、遥控器、键盘或鼠标，用它翻页"),
+    card: true,
     value: st.on,
     onChange() {
       busy = st.on ? "" : t("正在打开蓝牙…");
@@ -1072,16 +1217,32 @@ function frontlightPage() {
   ] });
 }
 
-function sleepPage() {
+// 自动休眠锁屏（照 mossread 的四张选项卡：1/5/10 分钟与关闭），底部保留「锁屏时」的三种方式与抬起唤醒。
+// Auto lock, after mossread's four option cards (1/5/10 minutes and off), keeping the three lock styles and
+// lift-to-wake at the bottom.
+function autoLockPage() {
   const pw = os.power.get();
-  const body = [];
-  body.push({ type: "section", text: t("多久不碰自动锁屏") });
-  body.push({
-    type: "tabs",
-    items: IDLE_NAMES.map((s) => t(s)),
-    value: Math.max(0, IDLE_MIN.indexOf(pw.idle)),
-    onChange(i) { os.power.set({ idle: IDLE_MIN[i] }); draw(); },
-  });
+  const levels = [1, 5, 10, 0];
+  const names = [N_("1 分钟"), N_("5 分钟"), N_("10 分钟"), N_("关闭")];
+  // 旧设置里的 2 分钟不在 mossread 的四档里，按 1 分钟显示选中。/ The old 2-minute value is not one of mossread's
+  // four steps, so it reads as 1 minute selected.
+  const cur = pw.idle === 2 ? 1 : pw.idle;
+  const body = [{ type: "section", text: t("无操作后自动锁屏") }];
+  for (let i = 0; i < levels.length; i++) {
+    body.push({
+      type: "row",
+      text: t(names[i]),
+      card: true,
+      check: cur === levels[i],
+      onTap() { os.power.set({ idle: levels[i] }); draw(); },
+    });
+  }
+  // 说明照 mossread 分两句、各占一行，不并成一段。/ The notes stay two separate lines as in mossread, not one paragraph.
+  body.push({ type: "text", text: t("操作后重新计时，传输和升级期间暂停。") });
+  body.push({ type: "text", text: t("锁屏先浅睡，10 分钟后进入深睡。") });
+  // 「锁屏时」的三种方式留在本页底部（mossread 把它放在睡眠演示页；设置主页只保留它那一行「关机睡眠」）。
+  // The three lock styles stay at the bottom of this page (mossread keeps them on the sleep demo page; the settings
+  // home keeps only the 关机睡眠 row).
   body.push({ type: "section", text: t("锁屏时") });
   body.push({
     type: "tabs",
@@ -1099,14 +1260,35 @@ function sleepPage() {
     value: !!pw.pickup,
     onChange() { os.power.set({ pickup: !pw.pickup }); draw(); },
   });
+  ui.render({ title: t("自动休眠锁屏"), back: true, body });
+}
+
+// 关机睡眠（照 mossread 的两张卡）：电源菜单里的「关机」是彻底断电，还是先浅睡十分钟再深睡。
+// Shutdown sleep, after mossread's two cards: whether "Power off" in the power menu cuts the host at once or
+// light-sleeps for ten minutes first.
+function powerSleepPage() {
+  const pw = os.power.get();
+  const body = [{ type: "section", text: t("选择电源菜单中“关机”的方式") }];
+  const staged = !!pw.stagedShutdown;
   body.push({
-    type: "toggle",
-    text: t("双击解锁"),
-    sub: t("浅睡锁屏时按电源键两次才解锁"),
-    value: pw.wakePresses === 2,
-    onChange() { os.power.set({ wakePresses: pw.wakePresses === 2 ? 1 : 2 }); draw(); },
+    type: "row",
+    text: t("彻底关机"),
+    sub: t("完全断电，长按电源键开机"),
+    card: true,
+    check: !staged,
+    onTap() { os.power.set({ stagedShutdown: false }); draw(); },
   });
-  ui.render({ title: t("睡眠与锁屏"), back: true, body });
+  body.push({
+    type: "row",
+    text: t("先浅睡，10 分钟后深睡"),
+    sub: t("锁屏画面保留；深睡后短按电源键开机"),
+    card: true,
+    check: staged,
+    onTap() { os.power.set({ stagedShutdown: true }); draw(); },
+  });
+  body.push({ type: "text", text: t("浅睡时按键直接返回，深睡时会重新开机。") });
+  body.push({ type: "text", text: t("锁屏样式同时适用于壁纸与阅读票根。") });
+  ui.render({ title: t("关机睡眠"), back: true, body });
 }
 
 /* ---- 时间与时区（照 Treader）/ Time and zone (after Treader) ---- */
@@ -1125,11 +1307,22 @@ function timePage() {
   const tm = os.time.get();
   const z = tm.zones[tm.zone] || { name: "", offset: "" };
   const d = new Date(tm.now);
+  const shown = tm.valid
+    ? d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "  " + pad2(d.getHours()) + ":" + pad2(d.getMinutes())
+    : t("未设置");
   const body = [];
+  body.push({ type: "section", text: t("当前时间 · 北京时间") });
+  body.push({ type: "row", text: shown });
+  body.push({
+    type: "row",
+    text: t("通过 WiFi 对时"),
+    value: t("立即同步 ›"),
+    onTap() { note = os.time.sync() ? t("已对上时间") : t("没对上，检查网络再试"); draw(); },
+  });
   body.push({
     type: "toggle",
     text: t("自动校时"),
-    sub: t("联网时顺便对时"),
+    sub: t("联网时自动对时"),
     value: tm.auto,
     onChange() { os.time.set({ auto: !tm.auto }); draw(); },
   });
@@ -1142,8 +1335,10 @@ function timePage() {
     chevron: !tm.auto,
     onTap: tm.auto ? undefined : () => { tset = null; go("set_tset"); },
   });
-  body.push({ type: "text", text: t("自动校时开着时，设备每次联网都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。时间存在板上的时钟里，断电也继续走。") });
-  ui.render({ title: t("时间与时区"), back: true, body });
+  body.push({ type: "text", text: t("对时成功后由内部时钟持续走时，无需保持联网。") });
+  body.push({ type: "text", text: t("长时间离线可能产生误差，建议定期重新对时。") });
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("日期与时间"), back: true, body });
 }
 
 function zonePage() {
@@ -1155,6 +1350,46 @@ function zonePage() {
     onTap() { os.time.set({ zone: i }); go("set_time"); },
   }));
   ui.render({ title: t("时区"), back: true, body });
+}
+
+/* ---- DNS / DNS servers ---- */
+
+// 照 mossread 的内置六项：第一项跟随路由器，其余是常见公共 DNS。/ mossread's six built-in entries: the first
+// follows the router, the rest are common public resolvers.
+const DNS_LIST = [
+  { name: N_("跟随路由器 DNS"), main: "", backup: "" },
+  { name: N_("公共 DNS 默认"), main: "223.5.5.5", backup: "119.29.29.29" },
+  { name: N_("阿里公共 DNS"), main: "223.5.5.5", backup: "223.6.6.6" },
+  { name: N_("腾讯公共 DNS"), main: "119.29.29.29", backup: "119.28.28.28" },
+  { name: N_("114 公共 DNS"), main: "114.114.114.114", backup: "114.114.115.115" },
+  { name: N_("谷歌公共 DNS"), main: "8.8.8.8", backup: "8.8.4.4" },
+];
+
+// 设置主页那一行显示现在选的是哪一项：认不出来就直接显示主 DNS 地址。
+// The settings row shows which entry is picked; an unknown pair shows its main address.
+function dnsValue() {
+  const d = os.host.dns();
+  for (let i = 0; i < DNS_LIST.length; i++)
+    if (DNS_LIST[i].main === d.main && DNS_LIST[i].backup === d.backup) return t(DNS_LIST[i].name);
+  return d.main || t("跟随路由器 DNS");
+}
+
+function dnsPage() {
+  const d = os.host.dns();
+  const body = [{ type: "section", text: t("DNS 解析") }];
+  DNS_LIST.forEach((e) => {
+    const on = e.main === d.main && e.backup === d.backup;
+    body.push({
+      type: "row",
+      text: t(e.name),
+      sub: e.main ? e.main + (e.backup ? " / " + e.backup : "") : t("不修改 · 用路由器下发"),
+      card: true,
+      check: on,
+      onTap() { os.host.setDns(e.main, e.backup); draw(); },
+    });
+  });
+  body.push({ type: "text", text: t("选择后立即生效；切换运营商 DNS 遇问题时可回到跟随路由器。") });
+  ui.render({ title: t("DNS 设置"), back: true, body });
 }
 
 // 手动设置时间：年月日时分五栏，每栏上下各一个加减（照 Treader）。/ Setting the time by hand: five columns for year,
@@ -1381,25 +1616,105 @@ async function addNetwork(n) {
   draw();
 }
 
+// 「前往传输」照 mossread 进系统传文件页：手机把 .tpk 放进 Apps/.inbox、图片放进 pictures/，停了以后装包并让图片列表重扫。
+// 收完留在 Wi-Fi 页；装的包留在 results 里，回桌面时照旧弹“刚才安装”。
+// "Go to transfer" opens the system transfer page as mossread does: the phone drops .tpk packages into Apps/.inbox and
+// pictures into pictures/; when it stops, packages install and the picture list rescans. It stays on the Wi-Fi page; the
+// install results stay in `results`, so the "刚才安装" dialog still shows back on the home page.
+async function wifiTransfer() {
+  const r = await ui.transfer({
+    title: t("Wi-Fi 传文件"),
+    folders: [
+      { path: "inbox:", label: t("应用包"), exts: [".tpk"] },
+      { path: "pictures:", label: t("图片"), exts: [".jpg", ".jpeg", ".png"] },
+    ],
+  });
+  if (r.count) {
+    results = os.install();
+    picCache = null;
+    note = t("收到 {n} 个文件", { n: r.count });
+  }
+  draw();
+}
+
+// Wi-Fi 页照 mossread 的设置子页：没有卡片也没有图标，就是几行平铺的「名字 · 值」，行间一道内缩细线；先一段「当前网络 /
+// 已保存网络」的行，再「连接或更改网络」「附近网络」「自动连接」，最后一行说明。「前往传输」照 mossread 进系统传文件页；
+// 扫描列表单开一页（wifiNetPage），由「附近网络」那行进去。
+// The Wi-Fi page follows mossread's settings sub-page: no cards and no icons, just flat "name · value" rows with an inset
+// hairline between them — a current/saved network row, then 连接或更改网络, 附近网络 and 自动连接, then one note line.
+// "Go to transfer" opens the system transfer page as mossread does; the scan list lives on its own page (wifiNetPage),
+// reached from the 附近网络 row.
 function wifiPage() {
+  const known = os.wifi.known();
+  const st = os.host.status();
+  const live = !!(st.online && st.ssid);
+  const saved = known.length ? known[0].ssid : "";
+  const body = [];
+  body.push({ type: "section", text: live ? t("当前网络") : t("已保存网络") });
+  body.push({
+    type: "row",
+    flat: true,
+    text: live ? st.ssid : saved || t("尚未配置"),
+    value: live ? t("已连接") : saved ? t("未连接") : "",
+    onTap() { if (!live && saved) { netPick = { ssid: saved, own: known[0].source === "own", first: true }; draw(); } },
+  });
+  body.push({ type: "row", flat: true, chevron: true, text: t("连接或更改网络"), value: t("前往传输"), onTap: wifiTransfer });
+  body.push({ type: "row", flat: true, chevron: true, text: t("附近网络"), onTap() { go("wifi_net"); } });
+  body.push({
+    type: "row",
+    flat: true,
+    text: t("自动连接"),
+    value: st.wifiAlways ? t("开启") : t("关闭"),
+    onTap() {
+      note = os.host.configure({ wifiAlways: !st.wifiAlways }) ? t("已保存") : t("写不进 TF 卡");
+      draw();
+    },
+  });
+  body.push({ type: "text", text: t("配网后可在日期与时间中对时；关闭后不再后台重连。") });
+  if (note) body.push({ type: "text", text: note });
+  const choose = netPick && {
+    title: t("“{ssid}”", { ssid: netPick.ssid }),
+    text: netPick.first ? t("已经排在最前，联网时先试它。") : t("优先使用：排到最前，下次联网先用它；正连着别的网络时会换过来。"),
+    buttons: [
+      { text: t("取消"), onTap() { netPick = null; draw(); } },
+      ...(netPick.own ? [{ text: t("忘记"), onTap() { forgetting = netPick.ssid; netPick = null; draw(); } }] : []),
+      ...(netPick.first ? [] : [{
+        text: t("优先使用"),
+        primary: true,
+        onTap() {
+          note = os.wifi.prefer(netPick.ssid) ? t("“{ssid}”排到最前了，下次联网先用它", { ssid: netPick.ssid }) : t("没改成（卡写不进）");
+          netPick = null;
+          draw();
+        },
+      }]),
+    ],
+  };
+  ui.render({ title: "Wi-Fi", back: true, body, dialog: choose || forgetDialog() });
+}
+
+function forgetDialog() {
+  if (!forgetting) return undefined;
+  return {
+    title: t("忘记“{name}”？", { name: forgetting }),
+    text: t("从卡上的列表里删掉这个网络和它的密码。"),
+    buttons: [
+      { text: t("取消"), onTap() { forgetting = null; draw(); } },
+      {
+        text: t("忘记"),
+        primary: true,
+        onTap() { note = os.wifi.forget(forgetting) ? t("已忘记“{name}”", { name: forgetting }) : t("没删掉"); forgetting = null; draw(); },
+      },
+    ],
+  };
+}
+
+function wifiNetPage() {
   // 进页自动扫一次并缓存；之后只有点右上角「重新扫描」才刷新。/ Scan once on entering and cache; after that only the
   // refresh action re-scans.
   if (!nearby && !scanning) { scanNearby(); return; }
   const known = os.wifi.known();
   const st = os.host.status();
   const body = [];
-  // 总开关：默认开，存 config.json；关掉就和以前一样空闲 30 秒断开省电。/ The master switch: on by default, stored in
-  // config.json; turning it off restores the old idle shutdown after 30 s.
-  body.push({
-    type: "toggle",
-    text: t("Wi-Fi 常开"),
-    sub: st.wifiAlways ? t("一直连着，随时可以联网；掉线会自动重连") : t("空闲 30 秒断开，省电；需要联网时才连"),
-    value: st.wifiAlways,
-    onChange() {
-      note = os.host.configure({ wifiAlways: !st.wifiAlways }) ? t("已保存") : t("写不进 TF 卡");
-      draw();
-    },
-  });
   // 点一个网络：优先使用（排到最前，下次联网先用它）或忘记（只有自己保存的能忘记）。/ Tapping a network: prefer it
   // (to the front, used first next time) or forget it (only our own can be forgotten).
   const pick = (k, i) => () => { netPick = { ssid: k.ssid, own: k.source === "own", first: i === 0 }; draw(); };
@@ -1456,22 +1771,11 @@ function wifiPage() {
       }]),
     ],
   };
-  const dialog = choose || forgetting && {
-    title: t("忘记“{name}”？", { name: forgetting }),
-    text: t("从卡上的列表里删掉这个网络和它的密码。"),
-    buttons: [
-      { text: t("取消"), onTap() { forgetting = null; draw(); } },
-      {
-        text: t("忘记"),
-        primary: true,
-        onTap() { note = os.wifi.forget(forgetting) ? t("已忘记“{name}”", { name: forgetting }) : t("没删掉"); forgetting = null; draw(); },
-      },
-    ],
-  };
+  const dialog = choose || forgetDialog();
   // 搜索在标题栏右边的刷新图标；正在搜时不放，避免连点。/ Scanning is the refresh icon at the right of the title
   // bar, left out while a scan runs so it cannot be tapped twice.
   const actions = scanning ? [] : [{ text: nearby ? t("重新扫描") : t("搜索"), icon: "refresh", onTap: scanNearby }];
-  ui.render({ title: "Wi-Fi", back: true, body, dialog, actions });
+  ui.render({ title: t("附近网络"), back: true, body, dialog, actions });
 }
 
 /* ---- 字体 / Font ---- */
@@ -1490,6 +1794,7 @@ function fontName(path) {
 // 选了“自动”、重启后会换字体时为真（“自动”存成空，fontChoice 看不出来）。/ True after picking Automatic when a
 // restart will change the font (Automatic is saved as empty, which fontChoice cannot tell apart).
 let fontAutoRestart = false;
+let fontPageNo = 0;
 
 function fontPage() {
   const f = fontChoice();
@@ -1497,11 +1802,26 @@ function fontPage() {
   const list = os.display.fonts();
   // 自动：回到没选过，用 fonts 里排第一的，没有就用内置。/ Automatic: back to never picked, the first font in
   // fonts/, or the built-in one when there is none.
-  const body = [
-    { type: "row", text: t("自动（fonts 里排第一的）"), check: !picked, onTap() { pickFont(""); } },
-    { type: "row", text: t("内置（源样圆体）"), check: picked === "builtin", onTap() { pickFont("builtin"); } },
+  const sz = os.display.scale();
+  const fontRows = [
+    { type: "row", text: t("思源黑体（内建）"), check: picked === "builtin", card: true, onTap() { pickFont("builtin"); } },
+    ...list.map((x) => ({ type: "row", text: x.name, check: picked === x.path, card: true, onTap() { pickFont(x.path); } })),
   ];
-  list.forEach((x) => body.push({ type: "row", text: x.name, check: picked === x.path, onTap() { pickFont(x.path); } }));
+  const per = 4;
+  const pages = Math.max(1, Math.ceil(fontRows.length / per));
+  if (fontPageNo >= pages) fontPageNo = 0;
+  // 字号并入系统字体（mossread 同样这么做）：只有系统字号一档，正文大小在阅读页里调。
+  // / Text size lives in the font page as in mossread: one system size step only; body size is set in the reader.
+  const body = [
+    { type: "row", text: t("系统字号"), value: sz + "%", sub: t("轻点切换，最大 200%"), card: true, onTap() { go("set_scale"); } },
+    { type: "section", text: t("效果预览") },
+    { type: "row", text: t("阅读，让时间慢下来"), sub: "Aa 123", card: true },
+    { type: "section", text: t("选择字体") },
+    { type: "row", text: t("自动（fonts 里排第一的）"), check: !picked, card: true, onTap() { pickFont(""); } },
+  ];
+  const first = fontPageNo * per;
+  for (let i = first; i < Math.min(first + per, fontRows.length); i += 2) body.push({ type: "stack", items: fontRows.slice(i, i + 2) });
+  if (pages > 1) body.push({ type: "row", text: t("{n} / {total} 页", { n: fontPageNo + 1, total: pages }), chevron: true, onTap() { fontPageNo = (fontPageNo + 1) % pages; draw(); } });
   if (!list.length) body.push({ type: "text", text: t("TF 卡的 fonts 文件夹里还没有字体。") });
   if (note) body.push({ type: "text", text: note });
   body.push({ type: "text", text: t("想用自己的字体：把 .ttf 文件放进 TF 卡的 fonts 文件夹，再回到这里选。") });
@@ -1509,7 +1829,24 @@ function fontPage() {
     body.push({ type: "text", text: t("重启后换成新字体。") });
     body.push({ type: "button", text: t("现在重启"), primary: true, onTap() { os.restart(); } });
   }
-  ui.render({ title: t("字体"), back: true, body });
+  ui.render({ title: t("系统字体"), back: true, body });
+}
+
+// 系统字号：照 mossread 的 11 格页（100%..200%）。/ System font size: mossread's 11-cell page.
+function systemSizePage() {
+  const sz = os.display.scale();
+  const levels = [100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200];
+  const cell = (v) => ({ type: "row", text: v + "%", card: true, check: v === sz, onTap() { os.display.setScale(v); draw(); } });
+  const body = [{ type: "section", text: t("界面文字大小") }];
+  for (let i = 0; i < levels.length; i += 2) body.push({ type: "stack", items: levels.slice(i, i + 2).map(cell) });
+  ui.render({ title: t("系统字号"), back: true, body });
+}
+
+function textDepthPage() {
+  const v = os.display.textDepth();
+  const body = [{ type: "section", text: t("调整系统界面的灰阶层次与清晰度") }].concat(
+    DEPTH_NAMES.map((s, i) => ({ type: "row", text: t(s), value: (100 + i * 10) + "%", card: true, check: i === v, onTap() { os.display.setTextDepth(i); draw(); } })));
+  ui.render({ title: t("系统对比度"), back: true, body });
 }
 
 function pickFont(path) {
@@ -1705,13 +2042,17 @@ function draw() {
   else if (page === "set_host") hostPage();
   else if (page === "set_lang") langPage();
   else if (page === "frontlight") frontlightPage();
-  else if (page === "set_sleep") sleepPage();
+  else if (page === "set_autolock") autoLockPage();
+  else if (page === "set_powersleep") powerSleepPage();
   else if (page === "set_sound") soundPage();
   else if (page === "set_bt") btPage();
   else if (page === "bt_scan") btScanPage();
   else if (page === "bt_dev") btDevPage();
   else if (page === "set_about") aboutPage();
   else if (page === "set_signature") signaturePage();
+  else if (page === "set_profile") profilePage();
+  else if (page === "set_name") namePage();
+  else if (page === "set_avatar") avatarPage();
   else if (page === "set_lockpin") lockPinPage();
   else if (page === "set_mem") memPage();
 else if (page === "set_repair") repairPage();
@@ -1722,12 +2063,16 @@ else if (page === "set_boot") bootPage();
 else if (page === "set_factory") factoryResetPage();
   else if (page === "set_time") timePage();
   else if (page === "set_tz") zonePage();
+  else if (page === "set_dns") dnsPage();
   else if (page === "set_tset") tsetPage();
   else if (page === "wifi") wifiPage();
+  else if (page === "wifi_net") wifiNetPage();
   else if (page === "update") updatePage();
   else if (page === "wallpaper") wallpaperPage();
   else if (page === "desk") deskPage();
   else if (page === "font") fontPage();
+  else if (page === "set_scale") systemSizePage();
+  else if (page === "set_depth") textDepthPage();
   else if (page === "order") orderPage();
   else if (page === "recents") recentsPage();
   else homePage();
@@ -1748,6 +2093,12 @@ app.onBack(() => {
   else if ((page === "set_bt" || page === "bt_dev") && os.bt.state().learning) { btLearning = 0; os.bt.learn(0); }
   else if (page === "bt_scan" || page === "bt_dev") { page = "set_bt"; btPick = null; }
   else if (page === "wallpaper" || page === "desk" || page === "font" || page === "order" || page === "frontlight" || page === "update") page = "settings";
+  else if (page === "wifi_net") page = "wifi";
+  else if (page === "wifi") page = "settings";
+  // 资料页下面两层退回资料页，其余设置子页回设置主页。/ The two pages under 个人资料 return there; other sub-pages
+  // return to Settings.
+  else if (page === "set_name" || page === "set_avatar") page = "set_profile";
+  else if (page === "set_profile") page = "settings";
   else if (page === "set_tz" || page === "set_tset") page = "set_time";
   else if (page.startsWith("set_")) page = "settings";
   else if (page !== "home") page = "home";

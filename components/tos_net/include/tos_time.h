@@ -45,6 +45,10 @@ esp_err_t tos_time_set_local(int year, int month, int day, int hour, int minute)
 /// task calls it after joining Wi-Fi), waiting at most wait_ms.
 void tos_time_sync_online(int wait_ms);
 
+/// 立刻对一次时，不看自动校时开关（设置里“立即同步”用）；对上返回 true。/ Sync now regardless of the auto switch
+/// (the “sync now” row in settings); true once the clock is valid.
+bool tos_time_sync_now(int wait_ms);
+
 /// 时间刚被改过（联网对时或手动设置）就返回 true，读走就清掉。/ True once after the time was changed (network sync or
 /// manual set); cleared when read.
 bool tos_time_take_changed(void);

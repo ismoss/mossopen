@@ -68,21 +68,28 @@ typedef struct {
     int lock_style;         ///< 锁屏样式：0 阅读票根、1 壁纸锁屏、2 书架拼贴、3 透明 PNG 书封、4 关闭锁屏、5 极简时钟（默认 1）
                             ///< Lock style: 0 ticket, 1 wallpaper, 2 shelf collage, 3 transparent PNG cover, 4 off, 5 minimal clock (1 by default)
     int main_refresh;       ///< 主页刷新模式：0 普通、1 快刷、2 水波纹（默认 0）/ Main refresh mode: 0 normal, 1 fast, 2 ripple (0 by default)
-    int text_depth;         ///< 文字深浅：0 标准、1 深、2 更深 / Text darkness: 0 standard, 1 dark, 2 darker
+    int text_depth;         ///< 系统对比度：0 柔和、1 标准、2 清晰、3 鲜明、4 高对比（默认 1）/ System contrast: 0 soft … 4 high (1 by default)
     int text_size;          ///< 正文字号：0 小、1 标准、2 大、3 特大（默认 1）/ Body text size: 0 small, 1 standard,
                             ///< 2 large, 3 extra large (1 by default)
     bool pickup_wake;       ///< 浅睡锁屏时拿起就唤醒（默认关）/ Lift to wake from the light-sleep lock (off by default)
     int wake_presses;       ///< 双击解锁：1 单次、2 双击（默认 1）/ Unlock presses: 1 single, 2 double (1 by default)
     bool home_full;         ///< 首页强刷：每次回到首页整屏 GC16（默认关）/ Full GC16 refresh when entering the home page (off by default)
+    bool staged_shutdown;   ///< 关机睡眠：先浅睡十分钟再深睡（默认开，照 mossread）/ Staged shutdown: light sleep ten
+                            ///< minutes, then deep sleep (on by default, as in mossread)
     bool time_auto;         ///< 联网时自动校时（默认开）/ Sync the clock when online (on by default)
     int tz;                 ///< 时区序号，见 tos_time.h（默认 0）/ Zone index, see tos_time.h (0 by default)
     bool tarot;             ///< 锁屏显示今日塔罗（默认关）/ Show the daily tarot on the lock screen (off by default)
     bool smooth;            ///< 文字平滑（抗锯齿，默认开）/ Text smoothing (antialiasing, on by default)
+    bool book_images;       ///< 书内图片（默认开，false 关闭书内图片）/ Book images (on by default; false hides images in books)
     bool bluetooth;         ///< 设置里打开了蓝牙（默认关）/ Bluetooth is on in Settings (off by default)
     bool sound;             ///< 应用可以发声（默认开）/ Apps may make sounds (on by default)
     bool touch_sound;       ///< 触摸音（默认关）/ Touch click sound (off by default)
     int volume;             ///< 音量：1 低、2 中、3 高（默认 2）/ Volume: 1 low, 2 medium, 3 high (2 by default)
     char signature[64];     ///< 状态栏签名，空是不显示 / Status-bar signature, empty for none
+    char device_name[64];   ///< 设置页资料卡的设备名，空是用板子给的名字 / Device name on the settings profile card, empty for the board's
+    char avatar[200];       ///< 资料卡头像，pictures/ 下的相对路径，空是画名字首字 / Profile avatar under pictures/, empty draws the initial
+    char dns_main[16];      ///< 主 DNS，空是跟随路由器 / Main DNS, empty follows the router
+    char dns_backup[16];    ///< 备 DNS，空是跟随路由器 / Backup DNS, empty follows the router
     bool frontlight_enabled;
     int frontlight_brightness, frontlight_warmth; ///< 0..100, default 50
 } tos_net_status_t;
@@ -107,21 +114,26 @@ typedef struct {
     int lock_mode;           ///< 锁屏：-1 不改，0 浅睡，1 关机，2 深睡 / Locking: -1 keeps, 0 light, 1 off, 2 deep
     int lock_style;          ///< 锁屏样式：-1 不改，0–5 照 mossread 的六档 / Lock style: -1 keeps, 0-5 as mossread's six styles
     int main_refresh;        ///< 主页刷新模式：0 不改，1 普通，2 快刷，3 水波纹 / Main refresh mode: 0 keeps, 1 normal, 2 fast, 3 ripple
-    int text_depth;          ///< 文字深浅：0 不改，1 标准，2 深，3 更深（存成 0～2）/ Text darkness: 0 keeps, 1 standard,
-                             ///< 2 dark, 3 darker (stored as 0-2)
+    int text_depth;          ///< 系统对比度：0 不改，1–5 对应 0–4（存成 0～4）/ System contrast: 0 keeps, 1-5 map to 0-4 (stored as 0-4)
     int text_size;           ///< 正文字号：0 不改，n 存成 n-1（0～3）/ Body text size: 0 keeps, n stores n-1 (0-3)
     int pickup;              ///< 抬起唤醒：0 不改，1 关，2 开 / Lift to wake: 0 keeps, 1 off, 2 on
     int wake_presses;        ///< 双击解锁：0 不改，1 单次，2 双击 / Unlock presses: 0 keeps, 1 single, 2 double
     int home_full;           ///< 首页强刷：0 不改，1 关，2 开 / Home full refresh: 0 keeps, 1 off, 2 on
+    int staged_shutdown;     ///< 关机睡眠：0 不改，1 彻底断电，2 先浅后深 / Staged shutdown: 0 keeps, 1 off, 2 staged
     int time_auto;           ///< 自动校时：0 不改，1 关，2 开 / Auto time: 0 keeps, 1 off, 2 on
     int tz;                  ///< 时区：0 不改，n 是第 n-1 个 / Zone: 0 keeps, n is zone n-1
     int tarot;               ///< 今日塔罗：0 不改，1 关，2 开 / Daily tarot: 0 keeps, 1 off, 2 on
     int smooth;              ///< 文字平滑：0 不改，1 关，2 开 / Text smoothing: 0 keeps, 1 off, 2 on
+    int book_images;         ///< 书内图片：0 不改，1 关，2 开 / Book images: 0 keeps, 1 off, 2 on
     int bluetooth;           ///< 蓝牙：0 不改，1 关，2 开 / Bluetooth: 0 keeps, 1 off, 2 on
     int sound;               ///< 声音：0 不改，1 关，2 开 / Sound: 0 keeps, 1 off, 2 on
     int touch_sound;         ///< 触摸音：0 不改，1 关，2 开 / Touch sound: 0 keeps, 1 off, 2 on
     int volume;              ///< 音量：0 不改，1 低、2 中、3 高 / Volume: 0 keeps, 1 low, 2 medium, 3 high
     const char* signature;   ///< 状态栏签名，NULL 不改，"" 清除 / Status-bar signature: NULL keeps, "" clears
+    const char* device_name; ///< 设备名，NULL 不改，"" 回到板子的名字 / Device name: NULL keeps, "" back to the board's
+    const char* avatar;      ///< 头像（pictures/ 下的相对路径），NULL 不改，"" 不用 / Avatar under pictures/: NULL keeps, "" none
+    const char* dns_main;    ///< 主 DNS，NULL 不改，"" 跟随路由器 / Main DNS: NULL keeps, "" follows the router
+    const char* dns_backup;  ///< 备 DNS，NULL 不改，"" 跟随路由器 / Backup DNS: NULL keeps, "" follows the router
     int wifi_always;         ///< Wi-Fi 常开：0 不改，1 关，2 开 / Wi-Fi always on: 0 keeps, 1 off, 2 on
     int frontlight_enabled;   ///< 0 keeps, 1 off, 2 on
     int frontlight_brightness, frontlight_warmth; ///< 0 keeps, n stores n-1 (1..101)

@@ -37,7 +37,7 @@ void demo_set_screen(demo_screen_t s) { s_screen = s; }
 
 static const char* size_name(void) {
     const int s = tos_ui_scale();
-    return s >= 130 ? "特大" : s >= 115 ? "大" : "正常";
+    return s >= 200 ? "特大" : s >= 130 ? "大" : "正常";
 }
 
 static void row(tos_tree_t* t, tos_node_t* p, const char* text, const char* sub, const char* value, int tap) {
@@ -242,7 +242,7 @@ int demo_handle(tos_event_t ev) {
     case H_RESET: s_progress = 0; return TOS_COMMIT_UPDATE;
     case H_SIZE: {
         const int s = tos_ui_scale();
-        tos_ui_set_scale(s >= 130 ? 100 : s >= 115 ? 130 : 115);
+        tos_ui_set_scale(s >= 200 ? 100 : s >= 130 ? 200 : 130);
         return TOS_COMMIT_NAV;
     }
     default: return -1;

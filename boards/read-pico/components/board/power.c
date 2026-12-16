@@ -43,6 +43,10 @@ static cst836u_handle_t s_tp;
 static sc7a20h_handle_t s_acc;
 static bool s_acc_was_on;
 static bool s_key_fallback;
+// 先浅后深的截止时间（微秒，0 表示没有）与这一觉是不是到点醒的。/ Staged-shutdown deadline in microseconds (0 for none)
+// and whether the last sleep ended because it came due.
+static int64_t s_sleep_deadline;
+static bool s_deadline_hit;
 
 void board_power_bind(cst836u_handle_t tp, sc7a20h_handle_t acc) {
     s_tp = tp;
@@ -125,11 +129,26 @@ static bool pmu_events_stuck(void) {
     return snap->pending_events > 0 || (snap->flags & PMU_STATUS_CW_INT_ASSERTED) != 0;
 }
 
+// 定时唤醒取较近的一个：兜底轮询和先浅后深的截止时间。/ The wake timer takes the nearer of the stall fallback and a
+// staged deadline.
+static void sleep_timer_sync(void) {
+    if (!s_key_fallback && s_sleep_deadline == 0) {
+        esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+        return;
+    }
+    uint64_t us = KEY_FALLBACK_US;
+    if (s_sleep_deadline != 0) {
+        const int64_t left = s_sleep_deadline - esp_timer_get_time();
+        if (left <= 0) us = 1;
+        else if ((uint64_t)left < us) us = (uint64_t)left;
+    }
+    esp_sleep_enable_timer_wakeup(us);
+}
+
 static void key_fallback_set(bool on) {
     if (on == s_key_fallback) return;
     s_key_fallback = on;
-    if (on) esp_sleep_enable_timer_wakeup(KEY_FALLBACK_US);
-    else esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+    sleep_timer_sync();
     ESP_LOGW(TAG, "key wake fallback timer %s", on ? "on" : "off");
 }
 
@@ -228,7 +247,11 @@ static bool pickup_arm(sc7a20h_handle_t acc) {
     return true;
 }
 
-tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call_t internal_call) {
+// 浅睡本体：timeout_ms 非 0 时到点醒来，返回 TOS_WAKE_TIMEOUT（先浅后深用）。/ The sleep itself: with a non-zero
+// timeout it wakes when due and returns TOS_WAKE_TIMEOUT (for the staged shutdown).
+static tos_board_wake_t light_sleep_until(bool pickup_wake, tos_board_internal_call_t internal_call, uint32_t timeout_ms) {
+    s_sleep_deadline = timeout_ms ? esp_timer_get_time() + (int64_t)timeout_ms * 1000 : 0;
+    s_deadline_hit = false;
     wait_key_idle(800);
     epd_poweroff();
     ensure_panel_off();
@@ -279,6 +302,7 @@ tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call
         }
         // 浅睡会暂停缓存，主循环的栈在 PSRAM 里，交给内部内存栈上的帮手去睡。/ Light sleep suspends the cache and
         // the loop's stack is in PSRAM, so the helper on an internal stack does the sleeping.
+        sleep_timer_sync();
         const int64_t t0 = esp_timer_get_time();
         internal_call(light_sleep_call, NULL);
         slept = true;
@@ -294,6 +318,11 @@ tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call
         }
         read_pico_clear_ioe_int();
         if (key_wake_check(by_timer ? "timer" : "sleep")) break;
+        if (s_sleep_deadline != 0 && esp_timer_get_time() >= s_sleep_deadline) {
+            s_deadline_hit = true;
+            ESP_LOGI(TAG, "sleep timeout");
+            break;
+        }
         if (pickup && sc7a20h_int1_level(s_acc) > 0 && pickup_ia(s_acc)) {
             // 刚睡下就醒的是放下设备时的余震，不算。/ A wake right after falling asleep is the jolt of putting the
             // device down; ignore it.
@@ -313,6 +342,7 @@ tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call
         }
     }
 
+    s_sleep_deadline = 0;
     gpio_wakeup_disable((gpio_num_t)READ_PICO_IOE_INT_GPIO);
     key_fallback_set(false);
     if (acc_armed) {
@@ -328,7 +358,16 @@ tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call
     read_pico_pmu_drain_events();
     ESP_LOGI(TAG, "woke%s", lifted ? " (pickup)" : "");
     // 这里的循环至少睡一次才会退出。/ The loop above sleeps at least once before it exits.
+    if (s_deadline_hit) return TOS_WAKE_TIMEOUT;
     return lifted ? TOS_WAKE_PICKUP : TOS_WAKE_KEY;
+}
+
+tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call_t internal_call) {
+    return light_sleep_until(pickup_wake, internal_call, 0);
+}
+
+tos_board_wake_t tos_board_light_sleep_for(bool pickup_wake, tos_board_internal_call_t internal_call, uint32_t timeout_ms) {
+    return light_sleep_until(pickup_wake, internal_call, timeout_ms);
 }
 
 // PMU 收到关机后会拉低 EN，主机在这之前停住；等这么久还没断电就算失败。/ After the power-off command the PMU drops EN

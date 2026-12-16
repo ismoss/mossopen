@@ -87,9 +87,9 @@ python -m esptool --chip esp32s3 -p COM3 -b 460800 --before usb-reset --after no
   0x20000 build/TreaderOS.bin
 ```
 
-日常开发不必走 USB：`设置 › 系统 › 系统更新` 会从 `site/ota/update.json` 在线升级，写完自动切槽并在下次启动前校验。
+日常开发不必走 USB：`设置 › 升级和恢复 › 系统升级` 会从 `site/ota/update.json` 在线升级，写完自动切槽并在下次启动前校验。
 
-Day to day, USB is not needed: `Settings › System › System update` upgrades online from `site/ota/update.json`, writes
+Day to day, USB is not needed: `Settings › Update & restore › System update` upgrades online from `site/ota/update.json`, writes
 the spare slot and switches after verification.
 
 发布由 CI 做（`.github/workflows/firmware.yml`）：main 上固件或应用有改动就更新“最新构建”，版本号（`CMakeLists.txt` 的
@@ -112,11 +112,11 @@ node tools/board_tests/test_launcher.js
 
 这些检查不能验证实际波形、前光起亮、触摸校准和唤醒电流；见 [Metalio 验收项目](../boards/metalio-e-ink4-plus/README.md)。
 
-**渲染和应用测试**：用设备同一份渲染层、JS 运行时和包管理，在电脑上画出三档显示大小的截图（`build/render/`），并检查
+**渲染和应用测试**：用设备同一份渲染层、JS 运行时和包管理，在电脑上画出 100%、130%、200% 三档显示大小的截图（`build/render/`），并检查
 刷新方式、安装卸载、阅读页、打包缓存等。测试专用的几个小应用在 `tools/render/test-apps/`。
 
-**Render and app tests**: the device's own renderer, JS runtime and package manager draw every display size into
-`build/render/` and check refreshes, installs, the reader, the pack cache and more. Test-only apps live in
+**Render and app tests**: the device's own renderer, JS runtime and package manager draw display sizes 100%, 130% and
+200% into `build/render/` and check refreshes, installs, the reader, the pack cache and more. Test-only apps live in
 `tools/render/test-apps/`.
 
 ```

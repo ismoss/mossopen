@@ -18,7 +18,14 @@ void metalio_sleep_poll_key(const metalio_lock_io_t* io) {
     }
 }
 
-metalio_wake_t metalio_sleep_wait(const metalio_sleep_io_t* io, bool pickup) {
+// 到点判定：只剩一个极短的定时，睡下去马上醒来再退出循环。/ Deadline check: with only a sliver of time left the
+// timer is a hair long, so the loop sleeps once more and then leaves.
+static bool deadline_passed(const metalio_sleep_io_t* io, int64_t deadline) {
+    return deadline > 0 && io->now_ms(io->context) >= deadline;
+}
+
+metalio_wake_t metalio_sleep_wait(const metalio_sleep_io_t* io, bool pickup, unsigned timeout_ms) {
+    const int64_t deadline = timeout_ms && io->now_ms ? io->now_ms(io->context) + (int64_t)timeout_ms : 0;
     bool slept=false;
     for (;;) {
         unsigned quiet=0, waited=0;
@@ -28,6 +35,7 @@ metalio_wake_t metalio_sleep_wait(const metalio_sleep_io_t* io, bool pickup) {
             if (!io->read(io->context,&power,&motion,&idle)) return METALIO_SLEEP_ERROR;
             if (power) return METALIO_WAKE_KEY;
             if (slept && pickup && motion) return METALIO_WAKE_PICKUP;
+            if (deadline_passed(io,deadline)) return METALIO_WAKE_TIMEOUT;
             quiet=idle && !motion ? quiet+20 : 0;
             if (waited>=1500) return METALIO_SLEEP_ERROR;
             io->delay(io->context,20); waited+=20;
@@ -38,5 +46,6 @@ metalio_wake_t metalio_sleep_wait(const metalio_sleep_io_t* io, bool pickup) {
         if (!io->read(io->context,&power,&motion,&idle)) return METALIO_SLEEP_ERROR;
         if (power) return METALIO_WAKE_KEY;
         if (pickup && motion) return METALIO_WAKE_PICKUP;
+        if (deadline_passed(io,deadline)) return METALIO_WAKE_TIMEOUT;
     }
 }

@@ -113,8 +113,26 @@ void tos_time_sync_online(int wait_ms) {
 #endif
 }
 
-bool tos_time_take_changed(void) {
-    const bool changed = s_changed;
+// 设置里点“立即同步”：不看自动校时开关，直接对一次，最多等 wait_ms。/ “Sync now” in settings: sync once
+// regardless of the auto switch, waiting at most wait_ms.
+bool tos_time_sync_now(int wait_ms) {
+#ifdef ESP_PLATFORM
+    if (!s_sntp) {
+        esp_sntp_config_t sc = ESP_NETIF_SNTP_DEFAULT_CONFIG("ntp.aliyun.com");
+        sc.sync_cb = on_synced;
+        if (esp_netif_sntp_init(&sc) != ESP_OK) return false;
+        s_sntp = true;
+    }
+    if (esp_netif_sntp_sync_wait(pdMS_TO_TICKS(wait_ms)) != ESP_OK || !tos_time_valid()) return false;
+    s_changed = true;
+    return true;
+#else
+    (void)wait_ms;   // 电脑上的测试不联网对时。/ Host tests never sync online.
+    return false;
+#endif
+}
+
+bool tos_time_take_changed(void) {    const bool changed = s_changed;
     s_changed = false;
     return changed;
 }

@@ -32,7 +32,9 @@
 #include "ttf_font.h"
 #include "tos_i18n.h"
 #include "tos_ui_priv.h"
+#include "book_layout.h"
 #include "vendor/qrcodegen.h"
+#include "e0470_page_turn.h"
 
 static const char* TAG = "tos_ui";
 
@@ -46,6 +48,10 @@ static uint8_t s_ink_sub = 0x33;
 #define INK_SUB s_ink_sub
 #define INK_LINE 0xAA
 #define INK_LIGHT 0xDD
+// 设置分组的卡片框和行间细线：比正文分隔线深一点，照 mossread 的 0x70 / 0x60。/ The settings card outline and the
+// divider between its rows: a little darker than a body separator, as mossread's 0x70 / 0x60.
+#define INK_CARD 0x70
+#define INK_HAIR 0x60
 // 分段选择的轨道：比 INK_LIGHT 再浅一点，黑字在上面也清楚。/ The segmented track: a shade lighter than INK_LIGHT so
 // black text on it stays clear.
 #define SEG_TRACK 0xEE
@@ -167,7 +173,7 @@ static bool s_mark_gray;        // 按下反馈在 frame 上：擦掉要用灰�
 static bool s_frame_long;       // 这一按已经给过 long / This press already gave a long
 static int s_w, s_h, s_scale = 100;
 
-void tos_ui_set_scale(int pct) { s_scale = pct < 100 ? 100 : pct > 150 ? 150 : pct; }
+void tos_ui_set_scale(int pct) { s_scale = pct < 100 ? 100 : pct > 200 ? 200 : pct; }
 int tos_ui_scale(void) { return s_scale; }
 static int S(int v) { return (v * s_scale + 50) / 100; }
 
@@ -205,6 +211,10 @@ typedef struct {
     EpdRect r;
     int line0, line1;   // TEXT 的行范围 / TEXT line range
     int index;          // TAB 的分段 / TAB segment
+    int grp_top;        // GROUP 行：这一块卡片的顶 / GROUP row: the card's top
+    int grp_h;          // GROUP 行：这一块卡片的总高 / GROUP row: the card's height
+    bool grp_first;     // GROUP 行的第一行：画上边圆角 / First row of a GROUP card: rounds the top
+    bool grp_last;      // GROUP 行的最后一行：不画行间细线、画下边圆角 / Last row: no divider, rounds the bottom
     bool bw;            // 只有黑白，可以 DU / Black and white only, DU-safe
     bool shown;         // 图已经画出来过，指纹里算过 / Its picture has been drawn and folded into the hash
     bool diffed;        // 这次比较里画布已经按指令比过 / This diff already compared it op by op as a canvas
@@ -272,13 +282,27 @@ static void text_at(int x, int y_top, int px, const char* s, enum EpdFontFlags a
     else ttf_draw_text_px(s_fb, x, base, px, s, align, fg, bg);
 }
 
+// 按文字自己的行高在 cy 上垂直居中：和图标、电池共用一条中心线。mossread 的状态栏就是这么对齐的
+// （ui_text_fixed_vc：基线落在 cy+(above-below)/2）。用 ascender 定位会让数字看着偏高或偏低。
+// / Centre on cy by the text's own line metrics, so it shares one centreline with glyphs and the battery — the way
+// mossread's status bar aligns (ui_text_fixed_vc puts the baseline at cy+(above-below)/2). Ascender-based placement
+// makes numbers sit visibly high or low.
+static void text_vc(int x, int cy, int px, const char* s, enum EpdFontFlags align, uint8_t fg, uint8_t bg, bool bw) {
+    if (!s || !s[0]) return;
+    int above = 0, below = 0;
+    ttf_measure_line_px(px, s, &above, &below);
+    const int base = cy + (above - below) / 2;
+    if (bw) ttf_draw_text_px_bw(s_fb, x, base, px, s, align, fg, bg);
+    else ttf_draw_text_px(s_fb, x, base, px, s, align, fg, bg);
+}
+
 static int s_depth, s_bold_weight = 750;
 static void bold(bool on) { ttf_set_weight(on ? s_bold_weight : ttf_base_weight()); }
 
 void tos_ui_set_text_depth(int level) {
-    static const int BODY[3] = {500, 600, 700}, BOLD[3] = {750, 800, 800};
-    static const uint8_t SUB[3] = {0x33, 0x11, 0x00};
-    if (level < 0 || level > 2) level = 0;
+    static const int BODY[5] = {400, 500, 600, 700, 800}, BOLD[5] = {700, 750, 800, 800, 800};
+    static const uint8_t SUB[5] = {0x55, 0x33, 0x11, 0x00, 0x00};
+    if (level < 0 || level > 4) level = 1;
     s_depth = level;
     s_bold_weight = BOLD[level];
     s_ink_sub = SUB[level];
@@ -286,6 +310,13 @@ void tos_ui_set_text_depth(int level) {
 }
 
 int tos_ui_text_depth(void) { return s_depth; }
+
+static bool s_book_images = true;
+void tos_ui_set_book_images(bool visible) {
+    s_book_images = visible;
+    book_layout_set_images_visible(visible);
+}
+bool tos_ui_book_images(void) { return s_book_images; }
 
 static int utf8_len(unsigned char c) { return c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4; }
 
@@ -549,6 +580,7 @@ typedef struct {
     int y;
 } cursor_t;
 
+
 static void need(cursor_t* c, int h) {
     if (s_scroll) return;
     if (c->y + h > body_bottom() && c->y > body_top()) {
@@ -571,12 +603,27 @@ static int block_h(const tos_node_t* n) {
     switch (n->kind) {
     case TOS_SECTION: return S(60);
     case TOS_TABS: return S(72);
-    case TOS_ROW: return n->meta ? S(136) : n->sub ? S(104) : S(80);
+    case TOS_ROW:
+        // 并进分组卡片的行照 mossread：一行 82 高，行间不留空。/ A row inside a group card follows mossread: 82 tall,
+        // no space between rows.
+        if (n->flags & TOS_F_GROUP) return S(82);
+        // 平铺行照 mossread 的 row()：行距 112，名字在行顶下 17，细线在 68 处。/ A flat row follows mossread's row():
+        // rows are 112 apart, the name sits 17 below the row's top and the hairline at 68.
+        if (n->flags & TOS_F_FLAT) return S(112);
+        if (n->flags & TOS_F_CARD) return n->sub ? S(156) : S(114);
+        return n->meta ? S(136) : n->sub ? S(104) : S(80);
     case TOS_BUTTON: return S(80);
-    case TOS_TOGGLE: return n->sub ? S(104) : S(88);
+    case TOS_TOGGLE:
+        if (n->flags & TOS_F_GROUP) return S(82);
+        if (n->flags & TOS_F_CARD) return n->sub ? S(150) : S(112);
+        return n->sub ? S(104) : S(88);
     case TOS_PROGRESS: return S(84);
     case TOS_INPUT: return S(84);
     case TOS_QR: return S(n->num > 0 ? n->num : 320) + S(24);
+    case TOS_PROFILE:
+        // 资料卡照 mossread：上面留 20，卡片 106 高（头像 82 居中）。/ The profile card follows mossread: 20 above,
+        // the card 106 tall with the 82 avatar centred in it.
+        return S(20) + S(106);
     case TOS_DIVIDER: return S(28);
     case TOS_SPACER: return S(n->num);
     default: return S(80);
@@ -584,6 +631,39 @@ static int block_h(const tos_node_t* n) {
 }
 
 static void layout_block(cursor_t* c, const tos_node_t* n);
+
+// 这一行是不是分组卡片里的一行。/ Whether this row belongs to a group card.
+static bool grouped(const tos_node_t* n) {
+    return (n->kind == TOS_ROW || n->kind == TOS_TOGGLE) && (n->flags & TOS_F_GROUP);
+}
+
+// 一串分组行排成一块圆角卡：行高 82，行间不空；第一行画框，最后一行不画线。
+// A run of grouped rows laid out as one rounded card: 82-tall rows with no gap; the first row draws the outline and
+// the last row no divider.
+static void layout_group(cursor_t* c, const tos_node_t* first, int count) {
+    const int h = S(82);
+    const int top = c->y, total = h * count;
+    const int left = MARGIN, width = content_w();
+    int i = 0;
+    for (const tos_node_t* n = first; n && i < count; n = n->next, i++) {
+        if (!grouped(n)) break;
+        box_t* b = place(c, n, BX_BLOCK, (EpdRect){left, top + i * h, width, h});
+        if (b) {
+            b->grp_first = i == 0;
+            b->grp_last = i == count - 1;
+            b->grp_h = i == 0 ? total : 0;
+        }
+        // 开关的点击区在整行上：照常占满，绘制时把轨道贴到右边。
+        // The switch's tap area is the whole row: it still spans the row and the track is drawn to the right.
+        if (n->kind == TOS_TOGGLE) {
+            // 轨道照 mossread 的 69×39，右边离卡片边 16。/ The track is mossread's 69×39, 16 in from the card's edge.
+            box_t* sw = place(c, n, BX_SWITCH,
+                              (EpdRect){left + width - S(16) - S(69), top + i * h + (h - S(39)) / 2, S(69), S(39)});
+            if (sw) sw->bw = false;
+        }
+    }
+    c->y = top + total;
+}
 
 static void layout_stack(cursor_t* c, const tos_node_t* n) {
     int count = 0, h = 0;
@@ -1096,6 +1176,13 @@ static void layout_block(cursor_t* c, const tos_node_t* n) {
         place(c, n, BX_BLOCK, (EpdRect){MARGIN, c->y, content_w(), S(124)});
         c->y += S(124) + S(20);
         return;
+    case TOS_PROFILE:
+        // 资料卡：上面留 20 再放 106 高的卡片，卡片以外的空隙不接收点按。/ Profile card: 20 of space above, then the
+        // 106-tall card; the gap above it takes no taps.
+        need(c, S(20) + S(106));
+        place(c, n, BX_BLOCK, (EpdRect){MARGIN, c->y + S(20), content_w(), S(106)});
+        c->y += S(20) + S(106);
+        return;
     default: break;
     }
     const int h = block_h(n);
@@ -1108,8 +1195,10 @@ static void layout_block(cursor_t* c, const tos_node_t* n) {
     need(c, h);
     const EpdRect r = {MARGIN, c->y, content_w(), h};
     if (n->kind == TOS_TOGGLE) {
-        place(c, n, BX_BLOCK, (EpdRect){r.x, r.y, r.width - S(120), h});
-        box_t* b = place(c, n, BX_SWITCH, (EpdRect){r.x + r.width - S(96), r.y + (h - S(52)) / 2, S(96), S(52)});
+        const bool card = (n->flags & TOS_F_CARD) != 0;
+        place(c, n, BX_BLOCK, (EpdRect){r.x, r.y, card ? r.width : r.width - S(120), h});
+        const int switch_h = h - (card ? S(24) : 0);
+        box_t* b = place(c, n, BX_SWITCH, (EpdRect){r.x + r.width - S(96), r.y + (switch_h - S(52)) / 2, S(96), S(52)});
         if (b) b->bw = false;
     } else {
         box_t* b = place(c, n, BX_BLOCK, r);
@@ -1219,7 +1308,18 @@ static void layout(frame_t* f) {
         f->pages = 1;
         return;
     }
-    for (const tos_node_t* n = page->child; n; n = n->next) layout_block(&c, n);
+    for (const tos_node_t* n = page->child; n; n = n->next) {
+        // 连着几行都是分组行：合成一块卡片一次排完，行间不留空。
+        // A run of grouped rows: laid out as one card in one go, with no space between rows.
+        if (grouped(n)) {
+            int count = 0;
+            for (const tos_node_t* k = n; k && grouped(k); k = k->next) count++;
+            layout_group(&c, n, count);
+            for (int i = 1; i < count && n->next; i++) n = n->next;
+            continue;
+        }
+        layout_block(&c, n);
+    }
     f->pages = c.page + 1;
     if (s_scroll) {
         int bottom = body_top();
@@ -1335,10 +1435,129 @@ static int draw_row_value(const tos_node_t* n, int x, int right, EpdRect r) {
     return right - ttf_text_width_px(S(26), v) - S(20);
 }
 
+// 分组卡片一行里属于卡片的那部分：铺白底、补左右边框，首行/末行把上下圆角画出来。每行都自己画一遍，首行滚出
+// 屏外时边框和圆角也不会缺。
+// The part of a group card on one row: white inside, the two side borders, and the top or bottom rounded corners on the
+// first and last rows. Every row redraws its own piece, so nothing is missing once the first row scrolls off.
+static void draw_group_card(const box_t* b) {
+    const EpdRect r = b->r;
+    const int rad = S(22), t = S(2);
+    if (b->grp_first) fill_round(r, rad, INK_WHITE);
+    else fill(r, INK_WHITE);
+    if (b->grp_last) {
+        const EpdRect tail = {r.x, r.y + r.height - rad, r.width, rad};
+        fill_round(tail, rad, INK_WHITE);
+    }
+    const int top = b->grp_first ? r.y + rad : r.y;
+    const int bottom = b->grp_last ? r.y + r.height - rad : r.y + r.height;
+    if (bottom > top) {
+        fill((EpdRect){r.x, top, t, bottom - top}, INK_CARD);
+        fill((EpdRect){r.x + r.width - t, top, t, bottom - top}, INK_CARD);
+    }
+    // 圆角：照 corner_inset 算出的四分之一弧，首行在上、末行在下，每行一段粗线。
+    // The corners: the quarter arc that corner_inset gives, on top for the first row and below for the last, one thick
+    // stroke per row.
+    for (int i = 0; i < rad; i++) {
+        if (b->grp_first) {
+            const int in = corner_inset(i, 2 * rad, rad);
+            fill((EpdRect){r.x + in, r.y + i, t, 1}, INK_CARD);
+            fill((EpdRect){r.x + r.width - in - t, r.y + i, t, 1}, INK_CARD);
+        }
+        if (b->grp_last) {
+            const int in = corner_inset(2 * rad - 1 - i, 2 * rad, rad);
+            fill((EpdRect){r.x + in, r.y + r.height - 1 - i, t, 1}, INK_CARD);
+            fill((EpdRect){r.x + r.width - in - t, r.y + r.height - 1 - i, t, 1}, INK_CARD);
+        }
+    }
+    // 上下沿：首行顶上、末行底下的横线，接在两段圆角之间。
+    // The top and bottom edges: the horizontal lines on the first row's top and the last row's bottom, between the two
+    // corners.
+    if (b->grp_first) {
+        fill((EpdRect){r.x + rad, r.y, r.width - 2 * rad, t}, INK_CARD);
+    }
+    if (b->grp_last) {
+        fill((EpdRect){r.x + rad, r.y + r.height - t, r.width - 2 * rad, t}, INK_CARD);
+    }
+}
+
+// mossread 设置页的一行：32 的图标（墨色 0x58）、25 的粗体名字在左、20 的灰值靠右，最右一个 26 的“›”；行间一条
+// 内缩细线，整组共用一个圆角卡片。行高 82，行内垂直居中。
+// One row of a mossread settings page: a 32 icon (ink 0x58), the 25 bold name on the left, the 20 gray value on the
+// right and a 26 chevron at the edge; an inset hairline between rows, all rows sharing one rounded card. 82 tall,
+// vertically centred.
+static void draw_group_row(const box_t* b) {
+    const tos_node_t* n = b->node;
+    const EpdRect r = b->r;
+    const bool dis = n->flags & TOS_F_DISABLED;
+    const int cy = r.y + r.height / 2;
+    draw_group_card(b);
+    // 行间细线：内缩到名字左边缘（图标之后），照 mossread 的 x=88 / 宽 544。最后一行不画。
+    // The divider between rows: inset to the name's left edge (past the icon), as mossread's x=88 / width 544. None
+    // under the last row.
+    if (!b->grp_last) hline(r.x + S(52), r.y + r.height - HAIRLINE, r.width - S(52) - S(16), INK_HAIR);
+    // 图标。/ The icon.
+    if (n->meta) ticon_glyph(r.x + S(32), cy, S(32), n->meta, dis ? INK_LINE : 0x58);
+    const int x = r.x + S(64);
+    int right = r.x + r.width - S(20);
+    if (n->flags & TOS_F_CHEVRON) {
+        // 照 mossread：箭头 26 大，中心离卡片右边 23。/ After mossread: a 26 chevron centred 23 in from the card's edge.
+        chevron(r.x + r.width - S(23), cy, S(26), 1, S(3), INK_GRAY);
+        right -= S(34);
+    }
+    char buf[256];
+    // 值：20 号灰字，最多占名字剩下地方的三分之一以下优先。/ The value: 20 gray, yielding to the name (a third at most).
+    if (n->value && n->value[0]) {
+        const int avail = right - x;
+        int vmax = avail - (n->text ? ttf_text_width_px(S(25), n->text) : 0) - S(20);
+        if (vmax < avail / 3) vmax = avail / 3;
+        if (vmax < 0) vmax = 0;
+        const char* v = fit(n->value, S(20), vmax, buf, sizeof(buf));
+        // 值和名字都用 text_vc 落在同一中心线上，和图标、开关共线（照 mossread 的 ui_text_vc）。
+        // / Value and name both sit on the same centreline with text_vc, sharing it with the icon and the switch
+        // (mossread's ui_text_vc).
+        text_vc(right, cy, S(20), v, EPD_DRAW_ALIGN_RIGHT, INK_SUB, INK_WHITE, false);
+        right -= ttf_text_width_px(S(20), v) + S(20);
+    }
+    const int tw = right - x;
+    text_vc(x, cy, S(25), fit(n->text, S(25), tw, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT, dis ? INK_GRAY : INK_BLACK,
+            INK_WHITE, false);
+}
+
 // 照 Treader 设置页的一行：左边浅灰圆底图标，粗体名字，下面灰字摘要，右边灰色“›”、值或小胶囊。
 // A row as on Treader's settings: a leading icon on a light gray circle, the bold name, a gray summary below, and a
 // gray chevron, value or small capsule on the right.
 static void draw_icon_row(const box_t* b) {
+    // 平铺行（mossread 的 WiFi 子页）：没有卡片、没有图标，名字 27、值 21 靠右，行下一道内缩细线。
+    // / A flat row (mossread's WiFi sub-page): no card and no icon; the name at 27, the value at 21 on the right and an
+    // inset hairline under the row.
+    if (b->node->flags & TOS_F_FLAT) {
+        const tos_node_t* fn = b->node;
+        const EpdRect fr = b->r;
+        // 照 mossread 的 row()：名字顶在行顶下 17，21 号的值与它共中心线（约行顶下 30），细线在行顶下 68。
+        // / mossread's row(): the name sits 17 below the row's top, the 21 value shares its centreline (about 30 below
+        // the top) and the hairline runs 68 below the top.
+        const int fcy = fr.y + S(30);
+        const int left = fr.x + S(22);
+        int fright = fr.x + fr.width - S(34);
+        char fbuf[256];
+        if (fn->flags & TOS_F_CHEVRON) {
+            chevron(fright + S(10), fcy, S(22), 1, S(3), INK_GRAY);
+            fright -= S(16);
+        }
+        if (fn->value && fn->value[0]) {
+            const int avail = fright - left;
+            int vmax = avail - (fn->text ? ttf_text_width_px(S(27), fn->text) : 0) - S(20);
+            if (vmax < avail / 3) vmax = avail / 3;
+            if (vmax < 0) vmax = 0;
+            const char* fv = fit(fn->value, S(21), vmax, fbuf, sizeof(fbuf));
+            text_vc(fright, fcy, S(21), fv, EPD_DRAW_ALIGN_RIGHT, INK_SUB, INK_WHITE, false);
+            fright -= ttf_text_width_px(S(21), fv) + S(20);
+        }
+        text_vc(left, fcy, S(27), fit(fn->text, S(27), fright - left, fbuf, sizeof(fbuf)), EPD_DRAW_ALIGN_LEFT,
+                (fn->flags & TOS_F_DISABLED) ? INK_GRAY : INK_BLACK, INK_WHITE, false);
+        hline(fr.x + S(22), fr.y + S(68), fr.width - S(22) - S(20), INK_HAIR);
+        return;
+    }
     const tos_node_t* n = b->node;
     const EpdRect r = b->r;
     const bool dis = n->flags & TOS_F_DISABLED;
@@ -1379,6 +1598,43 @@ static void draw_row(const box_t* b) {
     const tos_node_t* n = b->node;
     const EpdRect r = b->r;
     const bool dis = n->flags & TOS_F_DISABLED;
+    if (n->flags & TOS_F_FLAT) {
+        draw_icon_row(b);
+        return;
+    }
+    if (n->flags & TOS_F_GROUP) {
+        draw_group_row(b);
+        return;
+    }
+    if (n->flags & TOS_F_CARD) {
+        // mossread 设置里的圆角选项卡：选中是浅灰整块，右边是选项自己的值。/ A rounded option card from mossread's
+        // settings: the chosen one is a light gray block; the value is at the right.
+        const int gap = S(24);
+        const EpdRect c = {r.x, r.y, r.width, r.height - gap};
+        const uint8_t bg = n->num ? 0xD0 : INK_WHITE;
+        fill_round(c, S(22), bg);
+        if (!n->num) stroke_round(c, S(22), S(2), INK_LINE, bg);
+        int x = c.x + S(28), right = c.x + c.width - S(28);
+        if (n->num) right -= S(24);
+        char buf[256];
+        if (n->value) {
+            text_at(right, c.y + (c.height - S(28)) / 2, S(28),
+                    fit(n->value, S(28), c.width / 3, buf, sizeof(buf)), EPD_DRAW_ALIGN_RIGHT, INK_SUB, bg, false);
+            right -= ttf_text_width_px(S(28), n->value) + S(20);
+        }
+        const int tw = right - x;
+        if (n->sub) {
+            text_at(x, c.y + S(24), S(28), fit(n->text, S(28), tw, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT, INK_BLACK,
+                    bg, false);
+            text_at(x, c.y + S(78), S(22), fit(n->sub, S(22), tw, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT, INK_SUB, bg,
+                    false);
+        } else {
+            text_at(x, c.y + (c.height - S(32)) / 2, S(28), fit(n->text, S(28), tw, buf, sizeof(buf)),
+                    EPD_DRAW_ALIGN_LEFT, INK_BLACK, bg, false);
+        }
+        if (n->num) fill_round((EpdRect){c.x + c.width - S(28), c.y + (c.height - S(16)) / 2, S(16), S(16)}, S(8), INK_BLACK);
+        return;
+    }
     if (n->meta) {
         draw_icon_row(b);
         return;
@@ -1436,8 +1692,48 @@ static void draw_avatar(int x, int y, int d, const char* name) {
     bold(false);
 }
 
-static void draw_post(const box_t* b) {
+// 资料卡（照 mossread 的设置页顶）：一张圆角卡片，左边圆形头像（有图就画图，没有就在浅灰圆里写名字首字），
+// 右边设备名，最右是“编辑”和一个箭头。
+// The profile card (after mossread's settings header): a rounded card with a round avatar on the left (the picture when
+// there is one, else the name's first character on light gray), the device name beside it and 编辑 with a chevron at the
+// far right.
+static void draw_profile(const box_t* b) {
     const tos_node_t* n = b->node;
+    const EpdRect r = b->r;
+    char buf[128];
+    // 尺寸照 mossread 的资料卡：卡片圆角 24、头像 82 见方圆角 20、名字从卡片左边 128 起、右边“编辑”离边 60。
+    // Sizes after mossread's profile card: radius 24, an 82 avatar rounded by 20, the name 128 in from the card's left
+    // edge and 编辑 60 in from its right.
+    stroke_round(r, S(24), S(2), INK_CARD, INK_WHITE);
+    const int d = S(82), ax = r.x + S(21), ay = r.y + (r.height - d) / 2;
+    if (!n->value || !ticon_thumb((EpdRect){ax, ay, d, d}, n->value)) {
+        fill_round((EpdRect){ax, ay, d, d}, S(20), 0x30);
+        char first[8] = "K";
+        const char* name = n->text ? n->text : "";
+        if (name[0]) {
+            const int l = utf8_len((unsigned char)name[0]);
+            if ((int)strlen(name) >= l) {
+                memcpy(first, name, l);
+                first[l] = 0;
+            }
+        }
+        bold(true);
+        text_vc(ax + d / 2, ay + d / 2, S(49), first, EPD_DRAW_ALIGN_CENTER, INK_BLACK, 0x30, false);
+        bold(false);
+    }
+    const int cy = r.y + r.height / 2;
+    // 右边的“编辑 ›”：先量字宽，箭头再往左让出来。/ The 编辑 › on the right: measure the text, then make room for the
+    // chevron to its left.
+    const char* edit = T("编辑");
+    const int ew = ttf_text_width_px(S(20), edit);
+    chevron(r.x + r.width - S(23), cy, S(26), 1, S(3), INK_BLACK);
+    text_vc(r.x + r.width - S(60), cy, S(20), edit, EPD_DRAW_ALIGN_RIGHT, INK_BLACK, INK_WHITE, false);
+    const int nx = r.x + S(128);
+    text_vc(nx, cy, S(32), fit(n->text, S(32), r.x + r.width - S(60) - ew - S(16) - nx, buf, sizeof(buf)),
+            EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE, false);
+}
+
+static void draw_post(const box_t* b) {    const tos_node_t* n = b->node;
     const EpdRect r = b->r;
     char buf[512];
     const bool side = post_side(n);
@@ -1618,23 +1914,25 @@ static void draw_box(const frame_t* f, const box_t* b) {
         return;
     }
     case BX_SWITCH: {
-        // Material 3 开关：开是黑轨道、右边大白圆点；关是灰细框轨道、左边小灰圆点。/ A Material 3 switch: on is a
-        // black track with a large white thumb on the right; off is a gray outlined track with a small gray thumb on
-        // the left.
+        // 照 mossread 的 settings_switch：纯黑白，没有灰阶过渡——灰色轨道在滚动差分扫描下会经过深色过渡产生黑闪。
+        // 开是黑轨道 + 右边白圆点（圆心 track.x+49）；关是白轨道 + 0x30 细边 + 左边白圆点（圆心 track.x+20，半径 16）。
+        // / mossread's settings_switch: pure black and white with no gray transition, because a gray track passes
+        // through dark phases under the scroll's differential scan and flashes black. On is a black track with a white
+        // thumb at track.x+49; off is a white track with a 0x30 edge and a white thumb at track.x+20, radius 16.
         const int rad = r.height / 2;
+        const int dot = S(32);
         if (n->flags & TOS_F_LOCKED) {
             // 锁住：浅灰轨道、浅灰圆点，看得出现在开不了。/ Locked: a pale track and thumb, plainly unavailable now.
-            const int k = r.height - S(24);
             stroke_round(r, rad, S(3), INK_LINE, INK_WHITE);
-            fill_round((EpdRect){r.x + S(12), r.y + S(12), k, k}, k / 2, INK_LINE);
+            fill_round((EpdRect){r.x + S(4), r.y + (r.height - dot) / 2, dot, dot}, dot / 2, INK_LINE);
         } else if (n->num) {
-            const int k = r.height - S(12);
             fill_round(r, rad, INK_BLACK);
-            fill_round((EpdRect){r.x + r.width - S(6) - k, r.y + S(6), k, k}, k / 2, INK_WHITE);
+            fill_round((EpdRect){r.x + r.width - S(4) - dot, r.y + (r.height - dot) / 2, dot, dot}, dot / 2, INK_WHITE);
         } else {
-            const int k = r.height - S(24);
-            stroke_round(r, rad, S(3), INK_GRAY, INK_WHITE);
-            fill_round((EpdRect){r.x + S(12), r.y + S(12), k, k}, k / 2, INK_GRAY);
+            fill_round(r, rad, INK_WHITE);
+            stroke_round(r, rad, S(2), 0x30, INK_WHITE);
+            fill_round((EpdRect){r.x + S(4), r.y + (r.height - dot) / 2, dot, dot}, dot / 2, INK_WHITE);
+            stroke_round((EpdRect){r.x + S(4), r.y + (r.height - dot) / 2, dot, dot}, dot / 2, S(2), 0x30, INK_WHITE);
         }
         return;
     }
@@ -1729,23 +2027,52 @@ static void draw_box(const frame_t* f, const box_t* b) {
     }
     switch (n->kind) {
     case TOS_SECTION:
-        bold(true);
-        text_at(r.x, r.y + S(20), S(26), n->text, EPD_DRAW_ALIGN_LEFT, INK_SUB, INK_WHITE, false);
-        bold(false);
+        // 分组标题照 mossread 的 setting_group：20 号正体、黑字，卡片顶上 49 处起（本节 60 高，故离块底 49），
+        // 横向比卡片左边缩进 6。/ A group title after mossread's setting_group: 20 regular in black, starting 49 above
+        // the card (this block is 60 tall, so 49 above its bottom) and 6 in from the card's left edge.
+        text_at(r.x + S(6), r.y + S(60) - S(49), S(20), n->text, EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE, false);
         return;
     case TOS_ROW: draw_row(b); return;
+    case TOS_PROFILE: draw_profile(b); return;
     case TOS_POST: draw_post(b); return;
     case TOS_TAROT: tos_ui_draw_tarot_strip(r); return;
     case TOS_TOGGLE: {
         const bool locked = n->flags & TOS_F_LOCKED;
-        if (n->sub) {
-            text_at(r.x, r.y + S(16), S(32), fit(n->text, S(32), r.width, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT,
-                    locked ? INK_GRAY : INK_BLACK, INK_WHITE, false);
-            text_at(r.x, r.y + S(60), S(24), fit(n->sub, S(24), r.width, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT,
-                    locked ? INK_GRAY : INK_SUB, INK_WHITE, false);
-        } else {
-            text_at(r.x, r.y + (r.height - S(34)) / 2, S(32), fit(n->text, S(32), r.width, buf, sizeof(buf)),
+        // 分组卡片里的开关行：名字和图标照分组行，开关由 BX_SWITCH 自己画。
+        // A switch row inside a group card: name and icon as a group row, the switch drawn by BX_SWITCH.
+        if (n->flags & TOS_F_GROUP) {
+            draw_group_card(b);
+            if (!b->grp_last) hline(r.x + S(52), r.y + r.height - HAIRLINE, r.width - S(52) - S(16), INK_HAIR);
+            const int cy = r.y + r.height / 2;
+            if (n->meta) ticon_glyph(r.x + S(32), cy, S(32), n->meta, locked ? INK_LINE : 0x58);
+            text_vc(r.x + S(64), cy, S(25), fit(n->text, S(25), r.width - S(64) - S(130), buf, sizeof(buf)),
                     EPD_DRAW_ALIGN_LEFT, locked ? INK_GRAY : INK_BLACK, INK_WHITE, false);
+            return;
+        }
+        const bool card = (n->flags & TOS_F_CARD) != 0;
+        const EpdRect c = card ? (EpdRect){r.x, r.y, r.width, r.height - S(24)} : r;
+        const uint8_t bg = INK_WHITE;
+        if (card) stroke_round(c, S(22), S(2), INK_LINE, bg);
+        const int tw = card ? c.width - S(120) : r.width;
+        if (n->sub) {
+            if (card) {
+                text_at(c.x + S(23), c.y + S(24), S(27), fit(n->text, S(27), tw, buf, sizeof(buf)),
+                        EPD_DRAW_ALIGN_LEFT, locked ? INK_GRAY : INK_BLACK, bg, false);
+                text_at(c.x + S(23), c.y + S(75), S(19), fit(n->sub, S(19), tw, buf, sizeof(buf)),
+                        EPD_DRAW_ALIGN_LEFT, locked ? INK_GRAY : INK_SUB, bg, false);
+            } else {
+                text_at(r.x, r.y + S(16), S(32), fit(n->text, S(32), r.width, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT,
+                        locked ? INK_GRAY : INK_BLACK, INK_WHITE, false);
+                text_at(r.x, r.y + S(60), S(24), fit(n->sub, S(24), r.width, buf, sizeof(buf)), EPD_DRAW_ALIGN_LEFT,
+                        locked ? INK_GRAY : INK_SUB, INK_WHITE, false);
+            }
+        } else {
+            if (card)
+                text_at(c.x + S(23), c.y + (c.height - S(27)) / 2, S(27), fit(n->text, S(27), tw, buf, sizeof(buf)),
+                        EPD_DRAW_ALIGN_LEFT, locked ? INK_GRAY : INK_BLACK, bg, false);
+            else
+                text_at(r.x, r.y + (r.height - S(34)) / 2, S(32), fit(n->text, S(32), r.width, buf, sizeof(buf)),
+                        EPD_DRAW_ALIGN_LEFT, locked ? INK_GRAY : INK_BLACK, INK_WHITE, false);
         }
         return;
     }
@@ -1969,37 +2296,52 @@ static tos_status_t s_status = {.battery = -1};
 static EpdRect status_rect(void) { return (EpdRect){0, 0, s_w, S(40)}; }
 
 static void draw_status(void) {
-    const int y = S(6), h = S(28), px = S(22);
-    int right = s_w - MARGIN;
-    if (s_status.battery >= 0) {
-        const int bw = S(36), bh = S(18), bx = right - bw - S(4), by = y + (h - bh) / 2;
-        const int t = S(2) < 2 ? 2 : S(2);
-        fill((EpdRect){bx, by, bw, bh}, INK_BLACK);
-        fill((EpdRect){bx + t, by + t, bw - 2 * t, bh - 2 * t}, INK_WHITE);
-        fill((EpdRect){bx + bw, by + bh / 3, S(4), bh - 2 * (bh / 3)}, INK_BLACK);
-        const int pct = s_status.battery > 100 ? 100 : s_status.battery;
-        fill((EpdRect){bx + 2 * t, by + 2 * t, (bw - 4 * t) * pct / 100, bh - 4 * t}, INK_BLACK);
-        char label[24];
-        snprintf(label, sizeof(label), "%s%d%%", s_status.charging ? "+" : "", pct);
-        text_at(bx - S(8), y + (h - px) / 2 - S(2), px, label, EPD_DRAW_ALIGN_RIGHT, INK_BLACK, INK_WHITE, true);
-        right = bx - S(8) - ttf_text_width_px(px, label) - S(20);
+    // 照 mossread 的 ui_nav_status 摆：一条中心线，时间贴左 36、签名居中、百分比右对齐在 w-89、电池 40×22 圆角在
+    // w-78，联网图标在百分比左边 10 像素。字号固定 28（签名 26），不跟显示大小走，所以图标和数字始终共线。
+    // / mossread's ui_nav_status layout: one centreline, time at x 36, signature centred, percent right-aligned at
+    // w-89, the 40×22 rounded battery at w-78, network glyph 10 px left of the percent. Type is fixed at 28 (26 for
+    // the signature) instead of following the display scale, so glyphs and numbers always share the centreline.
+    const int cy = S(20);
+    const int px = S(28);
+    const int nav_w = s_w;
+    char percent[16] = "--%";
+    int pct = s_status.battery;
+    if (pct >= 0) {
+        if (pct > 100) pct = 100;
+        snprintf(percent, sizeof(percent), "%u%%", (unsigned)pct);
     }
+    // 图标按实测的百分比宽度排，中间留 10 像素；墨色与电池相同。/ Marks follow the measured percent width with a
+    // 10 px gap, in the same ink as the battery.
+    const int percent_left = nav_w - S(89) - ttf_text_width_px(px, percent);
+    int right = percent_left - S(10);
     // Wi-Fi 常开时画 Wi-Fi 图标：连上是黑、没连是灰；关掉常开就不画。原来画的是四格信号条，长得像手机信号。
     // With Wi-Fi always on draw the Wi-Fi glyph: black while online, gray when not; nothing when always-on is off.
     // It used to draw four signal bars, which read as a phone's cellular signal.
     if (s_status.wifi_always) {
-        const int gw = S(24);
-        const int cx = right - gw / 2 - S(2);
-        ticon_glyph(cx, y + h / 2, gw, "wifi", s_status.wifi_rssi > -127 ? INK_BLACK : INK_LINE);
-        right = cx - gw / 2 - S(10);
+        const int gw = S(28);
+        const int cx = right - gw / 2;
+        ticon_glyph(cx, cy, gw, "wifi", s_status.wifi_rssi > -127 ? INK_BLACK : INK_LINE);
+        right = cx - gw / 2 - S(8);
     }
-    if (s_status.net[0]) text_at(right, y + (h - px) / 2 - S(2), px, s_status.net, EPD_DRAW_ALIGN_RIGHT, INK_BLACK,
-                                 INK_WHITE, true);
+    if (s_status.net[0]) text_vc(right, cy, px, s_status.net, EPD_DRAW_ALIGN_RIGHT, INK_BLACK, INK_WHITE, true);
     // 状态栏签名：设了才画，固定在中间。/ Status-bar signature: drawn only when set, centred.
-    if (s_status.signature[0]) text_at(s_w / 2, y + (h - px) / 2 - S(2), px, s_status.signature,
-                                        EPD_DRAW_ALIGN_CENTER, INK_BLACK, INK_WHITE, true);
-    if (s_status.clock[0]) text_at(MARGIN, y + (h - px) / 2 - S(2), px, s_status.clock, EPD_DRAW_ALIGN_LEFT,
-                                   INK_BLACK, INK_WHITE, true);
+    if (s_status.signature[0])
+        text_vc(nav_w / 2, cy, S(26), s_status.signature, EPD_DRAW_ALIGN_CENTER, INK_BLACK, INK_WHITE, true);
+    if (s_status.clock[0]) text_vc(S(36), cy, px, s_status.clock, EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE, true);
+    // 电池：圆角外壳、凸点、内部填充条，充电时黑底白闪电（0% 也看得清）。/ Battery: rounded shell, nub and fill bar;
+    // while charging a black well with a white bolt, readable even at 0%.
+    if (s_status.battery >= 0) {
+        const int bw = S(40), bh = S(22), bx = nav_w - S(78), by = cy - bh / 2;
+        stroke_round((EpdRect){bx, by, bw, bh}, S(6), S(2), INK_BLACK, INK_WHITE);
+        fill_round((EpdRect){nav_w - S(36), cy - S(4), S(5), S(8)}, S(2), INK_BLACK);
+        const int width = (S(31) * pct + 50) / 100;
+        if (width > 0) fill_round((EpdRect){nav_w - S(74), cy - S(7), width, S(14)}, S(4), INK_BLACK);
+        if (s_status.charging) {
+            fill_round((EpdRect){nav_w - S(70), cy - S(10), S(26), S(20)}, S(3), INK_BLACK);
+            ticon_glyph(nav_w - S(57), cy, S(22), "zap", INK_WHITE);
+        }
+    }
+    text_vc(nav_w - S(89), cy, px, percent, EPD_DRAW_ALIGN_RIGHT, INK_BLACK, INK_WHITE, true);
 }
 
 void tos_ui_paint_status(const tos_status_t* st) {
@@ -2302,6 +2644,7 @@ static int s_pressed_action;
 static struct {
     char key[64];
     int page;
+    int scroll;
     uint32_t used;
 } s_keep[KEEP_N];
 static uint32_t s_keep_tick;
@@ -2314,7 +2657,7 @@ void tos_ui_forget_pages(void) {
     tframe_flush();
 }
 
-static void keep_save(const char* key, int page) {
+static void keep_save(const char* key, int page, int scroll) {
     int slot = 0;
     for (int i = 0; i < KEEP_N; i++) {
         if (!strcmp(s_keep[i].key, key)) {
@@ -2325,12 +2668,19 @@ static void keep_save(const char* key, int page) {
     }
     snprintf(s_keep[slot].key, sizeof(s_keep[slot].key), "%s", key);
     s_keep[slot].page = page;
+    s_keep[slot].scroll = scroll;
     s_keep[slot].used = ++s_keep_tick;
 }
 
 static int keep_find(const char* key) {
     for (int i = 0; i < KEEP_N; i++)
         if (s_keep[i].key[0] && !strcmp(s_keep[i].key, key)) return s_keep[i].page;
+    return -1;
+}
+
+static int keep_find_scroll(const char* key) {
+    for (int i = 0; i < KEEP_N; i++)
+        if (s_keep[i].key[0] && !strcmp(s_keep[i].key, key)) return s_keep[i].scroll;
     return -1;
 }
 
@@ -2371,6 +2721,11 @@ static int64_t ui_ms(void) {
 
 tos_present_t tos_ui_commit(tos_tree_t* tree, tos_commit_t how) {
     const int64_t t0 = ui_ms();
+    // 上一页的名字要在放掉它之前抄出来：frame_free 会把树一起放掉，之后读到的只是空指针，滚动位置就永远记不下来。
+    // / Copy the outgoing page's name before it is freed: frame_free releases the tree too, so reading it afterwards only
+    // yields NULL and the scroll offset would never be remembered.
+    char out_key[64];
+    snprintf(out_key, sizeof(out_key), "%s", (how != TOS_COMMIT_ENTER && s_prev.tree) ? s_prev.tree->keep : "");
     frame_free(&s_prev);
     s_prev = s_cur;
     memset(&s_cur, 0, sizeof(s_cur));
@@ -2379,12 +2734,23 @@ tos_present_t tos_ui_commit(tos_tree_t* tree, tos_commit_t how) {
     s_dot_save = NULL;
     s_pressed = NULL;
     s_pressed_kind = 0;
+    const int prev_scroll = s_scroll_y;
+    const char* in_key = tree ? tree->keep : "";
+    // 回到记过的滚动页时先恢复滚动位置，再排版，块才排到该在的地方；换到没记过的页从顶上开始，不继承上一页的偏移。
+    // / Restore a remembered scroll offset before layout so the blocks land where they belong; a page with nothing
+    // remembered starts at the top instead of inheriting the previous page's offset.
+    if (in_key[0]) {
+        if (strcmp(in_key, out_key)) {
+            const int saved_scroll = keep_find_scroll(in_key);
+            s_scroll_y = saved_scroll >= 0 ? saved_scroll : 0;
+        }
+    } else if (how != TOS_COMMIT_UPDATE) {
+        s_scroll_y = 0;
+    }
     layout(&s_cur);
     const int64_t t1 = ui_ms();
     for (int i = 0; i < s_cur.boxes.n; i++) s_cur.boxes.v[i].hash = box_hash(&s_cur.boxes.v[i]);
-    const char* out_key = how != TOS_COMMIT_ENTER && s_prev.tree ? s_prev.tree->keep : "";
-    const char* in_key = tree ? tree->keep : "";
-    if (out_key[0]) keep_save(out_key, s_page);
+    if (out_key[0]) keep_save(out_key, s_page, prev_scroll);
     if (in_key[0]) {
         // 同一个带名字的页面接着画（刷新、看完阅读页回来）停在原处；换回来的翻到记下的那页。/ The same named page
         // drawn again (a refresh, back from the reader) stays put; one returned to goes to its remembered page.
@@ -2564,7 +2930,9 @@ tos_present_t tos_ui_turn(int dir) {
     if (tread_active()) {
         bool settle;
         if (tread_turn(dir, &settle) == TREAD_NONE) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
-        return full(settle ? TOS_REFRESH_GC16 : TOS_REFRESH_GL16);
+        tos_present_t p = full(settle ? TOS_REFRESH_GC16 : TOS_REFRESH_GL16);
+        if (!settle) p.turn = dir > 0 ? 1 : -1;
+        return p;
     }
     const int next = s_page + dir;
     if (tkbd_active() || next < 0 || next >= s_cur.pages) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
@@ -2577,10 +2945,15 @@ tos_present_t tos_ui_turn(int dir) {
     s_pending = (EpdRect){0};
     const EpdRect body = {0, header_h(), s_w, s_h - header_h()};
     ESP_LOGI(TAG, "turn to page %d/%d (draw %d ms)", s_page + 1, s_cur.pages, draw_ms);
-    return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = body, .gray8 = true};
+    return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = body, .turn = dir > 0 ? 1 : -1};
 }
 
 bool tos_ui_scrollable(void) { return s_scroll && s_scroll_max > 0; }
+
+// 起手点必须在正文里：题头、底栏、翻页键上开始的滑动不算滚动（照 mossread 的 scroll_gesture 视口判定）。
+// The gesture must start in the body: one beginning on the header, the bar or the page keys is not a scroll
+// (the viewport test of mossread's scroll_gesture).
+bool tos_ui_scroll_start_ok(int y) { return s_scroll && y >= body_top() && y < body_bottom(); }
 
 tos_present_t tos_ui_scroll_by(int dy) {
     if (!s_scroll || s_scroll_max <= 0) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
@@ -2596,7 +2969,7 @@ tos_present_t tos_ui_scroll_by(int dy) {
     const EpdRect body = {0, body_top(), s_w, body_bottom() - body_top()};
     // 只驱动变化的像素，滚动多少次都不会黑一下；题头与底栏在区域外，稳定。
     // Drive changed pixels only, so any number of notches never wipes; header and bar sit outside the area.
-    return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = body};
+    return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = body, .scroll = true};
 }
 
 static bool hit(EpdRect r, int x, int y) {
@@ -2930,6 +3303,7 @@ tos_present_t tos_ui_read_back(bool* done) {
     if (!tread_active()) return (tos_present_t){0};
     if (tread_back() == TREAD_REDRAW) return full(TOS_REFRESH_GL16);
     read_remember_final();
+    e0470_page_turn_release();
     tread_close();
     draw_frame(&s_cur);
     s_pending = (EpdRect){0};
@@ -2941,6 +3315,7 @@ tos_present_t tos_ui_read_back(bool* done) {
 void tos_ui_read_close(void) {
     if (!tread_active()) return;
     read_remember_final();
+    e0470_page_turn_release();
     tread_close();
 }
 bool tos_ui_draw_picture(const char* path) { return path && path[0] && tread_draw_picture(path); }

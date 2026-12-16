@@ -725,11 +725,11 @@ static bool find_any(const char* text) {
     return false;
 }
 
-// 三档显示大小（115%、130%）各排一次（点两下底栏的“列表 / 封面”让应用重画），检查 want 里的字都排得下、找得到，
-// 再回到 100%。/ Lay the page out at the other display sizes (115%, 130%) by tapping the dock's list / cover switch
+// 其它两档显示大小（130%、200%）各排一次（点两下底栏的“列表 / 封面”让应用重画），检查 want 里的字都排得下、找得到，
+// 再回到 100%。/ Lay the page out at the other display sizes (130%, 200%) by tapping the dock's list / cover switch
 // twice so the app redraws, check every text in want is placed and reachable, then return to 100%.
 static void at_scales(const char* name, const char* const* want, int n) {
-    static const int scales[] = {115, 130, 100};
+    static const int scales[] = {130, 200, 100};
     for (int k = 0; k < 3; k++) {
         tos_ui_set_scale(scales[k]);
         tap_text("列表");
@@ -1333,9 +1333,9 @@ static void go_bt_settings(void) {
     tap_find("蓝牙");
 }
 
-// 设置里的蓝牙：打开、搜索、连上、设翻页键、断开、忘记；三档显示大小都排得下。登记了假提供者以后就一直在，所以放在
-// 最后跑。/ Bluetooth in Settings: switch on, search, connect, set a page key, disconnect, forget; laid out at all three
-// sizes. The fake provider stays registered once added, so this runs last.
+// 设置里的蓝牙：打开、搜索、连上、设翻页键、断开、忘记；100%、130%、200% 三档显示大小都排得下。登记了假提供者以后
+// 就一直在，所以放在最后跑。/ Bluetooth in Settings: switch on, search, connect, set a page key, disconnect, forget;
+// laid out at the 100%, 130% and 200% display sizes. The fake provider stays registered once added, so this runs last.
 static void bt_settings_checks(const tos_js_app_t* catalog, int count) {
     tos_bt_register(&FAKE_BT);
     launcher();
@@ -1389,7 +1389,7 @@ static void bt_settings_checks(const tos_js_app_t* catalog, int count) {
 
     // 三档大小：连着一台时的蓝牙页和设备页。/ Three sizes: the Bluetooth and device pages with one connected.
     fbt_connect("aa:bb:cc:00:00:01");
-    static const int scales[] = {115, 130, 100};
+    static const int scales[] = {130, 200, 100};
     for (int k = 0; k < 3; k++) {
         tos_ui_set_scale(scales[k]);
         go_bt_settings();
@@ -1508,7 +1508,7 @@ static void bt_settings_checks(const tos_js_app_t* catalog, int count) {
     for (int i = 0; i < 4; i++) settle_net();
     check("forgetting removes it", frem_nhosts == 1 && !find_any("aa:bb:cc:00:11:22"));
     frem_pairs = 0;
-    static const int rem_scales[] = {115, 130, 100};
+    static const int rem_scales[] = {130, 200, 100};
     for (int k = 0; k < 3; k++) {
         tos_ui_set_scale(rem_scales[k]);
         open_app("tools.tvremote");
@@ -1573,7 +1573,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     static tos_js_app_t builtin[1];
-    builtin[0] = (tos_js_app_t){"os.launcher", "桌面", slurp("main/apps/launcher.js"), 640 * 1024, NULL};
+    builtin[0] = (tos_js_app_t){"os.launcher", "桌面", slurp("main/apps/launcher.js"), 1024 * 1024, NULL};
     tos_js_set_catalog(builtin, 1);
     tos_js_set_data_root(ROOT);
     tos_pkg_set_root(ROOT);
@@ -1769,34 +1769,30 @@ int main(int argc, char** argv) {
     tap_text("设置");
     shot("launcher_settings");
     check("settings page opens", on("os.launcher"));
-    // 设置是一整页滚动：显示 / 网络 / 阅读 / 系统 四组同页。/ Settings is one scrolling page with the four groups.
-    check("settings page is one scroll page", tos_ui_scrollable() && tos_ui_has_text("显示") && tos_ui_has_text("网络"));
+    // 设置是一整页滚动：照 mossread 的五组同页。/ Settings is one scrolling page with mossread's five groups.
+    check("settings page is one scroll page",
+          tos_ui_scrollable() && tos_ui_has_text("连接与时间") && tos_ui_has_text("升级和恢复"));
     press_check("锁屏壁纸", "press_row");   // 设置行 / A settings row
     shot("launcher_settings_display");
-    // 文字深浅：点“更深”马上生效、存进设置，再点“标准”回来。/ Text darkness: "更深" applies at once and is saved; "标准"
-    // goes back.
-    tap_find("更深");
+    // 系统对比度：进子页选“高对比”马上生效并存进设置，再选“标准”回来。/ System contrast: picking "高对比" in the
+    // sub-page applies at once and is saved; "标准" goes back.
+    tap_find("系统对比度");
+    shot("launcher_settings_contrast");
+    tap_text("高对比");
     {
         tos_net_status_t ns;
         tos_net_status(&ns);
-        check("text depth applies and is saved", tos_ui_text_depth() == 2 && ttf_base_weight() == 700 && ns.text_depth == 2);
-        shot("launcher_settings_darker");
+        check("contrast applies and is saved", tos_ui_text_depth() == 4 && ttf_base_weight() == 800 && ns.text_depth == 4);
     }
-    tap_find("标准");
-    check("text depth back to standard", tos_ui_text_depth() == 0 && ttf_base_weight() == 500);
-    // 正文字号：点“小”马上生效、存进设置，再点“中”回来。/ Body text size: "小" applies at once and is saved; "中"
-    // goes back.
-    tap_find("小");
-    {
-        tos_net_status_t ns;
-        tos_net_status(&ns);
-        check("body text size applies and is saved", tos_ui_body_size() == 0 && ns.text_size == 0);
-    }
-    tap_find("中");
-    check("body text size back to medium", tos_ui_body_size() == TOS_BODY_SIZE_DEFAULT);
-    // 字体页：选内置存成 "builtin"，再点“自动”清回没选过。/ The font page: picking built-in saves "builtin";
+    tap_text("标准");
+    check("contrast back to standard", tos_ui_text_depth() == 1 && ttf_base_weight() == 500);
+    tap_xy(40, 50);   // 返回 / Back
+    // 正文字号已经没有单独入口（并入系统字号），API 还给老应用留着。/ Body size has no UI entry any more (folded
+    // into the display size); the API stays for older apps.
+    check("body size API still defaults to standard", tos_ui_body_size() == TOS_BODY_SIZE_DEFAULT);
+    // 系统字体页：选内置存成 "builtin"，再点“自动”清回没选过。/ The font page: picking built-in saves "builtin";
     // Automatic clears it back to never picked.
-    tap_find("字体");
+    tap_find("系统字体");
     {
         int fx, fy;
         check("font page opens", tos_ui_find_text("自动（fonts 里排第一的）", &fx, &fy));
@@ -1811,12 +1807,21 @@ int main(int argc, char** argv) {
         tos_net_status(&ns);
         check("Automatic goes back to never picked", ns.font[0] == 0);
     }
-    tap_xy(40, 50);   // 返回 / Back
-    tap_find("大");
-    check("display size changes to 115%", tos_ui_scale() == 115);
+    // 系统字号：11 格 100%–200%，选 130% 马上生效并存进设置，再选 100% 回来。/ Display size: the 11 cells from 100%
+    // to 200%; 130% applies at once and is saved, 100% goes back.
+    tap_find("系统字号");
+    shot("launcher_settings_scale");
+    tap_text("130%");
+    {
+        tos_net_status_t ns;
+        tos_net_status(&ns);
+        check("display size changes to 130%", tos_ui_scale() == 130 && ns.scale == 130);
+    }
     shot("launcher_settings_large");
-    tap_find("正常");
+    tap_text("100%");
     check("display size back to 100%", tos_ui_scale() == 100);
+    tap_xy(40, 50);   // 返回 / Back
+    tap_xy(40, 50);   // 返回 / Back
     {
         int hx, hy;
         check("still on the settings page after display size", tos_ui_find_text("宿主", &hx, &hy));
@@ -2460,8 +2465,8 @@ int main(int argc, char** argv) {
         tos_js_event((tos_event_t){TOS_H_BACK, 0});
         pump();
         check("back returns to the list", tos_ui_has_text("进球集锦"));
-        // 三档显示大小下“刷新”和分类都点得到。/ "刷新" and the tabs are reachable at all three display sizes.
-        static const int dq_scales[] = {115, 130, 100};
+        // 三档显示大小（100%、130%、200%）下“刷新”和分类都点得到。/ "刷新" and the tabs are reachable at the 100%, 130% and 200% display sizes.
+        static const int dq_scales[] = {130, 200, 100};
         for (int k = 0; k < 3; k++) {
             tos_ui_set_scale(dq_scales[k]);
             if (dq_scales[k] == 100) break;
@@ -2794,7 +2799,7 @@ int main(int argc, char** argv) {
         settle_net();
         shot("arxiv_search");
         check("search results show", tos_ui_has_text("找到 1284 篇") && tos_ui_has_text("2021年7月14日"));
-        static const int ax_scales[] = {115, 130, 100};
+        static const int ax_scales[] = {130, 200, 100};
         for (int k = 0; k < 3; k++) {
             tos_ui_set_scale(ax_scales[k]);
             if (ax_scales[k] == 100) break;
@@ -2891,10 +2896,11 @@ int main(int argc, char** argv) {
         pump();
     }
     // 地图：搜地点、看地图（点一下平移、长按问这是哪里）、收藏（在宿主上）、地图停下后存一屏最近画面、离线保存
-    // 18 屏、没联网时自动改看离线保存的并能翻到相邻一屏和换级、删离线保存、三档显示大小地图都在一页里。
+    // 18 屏、没联网时自动改看离线保存的并能翻到相邻一屏和换级、删离线保存、100%、130%、200% 三档显示大小地图都在
+    // 一页里。
     // Map: search, the map (a tap pans, a long press asks what is here), favourites (on the host), a recent screen kept
     // after the map rests, an offline save of 18 screens, switching to it offline with neighbouring screens and the
-    // second zoom, deleting the save, and the map on one page at all three display sizes.
+    // second zoom, deleting the save, and the map on one page at the 100%, 130% and 200% display sizes.
     {
         static uint8_t px[684 * 1216];
         int fw = 0, fh = 0, dark = 0;
@@ -3132,8 +3138,10 @@ int main(int argc, char** argv) {
             pump();
         }
         check("back after a route found from a place map reaches home", find_any("管理"));
-        static const int map_scales[] = {115, 130, 100};
-        static const int map_heights[] = {1028, 1003, 1052};
+        static const int map_scales[] = {130, 200, 100};
+        // 高度照应用里“整屏减底栏和说明”的公式算：130% 1003、200% 888、100% 1052。/ Heights come from the app's
+        // screen-less-dock-and-caption formula: 1003 at 130%, 888 at 200%, 1052 at 100%.
+        static const int map_heights[] = {1003, 888, 1052};
         for (int k = 0; k < 3; k++) {
             tos_ui_set_scale(map_scales[k]);
             s_map_h = map_heights[k];
@@ -3153,11 +3161,12 @@ int main(int argc, char** argv) {
         g_net_answer = NULL;
     }
     // PDF 阅读：宿主上的列表、上传页（二维码和网址）、打开一本（下 4 屏到卡上，从第一屏开始）、翻页和屏下键、工具条
-    // 里的目录跳页、退出后列表记着读到哪、没联网时只列卡上的并照样能读、只删卡上的、三档显示大小列表都点得到。
+    // 里的目录跳页、退出后列表记着读到哪、没联网时只列卡上的并照样能读、只删卡上的、100%、130%、200% 三档显示大小
+    // 列表都点得到。
     // PDF Reader: the host's list, the upload page (QR code and address), opening a book (4 screens to the card,
     // starting at the first), turning and the keys, a contents jump in the toolbar, the list remembering the page
     // after leaving, offline listing and reading from the card, deleting from the card only, and the list reachable at
-    // all three display sizes.
+    // the 100%, 130% and 200% display sizes.
     // 卡上应用的字节码缓存：第一次打开编译并存 code/app.bc；把 app.js 换成等长的空白后照样从缓存起来（证明真用了
     // 缓存）；改坏一个字节、换了“固件”（校验钥匙变了）都重编并覆盖，应用照常打开。/ The card app bytecode cache: the
     // first open compiles and saves code/app.bc; with app.js replaced by blanks of the same length the app still starts
@@ -3309,7 +3318,7 @@ int main(int argc, char** argv) {
         // 列表没有“列表 / 封面”切换，用刷新让它按新的显示大小重画。/ The list has no list / cover switch; refresh
         // redraws it at the new display size.
         for (int k = 0; k < 3; k++) {
-            static const int scales[] = {115, 130, 100};
+            static const int scales[] = {130, 200, 100};
             static const char* const want[] = {"测试文档", "第二本", "上传", "刷新"};
             tos_ui_set_scale(scales[k]);
             tap_text("刷新");

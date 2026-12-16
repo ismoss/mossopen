@@ -707,6 +707,79 @@ const EpdWaveform* tos_board_waveform(void) { return &E0470_WAVEFORM; }
 
 const EpdWaveform* tos_board_follow_waveform(void) { return &E0470_FOLLOW_WAVEFORM; }
 const EpdWaveform* tos_board_gray8_waveform(void) { return &E0470_GRAY8_WAVEFORM; }
+// 设置滚动只撤掉末尾四相补白（照 mossread）：原波形没有可用的 37 相 GL16 表就退回默认。/ Settings scrolling drops
+// only the four trailing whitening phases (as in mossread); falls back to the default without a usable 37-phase GL16
+// table.
+const EpdWaveform* tos_board_settings_scroll_waveform(void) {
+    static EpdWaveformPhases phases;
+    static const EpdWaveformPhases* ranges[] = {&phases};
+    static EpdWaveformMode mode = {MODE_GL16, 1, ranges};
+    static const EpdWaveformMode* modes[] = {&mode};
+    static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
+    if (phases.luts) return &waveform;
+    const EpdWaveform* base = tos_board_waveform();
+    const EpdWaveformPhases* original = e0470_waveform_phases(base, MODE_GL16);
+    if (!original || !original->luts || original->phases != E0470_GL16_FRAMES || original->phase_times) return base;
+    uint8_t* data = heap_caps_malloc(E0470_GL16_FRAMES * 16 * 4, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!data) return base;
+    memcpy(data, original->luts, E0470_GL16_FRAMES * 16 * 4);
+    for (int f = E0470_FULL_DU_FRAMES; f < E0470_GL16_FRAMES; ++f) memset(data + (f * 16 + 15) * 4, 0, 4);
+    phases = (EpdWaveformPhases){E0470_GL16_FRAMES, data, NULL};
+    waveform.temp_intervals = base->temp_intervals;
+    return &waveform;
+}
+// 主页刷新模式「水波纹」：黑/白端点单向驱动，中灰用原 GL16 相位（照 mossread display_main_water_waveform）。/ Main
+// refresh mode "water": directional endpoints with the original GL16 midgray phases.
+static int board_water_endpoint_action(const EpdWaveformPhases* bw, int f, int to, int from) {
+    if (to == from) return 0;
+    if (f < bw->phases) return e0470_phase_action(bw, f, to, from);
+    return to == 15 && f < bw->phases + 4 ? 2 : 0;
+}
+const EpdWaveform* tos_board_water_waveform(void) {
+    static uint8_t data[E0470_GL16_FRAMES][16][4];
+    static EpdWaveformPhases phases;
+    static const EpdWaveformPhases* ranges[] = {&phases};
+    static EpdWaveformMode mode = {MODE_GL16, 1, ranges};
+    static const EpdWaveformMode* modes[] = {&mode};
+    static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
+    if (phases.luts) return &waveform;
+    const EpdWaveformPhases* bw = e0470_waveform_phases(&E0470_WAVEFORM, MODE_DU);
+    const EpdWaveformPhases* gl = e0470_waveform_phases(&E0470_WAVEFORM, MODE_GL16);
+    if (!bw || !gl || !bw->luts || !gl->luts || bw->phases != E0470_FULL_DU_FRAMES ||
+        gl->phases != E0470_GL16_FRAMES || bw->phase_times || gl->phase_times)
+        return &E0470_WAVEFORM;
+    memset(data, 0, sizeof(data));
+    for (int to = 0; to < 16; ++to)
+        for (int from = 0; from < 16; ++from)
+            for (int f = 0; f < E0470_GL16_FRAMES; ++f) {
+                const int action = to == from ? 0 : to == 0 || to == 15
+                    ? board_water_endpoint_action(bw, f, to, from) : e0470_phase_action(gl, f, to, from);
+                data[f][to][from / 4] |= (uint8_t)(action << (6 - 2 * (from % 4)));
+            }
+    phases = (EpdWaveformPhases){E0470_GL16_FRAMES, (const uint8_t*)data, NULL};
+    waveform.temp_intervals = E0470_WAVEFORM.temp_intervals;
+    return &waveform;
+}
+// 主页刷新模式「快刷」：完整 DU 表只留变化像素，等灰不驱动（照 mossread display_main_bw_waveform）。/ Main refresh
+// mode "fast": the full DU table with equal-grey transitions cleared.
+const EpdWaveform* tos_board_bw_waveform(void) {
+    static uint8_t data[E0470_FULL_DU_FRAMES][16][4];
+    static EpdWaveformPhases phases;
+    static const EpdWaveformPhases* ranges[] = {&phases};
+    static EpdWaveformMode mode = {MODE_DU, 1, ranges};
+    static const EpdWaveformMode* modes[] = {&mode};
+    static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
+    if (phases.luts) return &waveform;
+    const EpdWaveformPhases* bw = e0470_waveform_phases(&E0470_WAVEFORM, MODE_DU);
+    if (!bw || !bw->luts || bw->phases != E0470_FULL_DU_FRAMES || bw->phase_times) return &E0470_WAVEFORM;
+    memcpy(data, bw->luts, sizeof(data));
+    for (int f = 0; f < E0470_FULL_DU_FRAMES; ++f)
+        for (int v = 0; v < 16; ++v)
+            data[f][v][v / 4] &= (uint8_t)~(3u << (6 - 2 * (v % 4)));
+    phases = (EpdWaveformPhases){E0470_FULL_DU_FRAMES, (const uint8_t*)data, NULL};
+    waveform.temp_intervals = E0470_WAVEFORM.temp_intervals;
+    return &waveform;
+}
 // 补全刷、整屏刷和恢复用完整的 48 相表（照 Metalio 官方固件）：裁剪表省时间，但压残影不如完整表。/ Cleanups, full
 // refreshes and recovery use the full 48-phase tables (after the Metalio vendor firmware): the trimmed ones save time
 // but clear ghosting less well.
@@ -747,6 +820,10 @@ void tos_board_epd_prepare(const EpdWaveform* waveform, enum EpdDrawMode mode, b
         }
     }
     epd_lcd_set_prefill_lines(bulk_io ? 192 : 128);
+}
+
+void tos_board_epd_prepare_turn(const EpdWaveform* waveform) {
+    tos_board_epd_prepare(waveform, MODE_GL16, false);
 }
 
 // 面板驱动随高压轨一起由 EPDiy 断。/ The panel drive drops with the rails through EPDiy.
@@ -849,8 +926,12 @@ bool tos_board_battery(int* percent, bool* charging) {
     return true;
 }
 
-// slept：至少真睡下去过一次。/ slept: it really went to sleep at least once.
-typedef struct { tos_board_internal_call_t call; bool motion; bool slept; esp_err_t result; } sleep_context_t;
+// slept：至少真睡下去过一次。deadline_ms 非 0 时是带时限的浅睡（先浅后深）。/ slept: it really went to sleep at
+// least once. A non-zero deadline_ms makes it a timed sleep (the staged shutdown).
+typedef struct {
+    tos_board_internal_call_t call; bool motion; bool slept; esp_err_t result;
+    int64_t deadline_ms;
+} sleep_context_t;
 static void light_sleep_call(void* arg) {
     sleep_context_t* ctx=arg;
     ctx->result=esp_light_sleep_start();
@@ -896,11 +977,18 @@ static bool sleep_read(void* arg, bool* power, bool* motion, bool* idle) {
 static bool sleep_once(void* arg) {
     sleep_context_t* ctx=arg;
     ctx->result=ESP_FAIL;
+    // 带时限的浅睡给定时器留到截止时间；其余情况不碰定时器。/ A timed sleep arms the timer for its deadline; other
+    // sleeps leave the timer alone.
+    if (ctx->deadline_ms>0) {
+        const int64_t left=ctx->deadline_ms-esp_timer_get_time()/1000;
+        esp_sleep_enable_timer_wakeup(left>0 ? (uint64_t)left*1000 : 1000);
+    }
     ctx->call(light_sleep_call,ctx);
     if (ctx->result==ESP_OK) ctx->slept=true;
     return ctx->result==ESP_OK;
 }
 static void sleep_delay(void* arg, unsigned ms) { (void)arg; vTaskDelay(pdMS_TO_TICKS(ms)); }
+static int64_t sleep_now(void* arg) { (void)arg; return esp_timer_get_time()/1000; }
 static bool locked_read(void* context,uint16_t* input) { (void)context;return exp_read(input); }
 static int64_t locked_now(void* context) { (void)context;return esp_timer_get_time()/1000; }
 static bool audio_suspend(void* context) { (void)context;return metalio_sound_suspend()==ESP_OK; }
@@ -914,7 +1002,7 @@ static bool park_audio(void) {
     return muted;
 }
 
-tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call_t internal_call) {
+tos_board_wake_t tos_board_light_sleep_for(bool pickup_wake, tos_board_internal_call_t internal_call, uint32_t timeout_ms) {
     const bool network_parked=tos_net_suspend(2000);
     // 进浅睡前关掉 Wi-Fi（照 Metalio 官方固件）：射频开着睡下去、醒来时 PHY 和时钟一起恢复，是 S31 上醒后出错的一个来
     // 源。醒来后下一个请求会自己重新连。/ Turn Wi-Fi off before light sleep (after the Metalio vendor firmware): sleeping
@@ -933,6 +1021,7 @@ tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call
     gpio_isr_handler_remove(PIN_EXP_INT);
     const tos_frontlight_t saved={s_light.enabled,s_light.brightness,s_light.warmth};
     sleep_context_t ctx={.call=internal_call};
+    if (timeout_ms) ctx.deadline_ms=esp_timer_get_time()/1000+(int64_t)timeout_ms;
     metalio_wake_t reason=METALIO_SLEEP_ERROR;
     const bool audio_parked=park_audio();
     // Light sleep keeps SD powered; writers own their stream flush/close.
@@ -951,13 +1040,15 @@ tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call
         }
     }
     if (ready && gpio_wakeup_enable(PIN_EXP_INT,GPIO_INTR_LOW_LEVEL)==ESP_OK && esp_sleep_enable_gpio_wakeup()==ESP_OK) {
-        const metalio_sleep_io_t io={&ctx,sleep_read,sleep_once,sleep_delay};
-        reason=metalio_sleep_wait(&io,ctx.motion);
+        const metalio_sleep_io_t io={&ctx,sleep_read,sleep_once,sleep_delay,sleep_now};
+        reason=metalio_sleep_wait(&io,ctx.motion,timeout_ms);
     }
     ESP_LOGI(TAG,"light sleep result: %s, pickup armed=%d",
-             reason==METALIO_WAKE_KEY ? "power key" : reason==METALIO_WAKE_PICKUP ? "pickup" : "preparation/IRQ error",ctx.motion);
+             reason==METALIO_WAKE_KEY ? "power key" : reason==METALIO_WAKE_PICKUP ? "pickup" :
+             reason==METALIO_WAKE_TIMEOUT ? "timeout" : "preparation/IRQ error",ctx.motion);
     gpio_wakeup_disable(PIN_EXP_INT);
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
+    if (timeout_ms) esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
     if (s_acc) {
         const esp_err_t disabled=sc7a20h_disable_motion(s_acc);
         const esp_err_t powered=sc7a20h_power_down(s_acc);
@@ -975,7 +1066,12 @@ tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call
     if (s_light.ready && tos_board_frontlight_set(&saved)!=ESP_OK) ESP_LOGW(TAG,"frontlight wake restore failed");
     // 睡前就按了电源键（没真睡）也算没睡成。/ A power press before it ever slept also counts as never slept.
     if (!ctx.slept) return TOS_WAKE_NONE;
+    if (reason==METALIO_WAKE_TIMEOUT) return TOS_WAKE_TIMEOUT;
     return reason==METALIO_WAKE_PICKUP ? TOS_WAKE_PICKUP : TOS_WAKE_KEY;
+}
+
+tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call_t internal_call) {
+    return tos_board_light_sleep_for(pickup_wake, internal_call, 0);
 }
 
 static esp_err_t prepare_power_down(void) {

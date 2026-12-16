@@ -134,7 +134,7 @@ Both are third-party public mirrors and may be slow or down at times; if a pull 
 ### 第四步：设备上填地址
 
 1. 先用手机流量（不连家里 Wi-Fi，也别开 Tailscale App）在浏览器打开 `https://treaderos-host.xxx.ts.net/healthz`，看到 `{"ok":true,...}` 就通了。第一次打开要等 Tailscale 签发证书，可能要一两分钟，超时就过一会儿再刷新。
-2. 设备（小纸 Pico 或 Metalio E-Ink4-Plus）：**设置 › 宿主**，地址填 `https://treaderos-host.xxx.ts.net`（不用写端口），重新配对。
+2. 设备（小纸 Pico 或 Metalio E-Ink4-Plus）：**设置 › 桌面 › 宿主**，地址填 `https://treaderos-host.xxx.ts.net`（不用写端口），重新配对。
 
 在家时设备照样会走局域网直连（见下一节），出门才走 Funnel。
 

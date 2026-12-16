@@ -66,6 +66,7 @@ static const char* TAG = "tos_net";
 static SemaphoreHandle_t s_lock;
 static char s_ssid[33], s_host[160], s_token[96];
 static void lan_reset(void);
+static void apply_dns(void);
 static bool s_has_wifi, s_from_treader, s_online;
 // Wi-Fi 常开：默认开，掉线自己重连；关掉则沿用空闲 30 秒断开省电。/ Wi-Fi always on: on by default and reconnects by
 // itself; when off the old idle shutdown after 30 s applies.
@@ -81,10 +82,11 @@ static int s_main_refresh;   // 主页刷新模式：0 普通、1 快刷、2 水
 static bool s_pickup;
 static int s_wake_presses = 1;
 static bool s_home_full;
+static bool s_staged_shutdown = true;
 static tos_frontlight_config_t s_frontlight={false,50,50};
 // 时间与时区、今日塔罗（照 Treader）：自动校时默认开，时区默认第 0 个（北京、上海），塔罗默认关。/ Time and zone and the
 // daily tarot (after Treader): auto time on by default, zone 0 (Beijing, Shanghai) by default, tarot off by default.
-static bool s_time_auto = true, s_tarot, s_smooth = true;
+static bool s_time_auto = true, s_tarot, s_smooth = true, s_book_images = true;
 // 蓝牙默认关。/ Bluetooth off by default.
 static bool s_bluetooth;
 // 声音默认开（应用要发声才会响）。/ Sound on by default (only sounds when an app asks).
@@ -94,6 +96,16 @@ static bool s_sound = true;
 static bool s_touch_sound;
 static int s_volume = 2;
 static char s_signature[64];
+// 设置页资料卡的设备名和头像；设备名空着就用板子给的名字。/ The settings profile card's device name and avatar; an
+// empty name falls back to the board's.
+static char s_device_name[64];
+static char s_avatar[200];
+// 设置里选的 DNS：空是跟随路由器（照 mossread 的“跟随路由器 DNS”）。/ The DNS chosen in Settings: empty follows the
+// router (mossread's "跟随路由器 DNS").
+static char s_dns_main[16], s_dns_backup[16];
+// 路由器的 DNS 解析不了时换过一次公共 DNS（每次联网重置）。/ Public DNS was swapped in once after a router DNS
+// failure (reset on every join).
+static bool s_public_dns;
 static int s_tz;
 static volatile bool s_hold;      // 传文件时一直开着，不按空闲关 / Kept on for a transfer, no idle shutdown
 static volatile bool s_ap;        // 开着设备热点 / The device hotspot is on
@@ -153,16 +165,19 @@ void tos_net_reload(void) {
     int scale = 0;
     char wallpaper[200] = "", font[160] = "", desktop[200] = "";
     int desktop_fade = 1;
-    int lock_idle = 2, lock_mode = 0, text_depth = 0, tz = 0, text_size = 1;
+    int lock_idle = 2, lock_mode = 0, text_depth = 1, tz = 0, text_size = 1;
     int lock_style = 1;
     int main_refresh = 0;
     int wake_presses = 1;
     bool home_full = false;
+    bool staged_shutdown = true;
     bool pickup = false, time_auto = true, tarot = false, sound = true, touch_sound = false, bluetooth = false;
     bool wifi_always = true;
-    bool smooth = true;
+    bool smooth = true, book_images = true;
     int volume = 2;
     char signature[64] = "";
+    char device_name[64] = "", avatar[200] = "";
+    char dns_main[16] = "", dns_backup[16] = "";
     char* cfg = NULL;
     bool clean = true;
     if (tos_config_file_read(TOS_NET_CONFIG_PATH, &cfg, &clean) != ESP_OK)
@@ -180,6 +195,8 @@ void tos_net_reload(void) {
         tarot = tr && atoi(tr) == 1;
         const char* sm = tos_json_find(cfg, "text_smooth");
         smooth = !sm || atoi(sm) != 0;
+        const char* bimg = tos_json_find(cfg, "book_images");
+        book_images = !bimg || atoi(bimg) != 0;
         const char* bt = tos_json_find(cfg, "bluetooth");
         bluetooth = bt && atoi(bt) == 1;
         const char* sd = tos_json_find(cfg, "sound");
@@ -197,6 +214,10 @@ void tos_net_reload(void) {
         if (df && atoi(df) >= 0 && atoi(df) <= 2) desktop_fade = atoi(df);
         tos_json_get_str(cfg, "font", font, sizeof(font));
         tos_json_get_str(cfg, "signature", signature, sizeof(signature));
+        tos_json_get_str(cfg, "device_name", device_name, sizeof(device_name));
+        tos_json_get_str(cfg, "avatar", avatar, sizeof(avatar));
+        tos_json_get_str(cfg, "dns_main", dns_main, sizeof(dns_main));
+        tos_json_get_str(cfg, "dns_backup", dns_backup, sizeof(dns_backup));
         const char* sc = tos_json_find(cfg, "scale");
         scale = sc ? atoi(sc) : 0;
         const char* pk = tos_json_find(cfg, "pickup_wake");
@@ -205,8 +226,10 @@ void tos_net_reload(void) {
         if (wp) wake_presses = atoi(wp) == 2 ? 2 : 1;
         const char* hf = tos_json_find(cfg, "home_full");
         home_full = hf && atoi(hf) == 1;
+        const char* ss2 = tos_json_find(cfg, "staged_shutdown");
+        staged_shutdown = !ss2 || atoi(ss2) != 0;
         const char* td = tos_json_find(cfg, "text_depth");
-        if (td) text_depth = atoi(td) >= 0 && atoi(td) <= 2 ? atoi(td) : 0;
+    if (td) text_depth = atoi(td) >= 0 && atoi(td) <= 4 ? atoi(td) : 1;
         const char* tsz = tos_json_find(cfg, "text_size");
         if (tsz) text_size = atoi(tsz) >= 0 && atoi(tsz) <= 3 ? atoi(tsz) : 1;
         const char* li = tos_json_find(cfg, "lock_idle");
@@ -263,18 +286,28 @@ void tos_net_reload(void) {
     s_pickup = pickup;
     s_wake_presses = wake_presses;
     s_home_full = home_full;
+    s_staged_shutdown = staged_shutdown;
     s_frontlight=frontlight;
     s_time_auto = time_auto;
     s_tz = tz;
     s_tarot = tarot;
     s_smooth = smooth;
+    s_book_images = book_images;
     s_bluetooth = bluetooth;
     s_sound = sound;
     s_touch_sound = touch_sound;
     s_volume = volume;
     snprintf(s_signature, sizeof(s_signature), "%s", signature);
+    snprintf(s_device_name, sizeof(s_device_name), "%s", device_name);
+    snprintf(s_avatar, sizeof(s_avatar), "%s", avatar);
+    snprintf(s_dns_main, sizeof(s_dns_main), "%s", dns_main);
+    snprintf(s_dns_backup, sizeof(s_dns_backup), "%s", dns_backup);
     xSemaphoreGive(s_lock);
     tos_time_apply(tz, time_auto);
+    // 换过 DNS 就压到网卡上；清空则等下次联网由路由器重新下发。/ Push a changed DNS onto the netif; when cleared the
+    // router hands its own out again on the next join.
+    if (s_dns_main[0] != 0 || dns_backup[0] != 0) s_public_dns = false;
+    apply_dns();
     memset(token, 0, sizeof(token));
     ESP_LOGI(TAG, "config: wifi %s%s, host %s, %s", has_wifi ? ssid : "none", from_treader ? " (Treader)" : "",
              host[0] ? host : "not set", s_token[0] ? "paired" : "not paired");
@@ -303,7 +336,9 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     int desktop_fade = -1;
     int text_size = -1;
     char signature[64] = "";
-    int lock_idle = -1, lock_mode = -1, lock_style = -1, text_depth = -1, pickup = -1, wake_presses = -1, home_full = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, wifi_always = -1;
+    char device_name[64] = "", avatar[200] = "";
+    char dns_main[16] = "", dns_backup[16] = "";
+    int lock_idle = -1, lock_mode = -1, lock_style = -1, text_depth = -1, pickup = -1, wake_presses = -1, home_full = -1, staged_shutdown = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, book_images = -1, wifi_always = -1;
     int main_refresh = -1;
     char* cfg = NULL;
     // 文件内容不合规（手改坏了、带 BOM、超长）照样宽松读、照样能改，写回前把原文件备份成 config.json.bak；只有读卡
@@ -325,6 +360,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (tr) tarot = atoi(tr) == 1;
         const char* sm = tos_json_find(cfg, "text_smooth");
         if (sm) smooth = atoi(sm) != 0;
+        const char* bimg = tos_json_find(cfg, "book_images");
+        if (bimg) book_images = atoi(bimg) != 0;
         const char* bt = tos_json_find(cfg, "bluetooth");
         if (bt) bluetooth = atoi(bt) == 1;
         const char* sd = tos_json_find(cfg, "sound");
@@ -342,6 +379,10 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (df) desktop_fade = atoi(df);
         tos_json_get_str(cfg, "font", font, sizeof(font));
         tos_json_get_str(cfg, "signature", signature, sizeof(signature));
+        tos_json_get_str(cfg, "device_name", device_name, sizeof(device_name));
+        tos_json_get_str(cfg, "avatar", avatar, sizeof(avatar));
+        tos_json_get_str(cfg, "dns_main", dns_main, sizeof(dns_main));
+        tos_json_get_str(cfg, "dns_backup", dns_backup, sizeof(dns_backup));
         const char* td = tos_json_find(cfg, "text_depth");
         if (td) text_depth = atoi(td);
         const char* tsz = tos_json_find(cfg, "text_size");
@@ -352,6 +393,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (wp) wake_presses = atoi(wp);
         const char* hf = tos_json_find(cfg, "home_full");
         if (hf) home_full = atoi(hf);
+        const char* ss2 = tos_json_find(cfg, "staged_shutdown");
+        if (ss2) staged_shutdown = atoi(ss2);
         const char* li = tos_json_find(cfg, "lock_idle");
         if (li) lock_idle = atoi(li);
         const char* lm = tos_json_find(cfg, "lock_mode");
@@ -397,16 +440,22 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     if (c->pickup > 0) pickup = c->pickup == 2;
     if (c->wake_presses > 0) wake_presses = c->wake_presses == 2 ? 2 : 1;
     if (c->home_full > 0) home_full = c->home_full == 2;
+    if (c->staged_shutdown > 0) staged_shutdown = c->staged_shutdown == 2;
     if (c->time_auto > 0) time_auto = c->time_auto == 2;
     if (c->tz > 0 && c->tz <= tos_time_zone_count()) tz = c->tz - 1;
     if (c->tarot > 0) tarot = c->tarot == 2;
     if (c->smooth > 0) smooth = c->smooth == 2;
+    if (c->book_images > 0) book_images = c->book_images == 2;
     if (c->bluetooth > 0) bluetooth = c->bluetooth == 2;
     if (c->sound > 0) sound = c->sound == 2;
     if (c->touch_sound > 0) touch_sound = c->touch_sound == 2;
     if (c->wifi_always > 0) wifi_always = c->wifi_always == 2;
     if (c->volume >= 1 && c->volume <= 3) volume = c->volume;
     if (c->signature) snprintf(signature, sizeof(signature), "%s", c->signature);
+    if (c->device_name) snprintf(device_name, sizeof(device_name), "%s", c->device_name);
+    if (c->avatar) snprintf(avatar, sizeof(avatar), "%s", c->avatar);
+    if (c->dns_main) snprintf(dns_main, sizeof(dns_main), "%s", c->dns_main);
+    if (c->dns_backup) snprintf(dns_backup, sizeof(dns_backup), "%s", c->dns_backup);
     if (c->clear_wifi) {
         wifi_changed = wifi;
         wifi = false;
@@ -442,10 +491,12 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (pickup >= 0) fprintf(f, ",\n  \"pickup_wake\": %d", pickup);
         if (wake_presses >= 0) fprintf(f, ",\n  \"wake_presses\": %d", wake_presses);
         if (home_full >= 0) fprintf(f, ",\n  \"home_full\": %d", home_full);
+    if (staged_shutdown >= 0) fprintf(f, ",\n  \"staged_shutdown\": %d", staged_shutdown);
         if (time_auto >= 0) fprintf(f, ",\n  \"time_auto\": %d", time_auto);
         if (tz >= 0) fprintf(f, ",\n  \"tz\": %d", tz);
         if (tarot >= 0) fprintf(f, ",\n  \"tarot\": %d", tarot);
         if (smooth >= 0) fprintf(f, ",\n  \"text_smooth\": %d", smooth);
+        if (book_images >= 0) fprintf(f, ",\n  \"book_images\": %d", book_images);
         if (bluetooth >= 0) fprintf(f, ",\n  \"bluetooth\": %d", bluetooth);
         if (sound >= 0) fprintf(f, ",\n  \"sound\": %d", sound);
         if (touch_sound >= 0) fprintf(f, ",\n  \"touch_sound\": %d", touch_sound);
@@ -454,6 +505,23 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (signature[0]) {
             fputs(",\n  \"signature\": ", f);
             put_json_str(f, signature);
+        }
+        if (device_name[0]) {
+            fputs(",\n  \"device_name\": ", f);
+            put_json_str(f, device_name);
+        }
+        if (avatar[0]) {
+            fputs(",\n  \"avatar\": ", f);
+            put_json_str(f, avatar);
+        }
+        // DNS 一律照写（空串也要写）：选回「跟随路由器」时不能把旧值留在文件里，否则下次开机又被读回来。
+        // / DNS is always written, empty included: going back to "follow the router" must not leave the old value in
+        // the file, or the next boot reads it back.
+        if (c->dns_main || c->dns_backup) {
+            fputs(",\n  \"dns_main\": ", f);
+            put_json_str(f, dns_main);
+            fputs(",\n  \"dns_backup\": ", f);
+            put_json_str(f, dns_backup);
         }
         fprintf(f, ",\n  \"frontlight_enabled\": %d,\n  \"frontlight_brightness\": %d,\n  \"frontlight_warmth\": %d",
                 frontlight.enabled,frontlight.brightness,frontlight.warmth);
@@ -537,6 +605,7 @@ void tos_net_status(tos_net_status_t* out) {
     out->pickup_wake = s_pickup;
     out->wake_presses = s_wake_presses;
     out->home_full = s_home_full;
+    out->staged_shutdown = s_staged_shutdown;
     out->frontlight_enabled=s_frontlight.enabled;
     out->frontlight_brightness=s_frontlight.brightness;
     out->frontlight_warmth=s_frontlight.warmth;
@@ -546,11 +615,16 @@ void tos_net_status(tos_net_status_t* out) {
     out->tz = s_tz;
     out->tarot = s_tarot;
     out->smooth = s_smooth;
+    out->book_images = s_book_images;
     out->bluetooth = s_bluetooth;
     out->sound = s_sound;
     out->touch_sound = s_touch_sound;
     out->volume = s_volume;
     memcpy(out->signature, s_signature, sizeof(out->signature));
+    memcpy(out->device_name, s_device_name, sizeof(out->device_name));
+    memcpy(out->avatar, s_avatar, sizeof(out->avatar));
+    memcpy(out->dns_main, s_dns_main, sizeof(out->dns_main));
+    memcpy(out->dns_backup, s_dns_backup, sizeof(out->dns_backup));
     xSemaphoreGive(s_lock);
 }
 
@@ -591,7 +665,12 @@ static void on_event(void* arg, esp_event_base_t base, int32_t id, void* data) {
             xSemaphoreGive(s_lock);
         }
     }
-    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) xEventGroupSetBits(s_bits, BIT_IP);
+    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        xEventGroupSetBits(s_bits, BIT_IP);
+        // 拿到地址后立刻压一次选好的 DNS：DHCP 刚把路由器的写进网卡，不压就白选了。/ Push a picked DNS as soon as
+        // the address lands: DHCP has just written the router's, and without this the choice never takes.
+        apply_dns();
+    }
 }
 
 /* ---- 连接复用（照 Treader 的 tomato_http）/ Connection reuse (after Treader's tomato_http) ---- */
@@ -605,7 +684,6 @@ static void on_event(void* arg, esp_event_base_t base, int32_t id, void* data) {
 static esp_http_client_handle_t s_keep;
 static char s_keep_host[160];
 static bool s_keep_live;
-static bool s_public_dns;
 
 static void keep_drop(void) {
     if (s_keep) esp_http_client_cleanup(s_keep);
@@ -800,6 +878,11 @@ static esp_err_t wifi_up(void) {
     // 联网时关掉 Wi-Fi 省电（同 Treader：省电会把下载拖到很慢）。/ Power save off while online (as in Treader:
     // it drags downloads down a lot).
     esp_wifi_set_ps(WIFI_PS_NONE);
+    // 新的一次联网：兜底换 DNS 的标记清掉，重新给机会；自己选过 DNS 的再压一次（重新联网后 DHCP 会把路由器的顶回来）。
+    // A fresh join: clear the public-DNS fallback flag and push a picked DNS again (a new DHCP lease brings the
+    // router's back).
+    s_public_dns = false;
+    apply_dns();
     xSemaphoreTake(s_lock, portMAX_DELAY);
     memcpy(s_ssid, joined, sizeof(s_ssid));
     s_online = true;
@@ -1002,6 +1085,9 @@ static void mkdirs_for(const char* file) {
 // 路由器的 DNS 解析不了就换公共 DNS（照 Treader）。/ Switch to public DNS when the router's cannot resolve (as Treader).
 static bool use_public_dns(void) {
     if (!s_netif || s_public_dns) return false;
+    // 设置里自己选了 DNS 就用它，不再自动换（用户的选择优先于兜底）。/ With a DNS picked in Settings that one is used
+    // and nothing is swapped in behind the user's back.
+    if (s_dns_main[0]) return false;
     esp_netif_dns_info_t dns = {0};
     dns.ip.type = ESP_IPADDR_TYPE_V4;
     dns.ip.u_addr.ip4.addr = esp_ip4addr_aton("223.5.5.5");
@@ -1011,6 +1097,28 @@ static bool use_public_dns(void) {
     s_public_dns = true;
     ESP_LOGW(TAG, "router DNS failed, using public DNS");
     return true;
+}
+
+// 把设置里选的 DNS 压到网卡上（照 mossread 的 mod_dns 应用）：两个都空就跟随路由器。/ Push the DNS picked in Settings
+// onto the netif (as mossread's mod_dns applies it); both empty follows the router.
+static void apply_dns(void) {
+    if (!s_netif || !s_lock) return;
+    char main_ip[16], backup_ip[16];
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    memcpy(main_ip, s_dns_main, sizeof(main_ip));
+    memcpy(backup_ip, s_dns_backup, sizeof(backup_ip));
+    xSemaphoreGive(s_lock);
+    if (!main_ip[0]) return;
+    esp_netif_dns_info_t dns = {0};
+    dns.ip.type = ESP_IPADDR_TYPE_V4;
+    dns.ip.u_addr.ip4.addr = esp_ip4addr_aton(main_ip);
+    if (esp_netif_set_dns_info(s_netif, ESP_NETIF_DNS_MAIN, &dns) != ESP_OK)
+        ESP_LOGW(TAG, "cannot set main DNS %s", main_ip);
+    if (backup_ip[0]) {
+        dns.ip.u_addr.ip4.addr = esp_ip4addr_aton(backup_ip);
+        esp_netif_set_dns_info(s_netif, ESP_NETIF_DNS_BACKUP, &dns);
+    }
+    ESP_LOGI(TAG, "dns %s / %s", main_ip, backup_ip[0] ? backup_ip : "-");
 }
 
 // 打开连接；域名解析失败换公共 DNS 再试一次。tls_err 收最后的 TLS 错误。/ Open the connection; on a DNS failure retry

@@ -33,9 +33,9 @@ online apps: Tomato, WeRead, Xiaohongshu, Weibo, X and WEBTOON).
 
 Connect over USB-C and **keep the screen awake** (USB is off in deep sleep).
 
-有没有新固件可以在设备上查：设置 › 系统 › 系统更新（要连着 Wi-Fi）。点「检查更新」先看有没有新的，有的话会把版本号和更新内容列出来，点「立即更新」才下载，装好可以选重启或关机；设置和数据都保留。同一页也有网页刷机的二维码。每版的变化见 [CHANGELOG.md](CHANGELOG.md)。
+有没有新固件可以在设备上查：设置 › 升级和恢复 › 系统升级（要连着 Wi-Fi）。点「检查更新」先看有没有新的，有的话会把版本号和更新内容列出来，点「立即更新」才下载，装好可以选重启或关机；设置和数据都保留。同一页也有网页刷机的二维码。每版的变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-To see whether newer firmware exists, open Settings › System › System update on the device (Wi-Fi needed). “Check for
+To see whether newer firmware exists, open Settings › Update & restore › System update on the device (Wi-Fi needed). “Check for
 updates” tells you whether there is one; a newer version shows its number and notes, and the download starts on “Update
 now”. Afterwards you choose restart or power off, with settings and data kept. The same page carries the web flasher QR
 code. See [CHANGELOG.md](CHANGELOG.md) for each version.
@@ -127,7 +127,7 @@ the settings. Never mix the two devices' files.
 `pictures/`、`Apps/` 等）开机自动建。书架、漫画、图库、待办、文件管理这些应用在[应用商店](https://ismoss.github.io/mossopen/store.html)
 或宿主面板里装。
 
-想用自己的字体：把 `.ttf` 放进卡上的 `fonts/` 文件夹，在“设置 › 显示 › 字体”里选，重启后生效（固件 0.0.35 起；更早
+想用自己的字体：把 `.ttf` 放进卡上的 `fonts/` 文件夹，在“设置 › 显示 › 系统字体 › 选择字体”里选，重启后生效（固件 0.0.35 起；更早
 的固件开机用 `fonts/` 里按名字排第一个）。卡上各个文件夹的说明见 [sdcard/README.md](../sdcard/README.md)。
 
 Any FAT32 TF card will do, with nothing to copy first: the font and pinyin lexicon are built into the firmware, and
@@ -135,7 +135,7 @@ the folders the card needs (`fonts/`, `pictures/`, `Apps/` and so on) are create
 Gallery, To-do, Files and the rest from the [app store](https://ismoss.github.io/mossopen/store.html) or the host
 panel.
 
-To use your own font, put a `.ttf` in `fonts/` on the card and pick it in Settings › Display › Font; it applies after
+To use your own font, put a `.ttf` in `fonts/` on the card and pick it in Settings › Display › System font › Font; it applies after
 a restart (firmware 0.0.35+; earlier firmware uses the first one in `fonts/` by name). The card folders are described in
 [sdcard/README.md](../sdcard/README.md).
 
@@ -143,13 +143,13 @@ a restart (firmware 0.0.35+; earlier firmware uses the first one in `fonts/` by 
 
 联网应用要一个宿主：在 NAS 或任何能跑 Docker 的机器上部署，见 [host/README.md](../host/README.md)（在中国大陆用国内版 `docker-compose.cn.yml`，见其中“在中国大陆”一节）；没有 NAS 或服务器，装一个 App 把安卓手机变成宿主，见 [host/android/README.md](../host/android/README.md)。部署好以后：
 
-1. 设备上 **设置 › 宿主** 填宿主地址，点 **配对**，在宿主面板上批准；
+1. 设备上 **设置 › 桌面 › 宿主** 填宿主地址，点 **配对**，在宿主面板上批准；
 2. 在宿主面板上传 `-apps.zip` 里的应用包（或单独的 `.tpk`），设备上点 **从宿主同步应用**。
 
 The online apps need a host on a NAS or any Docker machine (see [host/README.md](../host/README.md); in mainland China use
 the China edition `docker-compose.cn.yml`, see its "In mainland China" section), or, without one, an
 Android phone running the host app (see [host/android/README.md](../host/android/README.md)). Then enter the host
-address under **Settings › Host** on the device, pair and approve it in the host panel, upload the app packages from
+address under **Settings › Home › Host** on the device, pair and approve it in the host panel, upload the app packages from
 `-apps.zip` in the panel and sync apps on the device.
 
 ## 常见问题 / Troubleshooting

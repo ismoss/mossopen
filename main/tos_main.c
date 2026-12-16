@@ -70,10 +70,13 @@ static const char* TAG = "tos";
 #define POWER_KEY_POLL_MS 200
 // 唤醒或开机后这段时间里的电源键短按不算。/ Ignore power-key shorts this long after boot or wake.
 #define KEY_IGNORE_MS 2000
-// 横向移动超过这么多算滑动翻页，超过 TAP_SLOP 算滑出、取消点按。/ Horizontal travel past this is a page swipe; past
-// TAP_SLOP the tap is cancelled.
-#define SWIPE_PX 100
-#define TAP_SLOP 40
+// 横向移动超过这么多算滑动翻页，超过 TAP_SLOP 算滑出、取消点按。两个数都跟 mossread 的
+// UI_SWIPE_MIN_PX / UI_TOUCH_SLOP_PX 对齐；容差按二维距离算，动了就再也回不到轻点。
+// Horizontal travel past this is a page swipe; past TAP_SLOP the tap is cancelled. Both match mossread's
+// UI_SWIPE_MIN_PX / UI_TOUCH_SLOP_PX, and the slop is a two-dimensional distance: once the finger moved, it can never
+// become a tap again.
+#define SWIPE_PX 120
+#define TAP_SLOP 24
 
 // 阅读横屏时触摸报点仍是竖屏逻辑坐标，先换算到横屏逻辑；屏下三键条（按竖屏坐标）不换算。
 // In landscape reading, touch reports are still portrait-logical; map them into the landscape grid. The key strip
@@ -102,14 +105,14 @@ extern const uint8_t launcher_bc_start[] asm("_binary_launcher_bc_start");
 extern const uint8_t launcher_bc_end[] asm("_binary_launcher_bc_end");
 #endif
 
-// 桌面的 JS 堆：壁纸页最重（约 450 KB），加了蓝牙设置页以后首次编译又多二十几 KB，给 640 KB 留余量；它和别的应用
-// 不同时跑，用的是同一块应用区。/ The launcher's JS heap: the wallpaper page is the heaviest (about 450 KB) and the
-// Bluetooth pages add a couple dozen KB to the first compile, so 640 KB leaves headroom; it never runs alongside
-// another app and uses the same app area.
+// 桌面的 JS 堆：设置页最重（五组同页约 705 KB，2026-12-16 在渲染台量得），给 1 MB 留余量；它和别的应用不同时跑，
+// 用的是同一块应用区（PSRAM）。/ The launcher's JS heap: the settings page is the heaviest (the five groups on one
+// page measure about 705 KB, taken on the render bench on 2026-12-16), so 1 MB leaves headroom; it never runs
+// alongside another app and uses the same app area (PSRAM).
 // 字节码地址开机时填（两个符号相减不是编译期常量）。/ The bytecode is filled in at boot (the difference of two
 // symbols is not a compile-time constant).
 static tos_js_app_t APPS[] = {
-    {"os.launcher", N_("桌面"), launcher_js, 640 * 1024, NULL, NULL, 0},
+    {"os.launcher", N_("桌面"), launcher_js, 1024 * 1024, NULL, NULL, 0},
 };
 
 static EpdiyHighlevelState s_hl;
@@ -133,13 +136,28 @@ static void present(tos_present_t p) {
         main_refresh = ns.main_refresh;
     }
     const EpdWaveform* gray8 = p.gray8 && tos_js_current() == &APPS[0] ? tos_board_gray8_waveform() : NULL;
+    if (p.turn != 0 && main_refresh == 0) {
+        err = update_display_page_turn(&s_hl, p.area, p.turn > 0 ? E0470_TURN_RTL : E0470_TURN_LTR);
+        guard_draw_result(&s_hl, err);
+        ESP_LOGI(TAG, "present turn %s %dx%d+%d+%d in %lld ms", p.turn > 0 ? "rtl" : "ltr", p.area.width,
+                 p.area.height, p.area.x, p.area.y, (esp_timer_get_time() - t0) / 1000);
+        return;
+    }
+    if (p.turn != 0 && main_refresh == 2) {
+        err = update_display_page_turn_water(&s_hl, p.area, p.turn > 0 ? E0470_TURN_RTL : E0470_TURN_LTR);
+        guard_draw_result(&s_hl, err);
+        ESP_LOGI(TAG, "present turn(water) %s %dx%d+%d+%d in %lld ms", p.turn > 0 ? "rtl" : "ltr", p.area.width,
+                 p.area.height, p.area.x, p.area.y, (esp_timer_get_time() - t0) / 1000);
+        return;
+    }
     switch (p.mode) {
     case TOS_REFRESH_DU: err = update_display_area_with(&s_hl, tos_board_waveform(), MODE_DU, p.area); break;
     case TOS_REFRESH_GC16: err = update_display_full(&s_hl); break;
     default:
-        err = main_refresh == 1 ? update_display_area_with(&s_hl, tos_board_waveform(), MODE_DU, p.area)
+        err = main_refresh == 1 ? update_display_area_with(&s_hl, tos_board_bw_waveform(), MODE_DU, p.area)
               : main_refresh == 2 ? update_display_area_with(&s_hl, tos_board_gray8_waveform(), MODE_GL16, p.area)
               : gray8   ? update_display_area_with(&s_hl, gray8, MODE_GL16, p.area)
+              : p.scroll ? update_display_area_diff_with(&s_hl, tos_board_settings_scroll_waveform(), MODE_GL16, p.area)
               : whole ? update_display_mode(&s_hl, MODE_GL16)
                       : update_display_area_with(&s_hl, tos_board_waveform(), MODE_GL16, p.area);
         break;
@@ -151,7 +169,7 @@ static void present(tos_present_t p) {
         guard_draw_result(&s_hl, err);
     }
     ESP_LOGI(TAG, "present %s %dx%d+%d+%d%s in %lld ms",
-             p.mode == TOS_REFRESH_DU ? "DU" : p.mode == TOS_REFRESH_GC16 ? "GC16" : gray8 ? "GL16/8" : "GL16", p.area.width,
+             p.mode == TOS_REFRESH_DU ? "DU" : p.mode == TOS_REFRESH_GC16 ? "GC16" : gray8 ? "GL16/8" : p.scroll ? "GL16/scroll" : "GL16", p.area.width,
              p.area.height, p.area.x, p.area.y, p.more_n ? " (+ more)" : "", (esp_timer_get_time() - t0) / 1000);
 }
 
@@ -496,6 +514,11 @@ static void do_system(tos_sys_t what) {
 // tapping "Cancel" or empty space redraws the current page in full.
 static bool s_ps_menu;
 
+static void lock_and_sleep_timeout(uint32_t timeout_ms);
+// 关机睡眠里的「先浅后深」：浅睡十分钟，没人按电源键就自己进深睡。/ The staged shutdown: light sleep for ten minutes
+// and go deep on its own when nobody presses the power key.
+#define STAGED_SHUTDOWN_MS (10U * 60U * 1000U)
+
 static int ps_top(void) { return s_h * 3 / 10; }
 static int ps_row(void) { return s_h / 8; }
 
@@ -526,7 +549,12 @@ static bool power_menu_tap(int x, int y) {
     if (idx == 1) {
         do_system(TOS_SYS_RESTART);
     } else if (idx == 2) {
-        do_system(TOS_SYS_POWER_OFF);
+        // 关机睡眠选「先浅后深」时，关机改成锁屏浅睡十分钟再深睡；否则彻底断电。/ With the staged shutdown chosen,
+        // "power off" locks and light-sleeps for ten minutes before going deep; otherwise the host is cut at once.
+        tos_net_status_t st;
+        tos_net_status(&st);
+        if (st.staged_shutdown) lock_and_sleep_timeout(STAGED_SHUTDOWN_MS);
+        else do_system(TOS_SYS_POWER_OFF);
     } else {
         present(tos_ui_redraw(TOS_REFRESH_GC16));
     }
@@ -958,7 +986,9 @@ static void deep_sleep(void) {
     esp_restart();
 }
 
-static void lock_and_sleep(void) {
+// timeout_ms 非 0 时是「先浅后深」：浅睡到点后直接进深睡。/ A non-zero timeout_ms is the staged shutdown: after the
+// light sleep comes due it goes straight to deep sleep.
+static void lock_and_sleep_timeout(uint32_t timeout_ms) {
     ESP_LOGI(TAG, "lock");
     // 锁屏会关 Wi-Fi，传文件先停掉。/ Locking turns Wi-Fi off, so stop a transfer first.
     xfer_stop();
@@ -981,7 +1011,17 @@ static void lock_and_sleep(void) {
         tos_net_radio_off(3000);
         // 没睡成（睡前准备失败、醒着等的按键）不算一次浅睡醒来。/ A sleep that never happened (preparation failed,
         // the key was awaited awake) is not counted as a light-sleep wake.
-        const tos_board_wake_t how = tos_board_light_sleep(ns.pickup_wake, tos_internal_call);
+        const tos_board_wake_t how = timeout_ms ? tos_board_light_sleep_for(ns.pickup_wake, tos_internal_call, timeout_ms)
+                                                : tos_board_light_sleep(ns.pickup_wake, tos_internal_call);
+        if (how == TOS_WAKE_TIMEOUT) {
+            // 没人看着的时候到点：锁屏画面重画一次进深睡，屏幕内容不丢。/ It came due with nobody watching: draw the
+            // lock face again and go deep; the screen keeps the same picture.
+            tos_net_resume();
+            tos_bt_resume();
+            tos_crash_note_stage(NULL);
+            deep_sleep();
+            return;
+        }
         if (how != TOS_WAKE_NONE) tos_crash_note_wake();
         if (how == TOS_WAKE_KEY && ns.wake_presses == 2) {
             // 双击解锁：第一次按电源键只亮屏，再按一次才回到原页。/ Double-press unlock: the first power press only
@@ -1013,6 +1053,8 @@ static void lock_and_sleep(void) {
     app_touch_resume();
     tos_crash_note_stage(NULL);
 }
+
+static void lock_and_sleep(void) { lock_and_sleep_timeout(0); }
 
 // 锁屏照设置（照 Treader 三选一）：浅睡（短按回到当前页）、深睡（断电，短按开机）、关机（断电，长按约 1 秒开机）。
 // Locking per Settings (Treader's three choices): light sleep (a short press resumes), deep sleep (power cut, a short
@@ -1132,12 +1174,14 @@ static void ui_run(void) {
     // recorded in TreaderOS/crash.log on the card.
     tos_crash_report(card_ready());
     {
-        // 设置里存的显示大小。/ The display size saved in settings.
+        // 设置里存的系统字号。/ The system font size saved in settings.
         tos_net_status_t ns;
         tos_net_status(&ns);
-        if (ns.scale == 100 || ns.scale == 115 || ns.scale == 130) tos_ui_set_scale(ns.scale);
+        if (ns.scale >= 100 && ns.scale <= 200) tos_ui_set_scale(ns.scale);
         // 设置里存的文字深浅（照 Treader）。/ The text darkness saved in settings (as Treader).
         tos_ui_set_text_depth(ns.text_depth);
+        // 设置里的书内图片开关。/ The in-book images switch from settings.
+        tos_ui_set_book_images(ns.book_images);
         // 设置里的正文字号。/ The body text size saved in settings.
         tos_ui_set_body_size(ns.text_size);
         // 设置里的文字平滑。/ The text smoothing saved in settings.
@@ -1339,7 +1383,10 @@ static void ui_run(void) {
                 // / A vertical gesture past the start threshold pushes exactly one notch, sized by its travel; the
                 // page never follows the finger pixel by pixel.
                 const int gy = ly - y0, gx = lx - x0;
-                if (down && !on_key_strip && !scroll_drag && tos_ui_scrollable() && abs(gy) > TOS_SCROLL_START &&
+                // 起手点要在正文里：题头、底栏、翻页键上开始的滑动不算滚动（照 mossread 的视口判定）。
+                // / The gesture must start in the body: one beginning on the header, the bar or the page keys is not a
+                // scroll (mossread's viewport test).
+                if (down && !on_key_strip && !scroll_drag && tos_ui_scroll_start_ok(y0) && abs(gy) > TOS_SCROLL_START &&
                     abs(gy) > abs(gx)) {
                     tos_present_t out;
                     tos_ui_release(false, &out);

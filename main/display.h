@@ -13,6 +13,7 @@
 
 #include "epd_highlevel.h"
 #include "epdiy.h"
+#include "e0470_page_turn.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -43,6 +44,24 @@ bool display_take_white_exit(void);
 enum EpdDrawError update_display_area_with(
     EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode,
     EpdRect area
+);
+
+/// 只驱动变化像素的局部刷：设置整页滚动用它，滚一格不会整块重写、也不会黑一下。/ A partial update driving changed
+/// pixels only: the scrolling settings page uses it, so a notch neither rewrites the block nor flashes.
+enum EpdDrawError update_display_area_diff_with(
+    EpdiyHighlevelState* hl, const EpdWaveform* waveform, enum EpdDrawMode mode,
+    EpdRect area
+);
+
+/// 阅读翻页动画：错相揭页，失败时退回常规 GL16。/ Reader page-turn animation (staggered page turn); falls back
+/// to the usual GL16 on failure.
+enum EpdDrawError update_display_page_turn(
+    EpdiyHighlevelState* hl, EpdRect area, e0470_turn_dir_t dir
+);
+
+/// 主页刷新模式「水波纹」翻页：水波纹波形 + 8 带紧节拍。/ Main refresh mode "water" page turn.
+enum EpdDrawError update_display_page_turn_water(
+    EpdiyHighlevelState* hl, EpdRect area, e0470_turn_dir_t dir
 );
 
 /// 出现供数不足就让板子退回安全频率并整屏重刷，其它错误码原样忽略。

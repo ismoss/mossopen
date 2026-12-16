@@ -55,6 +55,19 @@ const EpdWaveform* tos_board_follow_waveform(void);
 /// steps (GL16 with fewer phases), for launcher page turns; NULL when the board has none.
 const EpdWaveform* tos_board_gray8_waveform(void);
 
+/// 设置列表滚动用的 GL16 波形：只在末尾四相补白；原波形没有完整的 GL16 表就退回默认。/ The GL16 waveform for
+/// settings-list scrolling: it only drops the four trailing whitening phases; falls back to the default when the
+/// original waveform has no full GL16 table.
+const EpdWaveform* tos_board_settings_scroll_waveform(void);
+
+/// 主页刷新模式「水波纹」的波形：黑白端点单向驱动、中灰保留 GL16 原相位（照 mossread）。/ The main refresh mode
+/// "water" waveform: directional endpoints with the original GL16 midgray phases.
+const EpdWaveform* tos_board_water_waveform(void);
+
+/// 主页刷新模式「快刷」的波形：完整 DU 表只保留变化像素，等灰不驱动（照 mossread）。/ The main refresh mode
+/// "fast" waveform: the full DU table with equal-grey transitions cleared.
+const EpdWaveform* tos_board_bw_waveform(void);
+
 /// GC16 补全刷、整屏刷和出错恢复用的波形；返回 NULL 就和日常一样用 tos_board_waveform()。/ The waveform for GC16
 /// cleanups, full refreshes and recovery; NULL means the everyday tos_board_waveform().
 const EpdWaveform* tos_board_cleanup_waveform(void);
@@ -69,6 +82,11 @@ bool tos_board_epd_vcom_changed(void);
 /// waveform and mode. bulk_io means the background is moving a lot through PSRAM (networking), so line feeding needs
 /// more margin.
 void tos_board_epd_prepare(const EpdWaveform* waveform, enum EpdDrawMode mode, bool bulk_io);
+
+/// 阅读翻页（错相揭页）前调：板子支持 FAST 扫描就切过去。结束后调用方再调 tos_board_epd_prepare 恢复。
+/// Call before a reader page-turn scan: switch to FAST scanning when the board supports it. Restore afterwards
+/// with tos_board_epd_prepare.
+void tos_board_epd_prepare_turn(const EpdWaveform* waveform);
 
 /// 每次推屏之后调：撤掉面板驱动和 VCOM（高压轨由系统按空闲超时关）。返回 false 表示没撤掉，系统稍后再调。
 /// Call after every update: release the panel drive and VCOM (the system drops the rails on its idle timeout).
@@ -143,8 +161,15 @@ typedef enum {
     TOS_WAKE_NONE,     ///< 没睡成，醒着等到按键 / Never slept; waited awake for the key
     TOS_WAKE_KEY,      ///< 按电源键醒 / Woken by the power key
     TOS_WAKE_PICKUP,   ///< 拿起醒 / Woken by a lift
+    TOS_WAKE_TIMEOUT,  ///< 到点醒（只出现在带时限的浅睡）/ Woken by the deadline (timed light sleep only)
 } tos_board_wake_t;
 tos_board_wake_t tos_board_light_sleep(bool pickup_wake, tos_board_internal_call_t internal_call);
+
+/// 带时限的浅睡：到 timeout_ms 醒来并返回 TOS_WAKE_TIMEOUT，其余同 tos_board_light_sleep()。关机睡眠的「先浅后深」用它。
+/// Timed light sleep: wakes when timeout_ms elapses and returns TOS_WAKE_TIMEOUT; otherwise as tos_board_light_sleep().
+/// The staged shutdown of the power menu uses it.
+tos_board_wake_t tos_board_light_sleep_for(bool pickup_wake, tos_board_internal_call_t internal_call,
+                                           uint32_t timeout_ms);
 
 /// 深睡：断电，短按电源键重新开机。只在失败时返回。调用前锁屏画面要画好。/ Deep sleep: power is cut and a short
 /// press of the power key boots again. Returns only on failure. Draw the lock face first.

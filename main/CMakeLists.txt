@@ -24,6 +24,7 @@ idf_component_register(
         tos_font
         tos_board
         tos_bt
+        e0470_page_turn
         board
         epdiy
         app_update

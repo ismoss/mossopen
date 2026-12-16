@@ -2,12 +2,12 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：电脑上的渲染测试台。用设备同一份 tos_ui、字体和演示代码，在 100 / 115 / 130 三档画出 PNG，
+ * 中文：电脑上的渲染测试台。用设备同一份 tos_ui、字体和演示代码，在 100 / 130 / 200 三档显示大小画出 PNG，
  * 并模拟点按，打印每次提交选的刷新方式，和预期不符就算失败。epdiy 只替换了画点和填矩形。
  *
- * English: Host render bench. Using the device's own tos_ui, font and demo code, it draws PNGs at 100 / 115 / 130,
- * simulates taps and prints the refresh mode chosen by each commit, failing when it differs from the expectation.
- * Only epdiy's pixel and rectangle drawing are replaced.
+ * English: Host render bench. Using the device's own tos_ui, font and demo code, it draws PNGs at display sizes
+ * 100 / 130 / 200, simulates taps and prints the refresh mode chosen by each commit, failing when it differs from the
+ * expectation. Only epdiy's pixel and rectangle drawing are replaced.
  *
  * 冻结：只在电脑上跑。/ Frozen: host-only.
  */
@@ -455,7 +455,8 @@ int main(int argc, char** argv) {
     // (for website screenshots; the built-in one lacks glyphs).
     if (getenv("TOS_FONT")) ttf_font_open(getenv("TOS_FONT"));
     tos_ui_init(s_fb, W, H);
-    static const int scales[] = {100, 115, 130};
+    // 三档显示大小：小、偏大、最大，覆盖缩小与放大两端。/ Three display sizes: small, larger and the maximum.
+    static const int scales[] = {100, 130, 200};
     for (int i = 0; i < 3; i++) {
         tos_ui_set_scale(scales[i]);
         dock_labels();

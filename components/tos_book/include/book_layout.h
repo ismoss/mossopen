@@ -43,6 +43,9 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px);
 /// not yet measured; it writes the natural size into the block's image_width / image_height (leaving 0 when it cannot)
 /// and sets image_probe to 1 or 2. Without one, images stay placeholders.
 void book_layout_set_image_sizer(void (*sizer)(blk_t* block));
+/// 书内图片显示开关：false 时图片块不占位、不参与排版和绘制（照 mossread 的关闭书内图片）。
+/// In-book images: false drops image blocks from layout and drawing (as mossread's "hide book images").
+void book_layout_set_images_visible(bool visible);
 /// 一张量好的图在正文区里显示多大（等比，不放大）。/ The display size of a measured image in the text area (aspect
 /// kept, never enlarged).
 void book_layout_image_display_size(const blk_t* block, int* width, int* height);

@@ -15,6 +15,7 @@
 
 #include "tos_net.h"
 #include "tos_ota.h"
+#include "lock_pin.h"
 
 static tos_net_status_t s_st = {.desktop_fade = 1, .lock_idle = 2, .text_size = 1, .time_auto = true, .sound = true, .volume = 2,
                               .frontlight_brightness=50, .frontlight_warmth=50};
@@ -253,3 +254,22 @@ size_t tos_ota_total(void) { return 0; }
 const char* tos_ota_error(void) { return ""; }
 const char* tos_ota_source(void) { return "default"; }
 void tos_ota_abort(void) {}
+esp_err_t tos_ota_check(const char* manifest_url) {
+    (void)manifest_url;
+    return ESP_OK;
+}
+esp_err_t tos_ota_install(void) { return ESP_ERR_INVALID_STATE; }
+const char* tos_ota_notes(void) { return ""; }
+
+// 电脑上的锁屏密码替身：没设过，设不了，验不过。/ Lock-PIN stand-in on the host: never set, cannot be set, never
+// checks out.
+bool tos_lock_pin_enabled(void) { return false; }
+bool tos_lock_pin_verify(const char* pin) {
+    (void)pin;
+    return false;
+}
+bool tos_lock_pin_set(const char* old_pin, const char* new_pin) {
+    (void)old_pin;
+    (void)new_pin;
+    return false;
+}

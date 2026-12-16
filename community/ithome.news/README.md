@@ -13,7 +13,7 @@ sign-in and no phone.
 - 正文照手机上的新闻页一页往下翻：标题、时间作者、第一张图、正文段落、评论。正文和评论一次就回来，不排队、不轮询。
   看过的正文存在卡上，下次打开不再联网。
 - 点第一张图进系统看图页，左右翻完整篇；宿主把这些图转成灰度、按一屏一页打成一册 CBZ，下到卡上后翻页不再请求宿主。
-- 三档显示大小（正常、大、特大）都放得下；页面只在进列表、点刷新、进文章时联网，不在后台定时拉。
+- 每一档显示大小（100%～200%，每十位一档）都放得下；页面只在进列表、点刷新、进文章时联网，不在后台定时拉。
 - 卡上的缓存有上限：正文、评论和缩略图放在打包缓存里（卡上只有几个段文件，旧的自动轮换掉，没了再向宿主要）；大图包
   最多留 30 篇、合计 48 MB，旧的先删。
 
@@ -26,7 +26,7 @@ sign-in and no phone.
   next time.
 - Tapping the first picture opens the system reader to turn through the whole set; the host grays those pictures and packs
   them into one CBZ at a screen per page, so later page turns need no host call.
-- Fits all three display sizes (normal, large, extra large). The app goes online only when a list is opened, refreshed or
+- Fits every display size from 100% to 200% (ten points a step). The app goes online only when a list is opened, refreshed or
   an article is opened — never on a timer in the background.
 - Card caches are capped: bodies, comments and covers sit in pack caches (a few segment files on the card; old entries
   rotate out and are fetched again when needed); picture packs keep at most 30 articles and 48 MB, oldest out first.

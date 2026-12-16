@@ -84,11 +84,23 @@ static const prim_t G_PICTURE[] = {
     SEG(0.04f, 0.40f, 0.30f, 0.06f, 0.22f), SEG(0.30f, 0.06f, 0.58f, 0.40f, 0.22f),
     SEG(-0.58f, 0.40f, 0.58f, 0.40f, 0.16f), DISC(0.38f, -0.24f, 0.13f),
 };
+// 照 Lucide 的 wifi：24 视框、圆心 (12,20)、半径 5/10/15、线宽 2、张角 228..312、底部圆点半径 1。
+// 圆心取 0.625 而不是 0.667：这样最外弧的顶点（0.625-1.25-0.083）与圆点的底边（0.625+0.083）正好对称，
+// 照 mossread 的 72 px WiFi 掩模量出来：圆心落在 (12,20) 即 0.667，三段弧半径 0.417 / 0.833 / 1.25，笔宽 0.167，
+// 角度 228..312，底点半径 0.083，每条弧两端补圆头端帽（Lucide 的圆头），墨迹包围盒中心因此偏下 0.042，与掩模一致。
+// 旧版用 0.62 圆心配 1.04 半径，重心偏下 0.32，28 px 下低了 4 像素；三条弧密而平头，缩到 28 px 糊成扇形，像信号条。
+// / Measured against mossread's 72 px WiFi mask: centre (12,20) -> 0.667, arc radii 0.417 / 0.833 / 1.25, stroke
+// 0.167, angles 228..312, bottom dot 0.083, and a round cap at both ends of each arc. The ink bbox centre therefore
+// sits 0.042 low, matching the mask. The old 0.62 centre with 1.04 radii put the weight 0.32 low, four pixels at
+// 28 px; its flat dense arcs smeared into a fan at that size and read as phone signal bars.
 static const prim_t G_WIFI[] = {
-    DISC(0.00f, 0.62f, 0.14f),
-    ARC(0.00f, 0.62f, 0.40f, 0.16f, 225, 315),
-    ARC(0.00f, 0.62f, 0.72f, 0.16f, 225, 315),
-    ARC(0.00f, 0.62f, 1.04f, 0.16f, 225, 315),
+    DISC(0.00f, 0.667f, 0.100f),
+    ARC(0.00f, 0.667f, 0.417f, 0.167f, 228, 312),
+    ARC(0.00f, 0.667f, 0.833f, 0.167f, 228, 312),
+    ARC(0.00f, 0.667f, 1.250f, 0.167f, 228, 312),
+    DISC(-0.279f, 0.357f, 0.084f), DISC(0.279f, 0.357f, 0.084f),
+    DISC(-0.558f, 0.047f, 0.084f), DISC(0.558f, 0.047f, 0.084f),
+    DISC(-0.836f, -0.262f, 0.084f), DISC(0.836f, -0.262f, 0.084f),
 };
 static const prim_t G_GEAR[] = {
     DISC(0.00f, 0.00f, 0.60f),
@@ -246,6 +258,85 @@ static const prim_t G_APP[] = {
     RECT(-0.62f, -0.62f, 0.62f, 0.62f, 0.20f), CLEAR(-0.42f, -0.42f, 0.42f, 0.42f, 0.08f),
     DISC(0.00f, 0.00f, 0.20f),
 };
+// 设置页的行图标（照 mossread 的 Lucide 一栏）：字体、对比度、滑杆、闭眼、电源、书架、票根、对齐、复制、旋转、
+// 芯片、内存、电台、屏蔽图、破折线。
+// Settings row pictograms (after mossread's Lucide set): type, contrast, sliders, closed eye, power, library, ticket,
+// text align, copy, rotate, chip, memory, radio tower, no-picture and a broken line.
+static const prim_t G_TYPE[] = {
+    SEG(-0.30f, -0.66f, 0.30f, -0.66f, 0.20f), SEG(0.00f, -0.66f, 0.00f, 0.66f, 0.20f),
+    SEG(-0.30f, 0.66f, 0.30f, 0.66f, 0.20f),
+};
+static const prim_t G_CONTRAST[] = {
+    ARC(0.00f, 0.00f, 0.66f, 0.16f, 0, 360), DISC(0.00f, 0.00f, 0.64f),
+    QUAD(1, 0.00f, -0.64f, 0.64f, 0.00f, 0.00f, 0.64f, 0.00f, 0.64f),
+};
+static const prim_t G_SLIDERS[] = {
+    SEG(-0.74f, -0.44f, 0.74f, -0.44f, 0.16f), DISC(-0.24f, -0.44f, 0.20f),
+    SEG(-0.74f, 0.00f, 0.74f, 0.00f, 0.16f), DISC(0.30f, 0.00f, 0.20f),
+    SEG(-0.74f, 0.44f, 0.74f, 0.44f, 0.16f), DISC(-0.06f, 0.44f, 0.20f),
+};
+static const prim_t G_EYE_CLOSED[] = {
+    ARC(0.00f, -0.20f, 0.62f, 0.15f, 20, 160),
+    SEG(-0.66f, 0.06f, -0.38f, 0.30f, 0.14f), SEG(0.00f, 0.16f, 0.00f, 0.48f, 0.14f),
+    SEG(0.66f, 0.06f, 0.38f, 0.30f, 0.14f),
+};
+static const prim_t G_POWER[] = {
+    ARC(0.00f, 0.06f, 0.62f, 0.17f, 120, 420), SEG(0.00f, -0.78f, 0.00f, -0.02f, 0.18f),
+};
+static const prim_t G_LIBRARY[] = {
+    RECT(-0.82f, -0.70f, -0.46f, 0.70f, 0.06f), RECT(-0.34f, -0.70f, 0.02f, 0.70f, 0.06f),
+    RECT(0.14f, -0.70f, 0.50f, 0.70f, 0.06f), SEG(0.62f, -0.52f, 0.80f, 0.62f, 0.20f),
+};
+static const prim_t G_TICKET[] = {
+    RECT(-0.86f, -0.50f, 0.86f, 0.50f, 0.12f), HOLE(-0.86f, 0.00f, 0.22f), HOLE(0.86f, 0.00f, 0.22f),
+    SEG(-0.10f, -0.50f, -0.10f, -0.16f, 0.10f), SEG(-0.10f, 0.16f, -0.10f, 0.50f, 0.10f),
+};
+static const prim_t G_TEXT_ALIGN[] = {
+    SEG(-0.74f, -0.52f, 0.74f, -0.52f, 0.18f), SEG(-0.74f, -0.14f, 0.24f, -0.14f, 0.18f),
+    SEG(-0.74f, 0.24f, 0.74f, 0.24f, 0.18f), SEG(-0.74f, 0.62f, 0.24f, 0.62f, 0.18f),
+};
+static const prim_t G_COPY[] = {
+    RECT(-0.72f, -0.72f, 0.28f, 0.28f, 0.12f), RECT(-0.28f, -0.28f, 0.72f, 0.72f, 0.12f),
+};
+static const prim_t G_ROTATE[] = {
+    ARC(0.00f, 0.00f, 0.62f, 0.17f, 300, 360), ARC(0.00f, 0.00f, 0.62f, 0.17f, 0, 200),
+    QUAD(1, -0.62f, -0.42f, -0.16f, -0.44f, -0.52f, 0.06f, -0.62f, 0.06f),
+};
+static const prim_t G_CHIP[] = {
+    RECT(-0.56f, -0.56f, 0.56f, 0.56f, 0.14f), CLEAR(-0.28f, -0.28f, 0.28f, 0.28f, 0.06f),
+    SEG(0.00f, -0.80f, 0.00f, -0.56f, 0.14f), SEG(0.00f, 0.56f, 0.00f, 0.80f, 0.14f),
+    SEG(-0.80f, 0.00f, -0.56f, 0.00f, 0.14f), SEG(0.56f, 0.00f, 0.80f, 0.00f, 0.14f),
+};
+static const prim_t G_MEMORY[] = {
+    RECT(-0.80f, -0.56f, 0.80f, 0.56f, 0.10f), CLEAR(-0.62f, -0.38f, -0.22f, 0.38f, 0.04f),
+    CLEAR(-0.10f, -0.38f, 0.30f, 0.38f, 0.04f), CLEAR(0.42f, -0.38f, 0.62f, 0.38f, 0.04f),
+    SEG(-0.56f, 0.56f, -0.56f, 0.82f, 0.14f), SEG(0.00f, 0.56f, 0.00f, 0.82f, 0.14f),
+    SEG(0.56f, 0.56f, 0.56f, 0.82f, 0.14f),
+};
+static const prim_t G_RADIO[] = {
+    SEG(0.00f, 0.70f, 0.00f, -0.30f, 0.14f), DISC(0.00f, -0.42f, 0.13f),
+    ARC(0.00f, 0.66f, 0.36f, 0.14f, 200, 340), ARC(0.00f, 0.66f, 0.64f, 0.14f, 205, 335),
+    ARC(0.00f, 0.66f, 0.92f, 0.14f, 210, 330),
+};
+static const prim_t G_NO_PICTURE[] = {
+    RECT(-0.80f, -0.62f, 0.80f, 0.62f, 0.10f), CLEAR(-0.64f, -0.46f, 0.64f, 0.46f, 0.04f),
+    SEG(-0.56f, 0.36f, -0.16f, -0.10f, 0.20f), SEG(-0.16f, -0.10f, 0.14f, 0.28f, 0.20f),
+    SEG(0.06f, 0.36f, 0.30f, 0.06f, 0.20f), SEG(0.30f, 0.06f, 0.56f, 0.36f, 0.20f),
+    DISC(0.34f, -0.22f, 0.12f),
+};
+static const prim_t G_ZAP[] = {
+    QUAD(1, 0.16f, -0.84f, -0.46f, 0.10f, -0.06f, 0.10f, -0.16f, 0.84f),
+    QUAD(1, -0.16f, 0.84f, 0.46f, -0.10f, 0.06f, -0.10f, 0.16f, -0.84f),
+};
+// 平滑（波形）：三条上下起伏的线。/ Smoothing (a waveform): three undulating lines.
+static const prim_t G_WAVE[] = {
+    SEG(-0.82f, -0.44f, -0.40f, -0.62f, 0.15f), SEG(-0.40f, -0.62f, 0.00f, -0.26f, 0.15f),
+    SEG(0.00f, -0.26f, 0.40f, -0.62f, 0.15f), SEG(0.40f, -0.62f, 0.82f, -0.44f, 0.15f),
+    SEG(-0.82f, 0.00f, -0.40f, -0.18f, 0.15f), SEG(-0.40f, -0.18f, 0.00f, 0.18f, 0.15f),
+    SEG(0.00f, 0.18f, 0.40f, -0.18f, 0.15f), SEG(0.40f, -0.18f, 0.82f, 0.00f, 0.15f),
+    SEG(-0.82f, 0.44f, -0.40f, 0.26f, 0.15f), SEG(-0.40f, 0.26f, 0.00f, 0.62f, 0.15f),
+    SEG(0.00f, 0.62f, 0.40f, 0.26f, 0.15f), SEG(0.40f, 0.26f, 0.82f, 0.44f, 0.15f),
+};
 // 小红书：官方图标就是“小红书”三个字，用粗体字画，不是图形。/ Xiaohongshu: the official icon is its wordmark, drawn
 // in bold type rather than as a pictogram.
 static const prim_t G_NONE[] = {DISC(0, 0, 0)};
@@ -278,6 +369,12 @@ static const struct {
     G("clock", G_CLOCK),      G("globe", G_GLOBE),
     G("sound", G_SOUND),     G("bluetooth", G_BT),
     G("light", G_LIGHT),     G("light_on", G_LIGHT_ON),
+    G("type", G_TYPE),       G("contrast", G_CONTRAST), G("sliders", G_SLIDERS),
+    G("eye_closed", G_EYE_CLOSED), G("power", G_POWER), G("library", G_LIBRARY),
+    G("ticket", G_TICKET),   G("text_align", G_TEXT_ALIGN), G("copy", G_COPY),
+    G("rotate", G_ROTATE),   G("chip", G_CHIP),         G("memory", G_MEMORY),
+    G("radio", G_RADIO),     G("no_picture", G_NO_PICTURE), G("zap", G_ZAP),
+    G("wave", G_WAVE),
     GT("x", G_X, 0x00, 0x00, 0xFF, 0xFF, NULL),
     GT("weread", G_WEREAD, 0x00, 0x00, 0xFF, 0xFF, NULL),
     GT("weibo", G_WEIBO, 0xE4, 0xE4, 0x00, 0x80, NULL),
@@ -923,13 +1020,21 @@ void ticon_glyph(int cx, int cy, int size, const char* icon, uint8_t ink) {
     if (g < 0 || size <= 0) return;
     uint8_t* fb = tui_fb();
     const float half = size / 2.0f;
+    // 小图标 4×4 超采样，大图标 2×2：28 px 的细弧在 2×2 下会把弧间空隙糊连，4×4 才分得开（对掩模的 RMS 从 0.094
+    // 降到 0.065）；40 px 以上本来就分得开，采样翻四倍只是白烧时间。
+    // / 4x4 supersampling for small glyphs, 2x2 above: at 28 px, 2x2 merges the gaps between thin arcs, 4x4 keeps
+    // them apart (RMS against the mask drops from 0.094 to 0.065); past 40 px they already separate, and four times
+    // the samples would only burn time.
+    const int n = size <= 40 ? 4 : 2, total = n * n;
+    const float step = 1.0f / (float)n;
     for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++) {
             int hits = 0;
-            for (int s = 0; s < 4; s++) {
-                const float px = (x + 0.25f + 0.5f * (s & 1) - half) / half, py = (y + 0.25f + 0.5f * (s >> 1) - half) / half;
+            for (int s = 0; s < total; s++) {
+                const float px = (x + step * ((s % n) + 0.5f) - half) / half;
+                const float py = (y + step * ((s / n) + 0.5f) - half) / half;
                 hits += glyph_hit(g, px, py);
             }
-            if (hits) epd_draw_pixel(cx - size / 2 + x, cy - size / 2 + y, (uint8_t)(0xFF - (0xFF - ink) * hits / 4), fb);
+            if (hits) epd_draw_pixel(cx - size / 2 + x, cy - size / 2 + y, (uint8_t)(0xFF - (0xFF - ink) * hits / total), fb);
         }
 }

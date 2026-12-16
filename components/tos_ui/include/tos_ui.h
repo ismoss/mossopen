@@ -66,6 +66,9 @@ typedef enum {
                     ///< separately through tos_ui_frame_apply
     TOS_TAROT,      ///< 今日塔罗横条（0.0.17 起）：和锁屏同一张牌；没抽过牌时不占地方 / Daily tarot strip (from 0.0.17):
                     ///< the lock screen's card; takes no room when no card has been drawn
+    TOS_PROFILE,    ///< 设置页顶上的资料卡（照 mossread）：text 设备名，value 头像图片的卡上路径，点按进资料页
+                    ///< / Profile card atop Settings (after mossread): text the device name, value the avatar picture's
+                    ///< card path, a tap opens the profile page
 } tos_kind_t;
 
 #define TOS_F_BACK 0x01      ///< 页面：左上角返回 / Page: back arrow
@@ -88,6 +91,15 @@ typedef enum {
                              ///< (firmware 0.0.37+)
 #define TOS_F_BACKDROP 0x2000 ///< 页面：铺桌面背景（只有桌面能用，0.0.37 起）/ Page: draw the desktop background (launcher
                              ///< only, firmware 0.0.37+)
+#define TOS_F_CARD 0x4000     ///< 行：画成 mossread 的圆角选项卡（选中时浅灰底，不画勾选框）/ Row: a rounded option card
+                             ///< as in mossread (light gray when selected, no checkbox)
+#define TOS_F_GROUP 0x8000    ///< 行：并进 mossread 设置页那种整块圆角卡片，行高收紧、行间细线内缩 / Row: joins the one rounded
+                             ///< card of a mossread settings group, with a tighter row and an inset divider
+
+/// 平铺行：没有卡片、没有图标，只有左名字、右值、行下一道内缩细线（mossread 的 WiFi 这类子页就是这样）。
+/// / A flat row: no card, no icon — just the name on the left, the value on the right and an inset hairline under it
+/// (mossread's WiFi and other such sub-pages look like this).
+#define TOS_F_FLAT 0x10000
 
 /// 画布的一条绘制指令。/ One canvas draw op.
 typedef enum {
@@ -240,6 +252,12 @@ typedef struct {
     /// 这是列表的翻页：桌面上 GL16 可以改用只分 8 级灰的快波形（板子有的话）。/ A list page turn: on the launcher
     /// GL16 may use the faster 8-gray waveform (when the board has one).
     bool gray8;
+    /// 这是原生滚动的一格：用设置滚动波形（GL16 少末尾四相补白）。/ One scroll notch: use the settings-scroll
+    /// waveform (GL16 without the four trailing whitening phases).
+    bool scroll;
+    /// 非 0：阅读翻页动画方向（同 tos_ui_turn 的 dir）。/ Non-zero: reader page-turn animation direction (same as
+    /// the dir argument of tos_ui_turn).
+    signed char turn;
 } tos_present_t;
 
 typedef enum {
@@ -250,7 +268,7 @@ typedef enum {
 
 /// 绑定帧缓冲和屏幕逻辑尺寸（旋转后）。/ Bind the framebuffer and the logical (rotated) screen size.
 void tos_ui_init(uint8_t* fb, int width, int height);
-/// 显示大小百分比：100 / 115 / 130。/ Display size percent: 100 / 115 / 130.
+/// 显示大小百分比，夹在 100～200。/ Display size percent, clamped to 100..200.
 void tos_ui_set_scale(int pct);
 int tos_ui_scale(void);
 /// 文字深浅（照 Treader）：0 标准、1 深、2 更深。次要文字 #333 / #111 / #000，正文字重 500 / 600 / 700，粗体
@@ -258,6 +276,10 @@ int tos_ui_scale(void);
 /// weight 500 / 600 / 700, bold 750 / 800 / 800.
 void tos_ui_set_text_depth(int level);
 int tos_ui_text_depth(void);
+/// 书内图片：默认显示；false 时书内的图片不参与排版和绘制 / In-book images: shown by default; false skips them in layout
+/// and drawing.
+void tos_ui_set_book_images(bool visible);
+bool tos_ui_book_images(void);
 /// 系统的正文字号（所有应用的正文段落，固件 0.0.36 起）：0 小、1 中（标准）、2 大、3 特大，一档 4 像素；按钮、标题不变
 /// （那是显示大小管的）。/ The system body text size (body paragraphs in every app, firmware 0.0.36+): 0 small,
 /// 1 standard, 2 large, 3 extra large, 4 pixels a step; buttons and titles stay (the display size handles those).
@@ -301,6 +323,11 @@ tos_present_t tos_ui_turn(int dir);
 /// 当前页能不能整页滚动（TOS_F_SCROLL 且内容超过一屏）。/ Whether the current page scrolls (TOS_F_SCROLL and content
 /// taller than the body).
 bool tos_ui_scrollable(void);
+
+/// 起手点能不能起滚：落在正文里才算，题头、底栏、翻页键上开始的手势不算（照 mossread 的视口判定）。
+/// / Whether a gesture starting at y may scroll: only inside the body; one starting on the header, the bar or the page
+/// keys does not (the viewport test from mossread).
+bool tos_ui_scroll_start_ok(int y);
 /// 滚动 dy 屏幕像素（正数往上推看后面的内容）；差分刷正文区，题头与底栏不动。一格约一屏的六分之一。
 /// / Scroll by dy screen pixels (positive shows later content); a GL16 diff of the body, header and bar untouched.
 /// One notch is about a sixth of a screen.

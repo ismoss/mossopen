@@ -10,7 +10,7 @@ folder only keeps the pinyin lexicon (`ime/`), embedded into the firmware at bui
 ```
 TF 卡根目录/
 ├── Apps/             装好的应用（Apps/<应用 id>/，代码和数据）；.inbox/ 是收件箱，拷进来的 .tpk 回到桌面时安装
-├── fonts/            自己的字体：放 .ttf，在“设置 › 显示 › 字体”里选，重启生效
+├── fonts/            自己的字体：放 .ttf，在“设置 › 显示 › 系统字体 › 选择字体”里选，重启生效
 ├── pictures/         共享图片：小红书、微博、X 的“存图”存到这里，锁屏壁纸从这里选；电脑拷 JPEG、PNG 进来也行
 ├── books/、comics/   共享的书和漫画，第一次下载时建
 └── TreaderOS/        设备自己的设置和缓存（见下）
