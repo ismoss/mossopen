@@ -80,6 +80,6 @@ def reader(out):
 
 four("home", SHOW + "poster_home.png", "中文 · English · 日本語 · 한국어",
      "系统语言随时切换，应用跟着一起换 · Switch the system language at any time; apps follow")
-four("settings", SHOW + "poster_settings.png", "设置 › 语言 · Settings › Language",
+four("settings", SHOW + "poster_settings.png", "设置 › 升级和恢复 › 语言 · Settings › Update & restore › Language",
      "一个固件，四种语言 · One firmware, four languages")
 reader(SHOW + "poster_reader.png")

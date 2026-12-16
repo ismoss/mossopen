@@ -1,8 +1,8 @@
 # 更新记录 / Changelog
 
-按固件版本简述对用户可见的变化与修复。设备上“设置 › 系统更新”会显示比当前新的那几段；每段以 `## 版本号` 开头，下面每条一行，以 `- ` 开头。应用（`.tpk`）有自己的版本号，变化写在各自的提交里，不记在这里。
+按固件版本简述对用户可见的变化与修复。设备上“设置 › 升级和恢复 › 系统升级”会显示比当前新的那几段；每段以 `## 版本号` 开头，下面每条一行，以 `- ` 开头。应用（`.tpk`）有自己的版本号，变化写在各自的提交里，不记在这里。
 
-Brief user-visible changes and fixes by firmware version. On the device, Settings › System update shows the sections
+Brief user-visible changes and fixes by firmware version. On the device, Settings › Update & restore › System update shows the sections
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 

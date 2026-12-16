@@ -52,7 +52,7 @@ power cycling are confirmed on hardware; the rest is still being checked, listed
 
 ## 声音输出 / Sound output
 
-原生声音驱动接入既有 `os.sound` 与“设置 › 声音”，支持提示音、音序、触摸音及低/中/高三档音量。
+原生声音驱动接入既有 `os.sound` 与“设置 › 升级和恢复 › 声音”，支持提示音、音序、触摸音及低/中/高三档音量。
 最多拷贝 64 个音符，每个最长 2000 ms；0 Hz 为休止，频率必须小于 8000 Hz。接收后在片内栈后台任务播放，
 新音序替换旧音序，停止和休眠取消尚未开始的任务。音频失败不阻止桌面启动。
 

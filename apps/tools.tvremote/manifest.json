@@ -10,7 +10,7 @@
     "zh": "把阅读器当成蓝牙遥控器，和电视等设备配对后用方向键、确定、返回、主页、音量和数字键控制它。要固件支持蓝牙并在设置里打开。",
     "en": "Use the reader as a Bluetooth remote: pair it with a TV or similar device and control it with arrows, OK, back, home, volume and digits. Needs firmware with Bluetooth, switched on in Settings."
   },
-  "version": "1.2.6",
+  "version": "1.2.7",
   "icon": "assets/icon.png",
   "runtime": 2,
   "permissions": [

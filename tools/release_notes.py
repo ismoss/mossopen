@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """写固件发布说明：固定的刷机说明，末尾带 docs/CHANGELOG.md 最新的几段（夹在 <!-- changelog --> 标记之间）。
 
-设备“设置 › 版本 › 检查更新”只读“最新构建”这一个发布，从标记之间挑出比自己新的版本显示。
+设备“设置 › 升级和恢复 › 系统升级”只读“最新构建”这一个发布，从标记之间挑出比自己新的版本显示。
 
 Write the firmware release notes: the fixed flashing notes, ending with the newest sections of docs/CHANGELOG.md
 between <!-- changelog --> markers. The device's update check reads only the latest build's release and shows the

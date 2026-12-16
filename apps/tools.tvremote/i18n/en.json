@@ -27,7 +27,7 @@
  "这台设备的固件还不能当蓝牙遥控器，请先更新固件。": "This device's firmware cannot act as a Bluetooth remote yet. Please update the firmware first.",
  "电视遥控": "TV Remote",
  "这台设备没有蓝牙，当不了遥控器。": "This device has no Bluetooth, so it cannot be a remote.",
- "蓝牙没开。到桌面的“设置 › 蓝牙”里打开“使用蓝牙”，再回来。": "Bluetooth is off. Turn on \"Use Bluetooth\" in Settings › Bluetooth on the home screen, then come back.",
+ "蓝牙没开。到桌面的“设置 › 连接与时间 › 蓝牙翻页器”里打开“使用蓝牙”，再回来。": "Bluetooth is off. Turn on \"Use Bluetooth\" in Settings › Connection & time › Bluetooth page turner on the home screen, then come back.",
  "方向键": "Arrows",
  "数字键": "Digits",
  "设备": "Devices",

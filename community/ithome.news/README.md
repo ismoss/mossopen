@@ -34,11 +34,11 @@ sign-in and no phone.
 ## 需要宿主 / Needs the host
 
 联网都在宿主上（`server.js`），设备只调用它：列表、正文、评论由宿主用普通请求取（不带 Cookie、不用浏览器、不登录），
-图片由宿主转灰度打包。在宿主面板上传 `.tpk` 后，设备“设置 › 从宿主同步应用”。
+图片由宿主转灰度打包。在宿主面板上传 `.tpk` 后，设备“应用 › 管理应用”底栏的“从宿主同步应用”。
 
 All networking runs on the host (`server.js`); the device only calls it. The host fetches lists, articles and comments
 with plain requests (no cookies, no browser, no sign-in) and gray-packs the pictures. Upload the `.tpk` in the host panel,
-then "设置 › 从宿主同步应用" on the device.
+then "Apps › Manage apps" (bottom bar, "Sync apps from host") on the device.
 
 宿主上留一份短时缓存：文章半小时，列表几分钟（可调）；超过条数上限的老文章连同它的图包一起清掉。面板上的“清空”可以把
 这些缓存和旧图包一次删掉。某篇的图包没做成（图取不到、转不了）时，宿主记下原因，十分钟内设备再点直接显示原因，不会一遍遍

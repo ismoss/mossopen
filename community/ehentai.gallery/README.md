@@ -26,10 +26,10 @@ Browse and search E-Hentai and ExHentai galleries and read downloads on Read Pic
 
 ## 需要宿主 / Needs the host
 
-联网都在宿主上（`server.js`），设备只调用它。在宿主面板上传 `.tpk` 后，设备“设置 › 从宿主同步应用”。
+联网都在宿主上（`server.js`），设备只调用它。在宿主面板上传 `.tpk` 后，设备“应用 › 管理应用”底栏的“从宿主同步应用”。
 
 All networking runs on the host (`server.js`); the device only calls it. Upload the `.tpk` in the host panel, then
-"设置 › 从宿主同步应用" on the device.
+"Apps › Manage apps" (bottom bar, "Sync apps from host") on the device.
 
 ## 登录 / Sign-in
 

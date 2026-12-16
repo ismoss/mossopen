@@ -268,7 +268,7 @@ function draw() {
     return ui.render({ title: t("电视遥控"), body });
   }
   if (!s.on) {
-    body.push({ type: "text", text: t("蓝牙没开。到桌面的“设置 › 蓝牙”里打开“使用蓝牙”，再回来。") });
+    body.push({ type: "text", text: t("蓝牙没开。到桌面的“设置 › 连接与时间 › 蓝牙翻页器”里打开“使用蓝牙”，再回来。") });
     return ui.render({ title: t("电视遥控"), body });
   }
   const list = hosts();

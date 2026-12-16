@@ -240,7 +240,7 @@
  "退出 Tailscale 登录": "Sign out of Tailscale",
  "保存并应用": "Save and apply",
  "状态": "Status",
- "有了外网地址后，在设备的“设置 › 宿主地址”里填它（快速隧道的地址重启会变，每次都要改）。": "Once you have a public address, enter it in the device's “Settings › Host address” (quick tunnel addresses change on restart, so update it each time).",
+ "有了外网地址后，在设备的“设置 › 宿主地址”里填它（快速隧道的地址重启会变，每次都要改）。": "Once you have a public address, enter it in the device's “Settings › Home › Host” (quick tunnel addresses change on restart, so update it each time).",
  "取消": "Cancel",
  "管理员密码": "Admin password",
  "把已装的商店应用更新到最新版": "Update installed store apps to the latest version"

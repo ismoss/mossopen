@@ -4031,8 +4031,8 @@ int main(int argc, char** argv) {
             check("the wallpaper reaches the top and bottom rows (no white bars)", top > W / 4 && bottom > W / 4);
         }
         check("a missing wallpaper falls back", !tos_ui_draw_wallpaper("/sdcard/pictures/none.png"));
-        // 桌面背景（0.0.37 起）：设置 › 显示 › 桌面背景点一张就设上；桌面首页铺满背景，状态栏、底栏留白，图标名字垫白底；
-        // “不用背景”改回白底。/ Desktop background (firmware 0.0.37+): a tap in Settings › Display › 桌面背景 sets it; the
+        // 桌面背景（0.0.37 起）：设置 › 个性化功能 › 桌面背景点一张就设上；桌面首页铺满背景，状态栏、底栏留白，图标名字垫白底；
+        // “不用背景”改回白底。/ Desktop background (firmware 0.0.37+): a tap in Settings › Personalisation › 桌面背景 sets it; the
         // launcher home fills with it, the status and bottom bars stay white and icon names sit on white; "不用背景"
         // goes back to white.
         {
@@ -4266,8 +4266,8 @@ int main(int argc, char** argv) {
         rmdir("/sdcard/pictures/锁屏");
     }
 
-    // 桌面：大图标网格和底栏；设置 › 桌面排列把一个应用往前挪，桌面跟着变。/ Launcher: the icon grid and the dock;
-    // Settings › desktop order moves an app forward and the launcher follows.
+    // 桌面：大图标网格和底栏；设置 › 桌面 › 桌面排列把一个应用往前挪，桌面跟着变。/ Launcher: the icon grid and the dock;
+    // Settings › Home › Home layout moves an app forward and the launcher follows.
     {
         launcher();
         shot("launcher_home");

@@ -94,12 +94,12 @@ void ttf_measure_line_px(int pixel_height, const char* text, int* above, int* be
 int ttf_text_width_px(int pixel_height, const char* text);
 void ttf_set_weight(int wght);
 int ttf_get_weight(void);
-/// 基础字重：加载字体时和各页用完粗体后恢复到它（设置 › 文字深浅）。/ Base weight: applied when a font loads and
-/// restored by pages after bold text (Settings › Text darkness).
+/// 基础字重：加载字体时和各页用完粗体后恢复到它（设置 › 显示 › 系统对比度）。/ Base weight: applied when a font loads and
+/// restored by pages after bold text (Settings › Display › System contrast).
 void ttf_set_base_weight(int wght);
 int ttf_base_weight(void);
-/// 文字平滑（设置 › 显示，默认开）。关掉时字的每个像素按墨量取整成全黑或全白（和黑白画字同一个阈值），屏上只剩黑白，
-/// 翻页不留灰边残影；字形缓存不变，换了马上生效。/ Text smoothing (Settings › Display, on by default). Off rounds every
+/// 文字平滑（设置 › 显示 › 文字平滑，默认开）。关掉时字的每个像素按墨量取整成全黑或全白（和黑白画字同一个阈值），屏上只剩黑白，
+/// 翻页不留灰边残影；字形缓存不变，换了马上生效。/ Text smoothing (Settings › Display › Smooth text, on by default). Off rounds every
 /// glyph pixel to full ink or none (the same threshold as black-and-white text), leaving only black and white on the
 /// panel so page turns leave no gray-edge ghosting; the glyph cache is unchanged and the switch applies at once.
 void ttf_set_smooth(bool on);

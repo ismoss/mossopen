@@ -256,8 +256,8 @@ docker compose up -d</code></pre>
     <ol>
       <li lang="zh">设备先连上和 NAS 同一个 Wi-Fi（桌面底栏左边的 Wi-Fi）。</li>
       <li lang="en">Connect the device to the same Wi-Fi as the NAS (Wi-Fi, bottom left of the home screen).</li>
-      <li lang="zh">桌面底栏右边“设置”→“宿主地址”，输入 <code>NAS 的地址:8090</code>（不用写 <code>http://</code>，会自动补上），点“确定”。</li>
-      <li lang="en">Settings (bottom right) → "宿主地址": type <code>&lt;NAS address&gt;:8090</code> (<code>http://</code> is added for you) and confirm.</li>
+      <li lang="zh">桌面底栏右边“设置”→“桌面”→“宿主”，在“宿主地址”里输入 <code>NAS 的地址:8090</code>（不用写 <code>http://</code>，会自动补上），点“确定”。</li>
+      <li lang="en">Settings (bottom right) → "Home" → "Host": under "Host address", type <code>&lt;NAS address&gt;:8090</code> (<code>http://</code> is added for you) and confirm.</li>
       <li lang="zh">点下面出现的“配对”。设备屏幕上会显示 6 位配对码。</li>
       <li lang="en">Press the "配对" button that appears. The device shows a 6-digit code.</li>
     </ol>
@@ -341,7 +341,7 @@ docker compose up -d</code></pre>
       <li lang="en">The status turns to 已连接 and shows the public address. If either admin step is missing the status says which; once fixed it connects by itself within seconds, no restart.</li>
       <li lang="zh">回到后台 <b>Machines</b>，找到 <code>treaderos-host</code>，点 <b>⋯ › Disable key expiry</b>，不然 180 天后要重新登录。</li>
       <li lang="en">Back in the admin console, open <b>Machines</b>, find <code>treaderos-host</code> and click <b>⋯ › Disable key expiry</b>, or you will have to log in again after 180 days.</li>
-      <li lang="zh">用手机流量（别开 Tailscale App）打开 <code>https://treaderos-host.xxx.ts.net/healthz</code>，看到 <code>{"ok":true,...}</code> 就通了（第一次要等证书签发，可能要一两分钟，超时就过一会儿再刷新）。再把这个地址填到设备的 <b>设置 › 宿主</b>，重新配对。</li>
+      <li lang="zh">用手机流量（别开 Tailscale App）打开 <code>https://treaderos-host.xxx.ts.net/healthz</code>，看到 <code>{"ok":true,...}</code> 就通了（第一次要等证书签发，可能要一两分钟，超时就过一会儿再刷新）。再把这个地址填到设备的 <b>设置 › 桌面 › 宿主</b>，重新配对。</li>
       <li lang="en">On mobile data (with the Tailscale app off) open <code>https://treaderos-host.xxx.ts.net/healthz</code>; <code>{"ok":true,...}</code> means it works (the first request waits for the certificate, which can take a minute or two; refresh a little later if it times out). Then put the address in the device's <b>Settings › Host</b> and pair again.</li>
     </ol>
     <ul>

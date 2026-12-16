@@ -65,8 +65,8 @@ static void fonts_dir(void) {
     if (mkdir("/sdcard/fonts", 0755) != 0) return;
     FILE* f = fopen("/sdcard/fonts/README.txt", "wb");
     if (!f) return;
-    fputs("把 .ttf 字体放进这个文件夹，在 设置 > 显示 > 字体 里选，重启后生效。\r\n"
-          "Put .ttf fonts in this folder and pick one in Settings > Display > Font; it applies after a restart.\r\n",
+    fputs("把 .ttf 字体放进这个文件夹，在 设置 > 显示 > 系统字体 里选，重启后生效。\r\n"
+          "Put .ttf fonts in this folder and pick one in Settings > Display > System font; it applies after a restart.\r\n",
           f);
     fclose(f);
 }
