@@ -61,6 +61,7 @@
 #include "book_image.h"
 #include "tos_transfer.h"
 #include "lock_pin.h"
+#include "tos_monitor.h"
 #include "tos_ui.h"
 #include "ttf_font.h"
 
@@ -1097,6 +1098,10 @@ static void ui_run(void) {
     s_fb = hw.framebuffer;
     s_w = epd_rotated_display_width();
     s_h = epd_rotated_display_height();
+    // 远程监看出图要的直读布局：只有倒置竖屏时帧缓冲才能按 nibble 直接读（与 tos_ui 的 fb_nibble 同一判据）。
+    // The direct layout the remote monitor needs: only inverted portrait lets the nibble framebuffer be read straight
+    // (the same test tos_ui's fb_nibble uses).
+    const bool fb_direct = epd_get_rotation() == EPD_ROT_INVERTED_PORTRAIT && epd_height() == s_w && epd_width() == s_h;
 
     // 深睡唤醒：不清屏，锁屏壁纸一直留着（墨水屏断电也保持），桌面准备好了再清屏画桌面，中间没有长白屏；关机后开机
     // 照旧清屏、显示开机画面。/ Waking from deep sleep: no clear, so the lock wallpaper stays up (e-paper keeps it
@@ -1328,6 +1333,9 @@ static void ui_run(void) {
         if (now - loop_prev_ms > 1000) ESP_LOGI(TAG, "main loop busy %lld ms", (long long)(now - loop_prev_ms));
         loop_prev_ms = now;
         rails_idle_check(now);
+        // 远程监看：记下帧缓冲，按开关和联网状态起停服务。/ Remote monitor: record the framebuffer and start or stop
+        // the service from the switch and network readiness.
+        tos_monitor_tick(s_fb, s_w, s_h, fb_direct);
         if (now - last_power_cfg_ms >= 1000) {
             last_power_cfg_ms = now;
             tos_net_status(&power);

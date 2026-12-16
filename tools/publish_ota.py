@@ -79,6 +79,13 @@ def main() -> None:
     (out_dir / "update.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
+    # 清单已经落盘，这里只是回显；Windows 控制台默认 GBK，遇到「›」这类字符会抛异常，看起来像发布失败。
+    # The manifest is already written; this only echoes it, and a GBK Windows console raises on characters such as
+    # “›”, which looks like a failed publish.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
     print(json.dumps(manifest, ensure_ascii=False))
 
 

@@ -48,6 +48,7 @@
 #include "book_epub.h"
 #include "book_image.h"
 #include "zip_reader.h"
+#include "tos_monitor.h"
 
 // main/lock_pin.c 的锁屏密码接口（tos_js 只声明）。/ Lock-screen PIN API from main/lock_pin.c.
 bool tos_lock_pin_enabled(void);
@@ -3063,6 +3064,30 @@ static JSValue js_display_set_reader_gesture(JSContext* c, JSValueConst t, int a
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
+// os.monitor.status() → {on, url, base, token}：远程监看现在开着没有、带密钥的地址、不带密钥的地址和密钥本身
+// （没起来时后三个都是空串）。os.monitor.set(on) 改开关，打开时现生成一个密钥，关掉时清掉；都不存盘，重启回到关。
+// 只有桌面能改。/ os.monitor.status() → {on, url, base, token}: whether the remote monitor is on, the URL with the
+// token, the URL without it, and the token itself (the last three are empty while it is not serving). os.monitor.set(on)
+// changes the switch, minting a token when turning on and clearing it when off; nothing is persisted and a restart
+// returns to off. Launcher only for the setter.
+static JSValue js_monitor_status(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    char url[96], base[48], token[33];
+    tos_monitor_url(url, sizeof(url));
+    tos_monitor_base_url(base, sizeof(base));
+    tos_monitor_token(token, sizeof(token));
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "on", JS_NewBool(c, tos_monitor_enabled()));
+    JS_SetPropertyStr(c, o, "url", JS_NewString(c, url));
+    JS_SetPropertyStr(c, o, "base", JS_NewString(c, base));
+    JS_SetPropertyStr(c, o, "token", JS_NewString(c, token));
+    return o;
+}
+static JSValue js_monitor_set(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    if (argc < 1) return JS_ThrowTypeError(c, "os.monitor.set(on)");
+    return JS_NewBool(c, tos_monitor_set_enabled(JS_ToBool(c, argv[0])));
+}
+
 // os.display.fonts() → [{name, path}]：卡上 fonts/ 里的字体；os.display.font() → {picked, current}：设置里选的
 // （"" 没选过，"builtin" 内置，否则路径）和现在用的（"builtin" 或路径）；os.display.setFont("builtin" | 路径 | "") 存进
 // config.json（"" 回到没选过），重启生效，只有桌面能改。（固件 0.0.35 起）/ os.display.fonts() → [{name, path}]: the fonts in fonts/
@@ -4864,6 +4889,10 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(wifi, "forget", js_wifi_forget, 1);
     put_fn(wifi, "prefer", js_wifi_prefer, 1);
     JS_SetPropertyStr(s_ctx, os, "wifi", wifi);
+    JSValue monitor = JS_NewObject(s_ctx);
+    put_fn(monitor, "status", js_monitor_status, 0);
+    put_fn(monitor, "set", js_monitor_set, 1);
+    JS_SetPropertyStr(s_ctx, os, "monitor", monitor);
     JSValue fw = JS_NewObject(s_ctx);
     put_fn(fw, "latest", js_firmware_latest, 0);
     put_fn(fw, "check", js_firmware_check, 1);

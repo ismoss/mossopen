@@ -44,6 +44,8 @@ let btHostForget = null;    // 等确认要忘记的被遥控设备 / Controlled
 let btTimer = 0;            // 蓝牙页每秒看一次状态 / The Bluetooth pages check the state every second
 let btSig = "";             // 上次画的蓝牙状态 / The Bluetooth state last drawn
 let btLearning = 0;         // 正在设的翻页键方向 / The page key direction being set
+let monTimer = 0;           // 远程监看页每秒看一次地址 / The monitor page checks for an address every second
+let monSig = "";            // 上次画的监看状态 / The monitor state last drawn
 
 // 锁屏三选一，照 Treader。/ The three lock choices, after Treader.
 const LOCK_MODES = ["sleep", "deep", "off"];
@@ -486,6 +488,21 @@ function settingsPage() {
     });
   }
   body.push({ type: "row", icon: "clock", group: G, text: t("日期与时间"), value: t("设置"), chevron: true, onTap() { go("set_time"); } });
+  // 远程监看照 mossread 放在连接组里、DNS 之前；值写开关状态，开着但还没地址时写“等待联网”。
+  // The remote monitor sits in the connection group before DNS as in mossread; the value is the switch state, or
+  // 等待联网 while it is on but has no address yet.
+  if (os.monitor) {
+    const mon = os.monitor.status();
+    body.push({
+      type: "row",
+      icon: "server",
+      group: G,
+      text: t("远程监看"),
+      value: !mon.on ? t("已关闭") : mon.url ? t("已开启") : t("等待联网"),
+      chevron: true,
+      onTap() { go("set_monitor"); },
+    });
+  }
   body.push({ type: "row", icon: "globe", group: G, text: t("DNS 设置"), value: dnsValue(), chevron: true, onTap() { go("set_dns"); } });
 
   // ---- 显示 / Display ----
@@ -1409,6 +1426,58 @@ function dnsValue() {
   return d.main || t("跟随路由器 DNS");
 }
 
+// 远程监看（照 mossread）：一个开关、二维码、服务地址与本次密钥。开关不存盘，重启就回到关闭；十分钟没人访问也会
+// 自己关。地址和密钥都是空的时候说明网络还没连上，这里明说是网络的事，免得像坏了。
+// Remote monitor (after mossread): a switch, a QR code, the service address and this session's token. The switch is not
+// saved and a restart returns to off; ten idle minutes also turn it off. When the address and token are empty the
+// network is not up yet, and this says so rather than looking broken.
+function monitorPage() {
+  const m = os.monitor.status();
+  const body = [];
+  body.push({
+    type: "toggle",
+    text: t("远程监看"),
+    sub: t("在电脑或手机浏览器里看这块屏，也能点它"),
+    value: m.on,
+    onChange() { os.monitor.set(!m.on); note = ""; draw(); },
+  });
+  if (!m.on) {
+    body.push({ type: "text", text: t("打开后显示访问地址；密钥只这一次开机有效，重启即关闭，十分钟无人访问也会关闭。") });
+  } else if (!m.url) {
+    body.push({ type: "section", text: t("网络未连接") });
+    body.push({ type: "text", text: t("先在「连接与时间 → Wi-Fi」连上网络，再回到这里查看地址和二维码。") });
+  } else {
+    body.push({ type: "qr", value: m.url, size: 260 });
+    body.push({ type: "text", text: m.base });
+    body.push({ type: "text", text: t("本次密钥 {token}", { token: m.token }) });
+    body.push({ type: "text", text: t("扫码打开，或在地址后加 #k=密钥；页面每秒刷新。") });
+    body.push({ type: "text", text: t("密钥只这一次开机有效；重启即关闭，十分钟无人访问也会关闭。") });
+  }
+  if (note) body.push({ type: "text", text: note });
+  ui.render({ title: t("远程监看"), back: true, body });
+}
+
+// 监看页每秒看一次状态：地址是联网后才有的，开着等地址时页面上得自己变出来。
+// The monitor page checks every second: the address only appears once the network is up, so the page has to update by
+// itself while waiting.
+function monSignature() {
+  const m = os.monitor.status();
+  return JSON.stringify([m.on, m.url, m.token]);
+}
+
+function monWatch(on) {
+  if (on && !monTimer) {
+    monSig = monSignature();
+    monTimer = setInterval(() => {
+      const sig = monSignature();
+      if (sig !== monSig) draw();
+    }, 1000);
+  } else if (!on && monTimer) {
+    clearInterval(monTimer);
+    monTimer = 0;
+  }
+}
+
 function dnsPage() {
   const d = os.host.dns();
   const body = [{ type: "section", text: t("DNS 解析") }];
@@ -2072,6 +2141,7 @@ function draw() {
     btWatch(page === "set_bt" || page === "bt_scan" || page === "bt_dev");
     if (page !== "bt_scan" && os.bt.state().scanning) os.bt.scan(false);
   }
+  if (os.monitor) monWatch(page === "set_monitor");
   if (page === "manage") managePage();
   else if (page === "settings") settingsPage();
   else if (page === "set_host") hostPage();
@@ -2100,6 +2170,7 @@ else if (page === "set_factory") factoryResetPage();
   else if (page === "set_time") timePage();
   else if (page === "set_tz") zonePage();
   else if (page === "set_dns") dnsPage();
+  else if (page === "set_monitor") monitorPage();
   else if (page === "set_tset") tsetPage();
   else if (page === "wifi") wifiPage();
   else if (page === "wifi_net") wifiNetPage();

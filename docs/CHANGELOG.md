@@ -6,6 +6,10 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.49
+
+- 新增「远程监看」：设置 › 连接与时间 › 远程监看打开后，局域网里用电脑或手机浏览器打开给出的地址（扫码也行）就能看到这块屏，点画面等于点屏幕；密钥每次开机重生成，重启即关闭，十分钟没人看也会自己关。
+
 ## 0.0.48
 
 - 新增「阅读手势」：阅读正文里左滑、右滑、上滑、下滑、长按各能指定上一页 / 下一页 / 工具栏 / 切换全屏 / 返回主页 / 手动全刷 / 不操作，默认档保持原来的手感。

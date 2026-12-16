@@ -21,6 +21,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "tos_monitor.h"
 #endif
 
 // 主循环这么久没来读，采样任务才替它读。/ The task reads for the loop only once the loop has been away this long.
@@ -134,6 +135,21 @@ esp_err_t app_touch_read(tos_touch_t* out, int64_t* t_ms) {
     lock();
     const int64_t now = now_ms();
     s_loop_ms = now;
+#ifndef APP_TOUCH_HOST_TEST
+    // 远程监看正在注入：这一帧用远端的，本机排着的和芯片读到的都不算，免得远端松手后本机补一串旧点击。
+    // A remote monitor is injecting: this frame comes from it, and neither the queue nor the chip counts, so no stale
+    // local taps fire after the remote lets go.
+    if (tos_monitor_inject(out)) {
+        flush_locked();
+        frame_t f = { .t = *out, .ms = now };
+        note_tail(&f);
+        s_given_touched = f.t.touched;
+        s_given_count = f.t.touched ? f.t.count : 0;
+        *t_ms = now;
+        unlock();
+        return ESP_OK;
+    }
+#endif
     while (s_n > 0) {
         const frame_t* f = &s_q[s_head];
         if (!s_given_touched && now - f->stroke_ms > EXPIRE_MS) {

@@ -36,7 +36,7 @@ PMU, so RTS cannot reach it). Read Pico runs flash/PSRAM at **80 MHz**; 120 MHz 
 | 路径 / Path | 放什么 / Contents |
 | --- | --- |
 | `main/` | 固件入口：`tos_main.c` 主循环与锁屏、`display.c` 刷屏、`app_touch.c` 触摸、`apps/launcher.js` 桌面（单文件 JS，编成字节码嵌入） |
-| `components/` | 与硬件无关的系统组件：渲染与阅读页（`tos_ui`）、JS 运行时（`tos_js`）、`quickjs`、应用包（`tos_pkg`）、联网（`tos_net`）、传书（`tos_transfer`）、升级（`tos_ota`）、书与图片（`tos_book`）、字体（`tos_font`）、板级接口（`tos_board`）、分带翻页引擎（`e0470_page_turn`）等 |
+| `components/` | 与硬件无关的系统组件：渲染与阅读页（`tos_ui`）、JS 运行时（`tos_js`）、`quickjs`、应用包（`tos_pkg`）、联网（`tos_net`）、传书（`tos_transfer`）、远程监看（`tos_monitor`）、升级（`tos_ota`）、书与图片（`tos_book`）、字体（`tos_font`）、板级接口（`tos_board`）、分带翻页引擎（`e0470_page_turn`）等 |
 | `drivers/` | 一颗芯片一个驱动，由板子挑 |
 | `boards/<板型>/` | 板级实现、板级组件、`board.cmake`（目标芯片、蓝牙档位、内置字体）和 `sdkconfig.defaults` |
 | `apps/` `community/` | 官方应用 / 社区投稿应用 |

@@ -20,6 +20,7 @@ idf_component_register(
         tos_pkg
         tos_ui
         tos_transfer
+        tos_monitor
         tos_book
         tos_font
         tos_board
