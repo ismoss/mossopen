@@ -96,12 +96,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 系统代码（main/）只经 tos_board.h 碰硬件，不许直接用芯片驱动。/ The system (main/) reaches hardware only
-      # through tos_board.h, never a chip driver directly.
+      # 系统代码（main/）只经 tos_board.h 碰硬件，不许直接用芯片驱动。翻页引擎 e0470_page_turn 不在此列：它只依赖
+      # epdiy，两块板共用，没有板级或芯片寄存器，display.c 就是它的调用层。/ The system (main/) reaches hardware only
+      # through tos_board.h, never a chip driver directly. The page-turn engine e0470_page_turn is exempt: it depends on
+      # epdiy alone, is shared by both boards, and touches no board or chip register; display.c is its caller.
       - name: board boundary
         shell: bash
         run: |
-          if grep -rnE '#include "(read_pico|cst836u|sc7a20h|sy7636a|fca9555|e0470_|pwm_audio)' main; then
+          if grep -rnE '#include "(read_pico|cst836u|sc7a20h|sy7636a|fca9555|e0470_epaper_waveform|pwm_audio)' main; then
             echo "main/ must use tos_board.h, not board or chip headers"; exit 1
           fi
 
