@@ -1503,7 +1503,11 @@ static void ui_run(void) {
                         present(gp);
                         if (home) to_launcher(NULL);
                     } else {
-                        const bool inside = abs(dx) <= TAP_SLOP && abs(dy) <= TAP_SLOP;
+                        // 滚动页上把「算点击」的容差减半：没到起滚阈值前的一点点挪动不该当成点进了某一行。
+                        // Halve the tap slop on scrolling pages: a tiny wobble before the scroll threshold must not
+                        // count as tapping a row.
+                        const int slop = tos_ui_scrollable() ? TAP_SLOP / 2 : TAP_SLOP;
+                        const bool inside = abs(dx) <= slop && abs(dy) <= slop;
                         const tos_event_t ev = tos_ui_release(inside, &out);
                         if (ev.handler != TOS_H_NONE && ev.handler != TOS_H_PAGE) tos_js_event(ev);
                         // 应用重画了就由那次提交擦掉按下态，否则单独擦。/ If the app redrew, that commit clears the

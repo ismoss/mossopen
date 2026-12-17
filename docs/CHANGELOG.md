@@ -6,6 +6,13 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.58
+
+- 设置继续对齐 mossread：宿主挪到「连接与时间」；「桌面功能」改成「桌面」组里的二级页（今日塔罗、桌面今日塔罗）；删掉多余的「锁屏壁纸」行——锁屏样式里点「壁纸锁屏」直接进选图页。
+- 修锁屏样式的置灰项还能点：行积木没读 disabled → 点「阅读票根」会存成 0，锁屏却仍画壁纸。桌面背景的「不用」改「默认」。
+- 状态栏 WiFi 图标上移 2px 和电池共线；设置滚动页空白点按回顶部（范围放宽到整屏留白）；滚动页把「算点击」的容差减半。
+- 阅读设置页重排：翻页 / 按键 两节、两句说明各占一行；「系统按键」去掉上一页 / 下一页（系统里没有这个概念）。
+
 ## 0.0.57
 
 - 修设置里返回丢滚动位置：从「系统升级」等子页返回设置主页后回到刚才翻到的位置（原来把离开页的记住名抄成了上上页的，记不上）。

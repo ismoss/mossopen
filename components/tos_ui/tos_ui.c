@@ -2500,7 +2500,10 @@ static void draw_status(void) {
     if (s_status.wifi_always && s_status.wifi_rssi > -127) {
         const int gw = S(28);
         const int cx = right - gw / 2;
-        ticon_glyph(cx, cy, gw, "wifi", INK_BLACK);
+        // WiFi 图形的墨迹包围盒中心比几何中心低 0.168 个半宽（最外弧在下面）；上移 S(2) 才和电池共线。
+        // The WiFi glyph's ink bbox centre sits 0.168 half-widths below the geometric centre (the outer arc is at
+        // the bottom); lift it by S(2) so it shares the battery's centreline.
+        ticon_glyph(cx, cy - S(2), gw, "wifi", INK_BLACK);
         right = cx - gw / 2 - S(8);
     }
     // 状态栏不写 Wi-Fi 名字：家里和工作环境的网络名会一直露在屏幕上，图标够表达「连着」。/ The bar carries no Wi-Fi
@@ -3423,7 +3426,7 @@ boxes:
     }
     // 整页滚动的空白处（没点到任何积木）：点一下回到最顶部。/ Blank part of a scrolling page (no block hit): tap to go
     // back to the top.
-    if (!s_pressed_kind && !modal && s_scroll && s_scroll_y > 0 && y >= body_top() && y < body_bottom()) {
+    if (!s_pressed_kind && !modal && s_scroll && s_scroll_y > 0) {
         s_pressed_kind = 9;
         return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
     }

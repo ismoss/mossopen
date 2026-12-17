@@ -1012,9 +1012,10 @@ static void build_block(build_t* b, tos_node_t* parent, JSValueConst o) {
         // flat：平铺行，没有卡片也没有图标，名字在左、值在右、行下一道细线（mossread 的 WiFi 子页）。
         // / flat: a flat row with no card and no icon — name on the left, value on the right, a hairline under it
         // (mossread's WiFi sub-page).
-        if (prop_bool(o, "flat")) n->flags |= TOS_F_FLAT;
-        n->on_tap = prop_fn(o, "onTap", HK_TAP, 0);
-        break;
+    if (prop_bool(o, "flat")) n->flags |= TOS_F_FLAT;
+    if (prop_bool(o, "disabled")) n->flags |= TOS_F_DISABLED;
+    n->on_tap = prop_fn(o, "onTap", HK_TAP, 0);
+    break;
     // 资料卡：{type:"profile", name, avatar, onTap}；name 是设备名，avatar 是头像图片（没给就画名字首字）。
     // / Profile card: {type:"profile", name, avatar, onTap}; name is the device name, avatar the picture (the name's
     // first character is drawn when absent).

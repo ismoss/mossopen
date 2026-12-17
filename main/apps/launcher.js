@@ -512,6 +512,15 @@ function settingsPage() {
     });
   }
   body.push({ type: "row", icon: "globe", group: G, text: t("DNS 设置"), value: dnsValue(), chevron: true, onTap() { go("set_dns"); } });
+  body.push({
+    type: "row",
+    icon: "server",
+    group: G,
+    text: t("宿主"),
+    value: st.paired ? t("已配对") : st.hasHost ? t("未配对") : t("未配置"),
+    chevron: true,
+    onTap() { go("set_host"); },
+  });
 
   // ---- 显示 / Display ----
   body.push({ type: "section", text: t("显示") });
@@ -618,50 +627,15 @@ function settingsPage() {
   body.push({ type: "row", icon: "lock", group: G, text: t("锁屏密码"), value: os.display.lockPin() ? t("已开启") : t("已关闭"), chevron: true, onTap() { pinNew = null; go("set_lockpin"); } });
   body.push({ type: "row", icon: "text_align", group: G, text: t("状态栏签名"), value: os.display.signature() || t("未设置"), chevron: true, onTap() { go("set_signature"); } });
   body.push({ type: "row", icon: "text_align", group: G, text: t("阅读"), value: t("2 项"), chevron: true, onTap() { go("set_reading"); } });
-  body.push({ type: "row", icon: "picture", group: G, text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
   if (os.wallpaper.desktop) {
     const dk = os.wallpaper.desktop().name;
-    body.push({ type: "row", icon: "display", group: G, text: t("桌面背景"), value: dk ? dk.split("/").pop() : t("不用"), chevron: true, onTap() { go("desk"); } });
+    body.push({ type: "row", icon: "display", group: G, text: t("桌面背景"), value: dk ? dk.split("/").pop() : t("默认"), chevron: true, onTap() { go("desk"); } });
   }
-  // ---- 桌面功能 / Desktop features ----
-  body.push({ type: "section", text: t("桌面功能") });
-  const tarot = os.display.tarot();
-  body.push({
-    type: "toggle",
-    icon: "heart",
-    group: G,
-    text: t("今日塔罗"),
-    value: tarot,
-    onChange() { os.display.setTarot(!tarot); draw(); },
-  });
-  const desk = deskName();
-  const homeTarot = homeTarotOn();
-  body.push({
-    type: "toggle",
-    icon: "tomato",
-    group: G,
-    text: t("桌面今日塔罗"),
-    value: homeTarot,
-    locked: !!desk,
-    onChange() {
-      if (deskName()) clash = "tarot";
-      else storage.set("homeTarot", !homeTarot);
-      draw();
-    },
-  });
 
   // ---- 桌面 / Desktop ----
   body.push({ type: "section", text: t("桌面") });
   body.push({ type: "row", icon: "grid", group: G, text: t("桌面排列"), value: t("{n} 个应用", { n: orderedApps().length }), chevron: true, onTap() { go("order"); } });
-  body.push({
-    type: "row",
-    icon: "server",
-    group: G,
-    text: t("宿主"),
-    value: st.paired ? t("已配对") : st.hasHost ? t("未配对") : t("未配置"),
-    chevron: true,
-    onTap() { go("set_host"); },
-  });
+  body.push({ type: "row", icon: "display", group: G, text: t("桌面功能"), value: t("2 项"), chevron: true, onTap() { go("set_deskfunc"); } });
 
   // ---- 升级和恢复 / Update & restore ----
   body.push({ type: "section", text: t("升级和恢复") });
@@ -723,6 +697,31 @@ function maintPage() {
   ui.render({ title: t("维护与恢复"), back: true, body });
 }
 
+// 桌面功能（桌面组的二级页）：今日塔罗、桌面今日塔罗；以后桌面相关的小开关也放这里。
+// Desktop features (a subpage of the Desktop group): daily tarot and home tarot; more desktop toggles go here too.
+function deskFuncPage() {
+  const tarot = os.display.tarot();
+  const desk = deskName();
+  const homeTarot = homeTarotOn();
+  const body = [
+    { type: "toggle", icon: "heart", group: true, text: t("今日塔罗"), value: tarot, onChange() { os.display.setTarot(!tarot); draw(); } },
+    {
+      type: "toggle",
+      icon: "tomato",
+      group: true,
+      text: t("桌面今日塔罗"),
+      value: homeTarot,
+      locked: !!desk,
+      onChange() {
+        if (deskName()) clash = "tarot";
+        else storage.set("homeTarot", !homeTarot);
+        draw();
+      },
+    },
+  ];
+  ui.render({ title: t("桌面功能"), back: true, body });
+}
+
 // 状态栏签名：状态栏中间显示的那行字，留空则隐藏。/ Status-bar signature: the centred text, empty to hide.
 function signaturePage() {
   const body = [
@@ -770,7 +769,9 @@ const READER_KEYS = [N_("左键"), N_("中键"), N_("右键")];
 // 系统页用不上阅读工具条和阅读全屏，只循环有意义的档位：默认 / 上一页 / 下一页 / 返回主页 / 手动全刷 / 不操作。
 // A system page has no reading toolbar or reader full screen, so it cycles only the entries that mean something:
 // default / previous / next / home / manual full refresh / nothing.
-const SYSTEM_ACTIONS = [0, 1, 2, 5, 6, 7];
+// 系统页面没有「上一页 / 下一页」的概念（那是阅读正文的）；这里只留对系统有意义的档位。
+// System pages have no previous/next-page concept (that belongs to the reader body); keep only useful entries.
+const SYSTEM_ACTIONS = [0, 5, 6, 7];
 
 function keySlotsPage(title, read, write, hint, actions) {
   const cur = read();
@@ -814,6 +815,7 @@ function readerSettingsPage() {
   const idx = Math.max(0, READER_FULL_PAGES.indexOf(os.display.readerFullPages()));
   const turn = os.display.readerPowerTurn();
   const body = [
+    { type: "section", text: t("翻页") },
     {
       type: "row",
       text: t("自动全刷"),
@@ -830,6 +832,9 @@ function readerSettingsPage() {
       value: turn,
       onChange() { os.display.setReaderPowerTurn(!turn); draw(); },
     },
+    { type: "text", text: t("自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。") },
+    { type: "text", text: t("电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。") },
+    { type: "section", text: t("按键") },
     {
       type: "row",
       text: t("阅读按键"),
@@ -844,7 +849,6 @@ function readerSettingsPage() {
       chevron: true,
       onTap() { go("set_system_keys"); },
     },
-    { type: "text", text: t("自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。") },
   ];
   ui.render({ title: t("阅读设置"), back: true, body });
 }
@@ -1070,7 +1074,10 @@ function lockStylePage() {
     card: true,
     check: cur === v,
     disabled: !ok,
-    onTap() { os.display.setLockStyle(v); draw(); },
+    onTap() {
+      if (v === 1) { if (cur !== 1) os.display.setLockStyle(1); go("wallpaper"); }
+      else { os.display.setLockStyle(v); draw(); }
+    },
   })));
   body.push({ type: "text", text: t("透明书封放入 pictures · 推荐 684 × 1216") });
   const wp = os.wallpaper.get();
@@ -2381,6 +2388,7 @@ function draw() {
   else if (page === "set_reader") readerSettingsPage();
   else if (page === "set_reading") readingHubPage();
   else if (page === "set_maint") maintPage();
+  else if (page === "set_deskfunc") deskFuncPage();
   else if (page === "set_reader_keys") readerKeysPage();
   else if (page === "set_system_keys") systemKeysPage();
   else if (page === "set_profile") profilePage();

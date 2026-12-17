@@ -626,6 +626,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 按一下遥控器上要用的那个键。	Press the key on the remote you want to use.	使いたいリモコンのキーを押してください。	사용할 리모컨 키를 누르세요.
 按原文	As in book	原文どおり	원문대로
 按计划推进。	Stick to the plan.	計画どおりに進めましょう。	계획대로 진행해요.
+按键	Keys	キー	키
 按键控制	Key controls	キー操作	키 조작
 挑重要的守。	Defend what matters most.	大事なものを選んで守りましょう。	중요한 것만 골라 지켜요.
 换 TF 卡或拷完应用后，关机或重启再开。	After changing the SD card or copying apps, power off or restart.	SDカードを交換したりアプリをコピーしたりした後は、電源を切るか再起動してください。	SD 카드를 바꾸거나 앱을 복사한 뒤에는 전원을 끄거나 다시 시작하세요.
@@ -911,6 +912,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 用遥控功能配对过的设备，只有它们能连上来。	Devices paired via the remote feature. Only these can connect.	リモコン機能でペア設定した機器です。これらだけが接続できます。	리모컨 기능으로 페어링한 기기예요. 이 기기들만 연결할 수 있어요.
 电源	Power	電源	전원
 电源键翻页	Power-key page turn	電源キーでページ送り	전원 키로 페이지 넘기기
+电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。	Power-key page turn: in the reader body a short press turns to the next page; a long press still opens the power menu.	電源キーでページ送り：本文で電源キーを短押しすると次のページへ、長押しは従来どおり電源メニューを開きます。	전원 키로 페이지 넘김: 본문에서 전원 키를 짧게 누르면 다음 페이지로, 길게 누르면 전원 메뉴가 열립니다.
 电脑刷机	Computer flashing	PC 書き込み	컴퓨터 플래싱
 界面文字大小	Interface text size	文字サイズ	글자 크기
 留一点给自己。	Keep a little for yourself.	自分の分も残して。	나를 위한 몫도 남겨요.
@@ -989,6 +991,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 网络出错	Network error	ネットワークエラー	네트워크 오류
 网络未连接	No network	ネットワーク未接続	네트워크 연결 안 됨
 翻翻旧照片。	Look through old photos.	昔の写真を見返してみましょう。	옛날 사진을 꺼내 봐요.
+翻页	Page turn	ページ送り	페이지 넘김
 翻页键	Page keys	ページキー	페이지 키
 老办法不一定适合现在的你。	Old ways may not suit who you are now.	古いやり方が今のあなたに合うとは限りません。	옛 방식이 지금의 나에게 맞지 않을 수도 있어요.
 耐心对待难事。	Be patient with hard things.	難しいことには根気よく。	어려운 일은 인내심을 갖고 대해요.
@@ -1004,6 +1007,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 自信让你闪闪发光。	Confidence makes you shine.	自信があなたを輝かせます。	자신감이 당신을 빛나게 해요.
 自动休眠锁屏	Auto sleep & lock	自動スリープとロック	자동 절전·잠금
 自动全刷	Auto full refresh	自動フルリフレッシュ	자동 전체 새로고침
+自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。	Auto full refresh: every set number of reader pages, refresh the whole screen once to clear ghosting.	自動全体リフレッシュ：リーダー本文で設定ページ数に達すると画面全体を一度リフレッシュして残像を消します。	자동 전체 새로 고침: 리더 본문이 설정한 페이지에 이르면 화면 전체를 한 번 새로 고쳐 잔상을 지웁니다.
 自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。	Auto full refresh: the whole screen refreshes once to clear ghosting after the set number of pages. Power-key page turn: a short power press turns the next page in the text, a long press still opens the power menu.	自動フルリフレッシュ：本文を設定ページ数読むごとに画面全体を一度リフレッシュして残像を消します。電源キーでページ送り：本文で電源キーを短押しすると次のページへ、長押しでは電源メニューが開きます。	자동 전체 새로고침: 본문을 설정한 페이지 수만큼 넘기면 화면 전체를 한 번 새로 고쳐 잔상을 지워요. 전원 키로 페이지 넘기기: 본문에서 전원 키를 짧게 누르면 다음 페이지로 넘어가고, 길게 누르면 전원 메뉴가 열려요.
 自动校时	Set time automatically	時刻を自動設定	자동 시간 설정
 自动校时开着时，设备每次联网都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。时间存在板上的时钟里，断电也继续走。	With automatic time on, the device syncs the clock each time it goes online and shows it in the time zone above. When off, only the manually set time is used. The time is kept in the onboard clock and keeps running without power.	自動設定がオンのとき、ネットに接続するたびに時刻を合わせ、上のタイムゾーンで表示します。オフにすると手動で設定した時刻だけを使います。時刻は本体の時計に保存され、電源が切れても進み続けます。	자동 시간 설정이 켜져 있으면 인터넷에 연결될 때마다 시간을 맞추고 위의 시간대로 표시해요. 끄면 직접 설정한 시간만 써요. 시간은 기기 내장 시계에 저장되어 전원이 꺼져도 계속 흘러가요.
@@ -1212,6 +1216,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 魔术师	The Magician	魔術師	마법사
 鲜明	Vivid	はっきり	또렷하게
 黑白快刷，翻页更快	Black-and-white fast refresh; page turns are quicker	白黒の高速更新で、ページめくりが速くなります	흑백 고속 새로고침으로 페이지 넘김이 더 빨라요
+默认	Default	デフォルト	기본
 默认图标	Default icon	既定のアイコン	기본 아이콘
 默认（原行为）	Default (original)	既定（元の動作）	기본(원래 동작)
 ﻿# zh	en	ja	ko
