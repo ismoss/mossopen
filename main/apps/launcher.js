@@ -62,6 +62,14 @@ const LOCK_STYLES = [
   [3, N_("透明 PNG 书封"), N_("当前页面作底 · 白底 PNG 自动去白"), false],
   [5, N_("极简时钟"), N_("大号时间与日期 · 随当前横竖屏"), true],
 ];
+// 书架样式照 mossread 的四档：1 深色书轨、2 亚克力书架、5 列表书架、6 液态玻璃；3、4 在 mossread 已并进 2。
+// Shelf styles follow mossread's four entries: 1 dark rails, 2 acrylic, 5 list, 6 glass; 3 and 4 folded into 2.
+const SHELF_STYLES = [
+  [1, N_("深色书轨"), N_("每页 9 本"), true],
+  [2, N_("亚克力书架"), N_("每页 9 本"), true],
+  [5, N_("列表书架"), N_("作者与进度 · 每页 4 本"), true],
+  [6, N_("液态玻璃"), N_("玻璃拟态 · 每页 9 本"), true],
+];
 // 阅读手势照 mossread：五个槽位、八个动作，点一下往后循环；默认档保持原来的滑动手感。
 // Reading gestures follow mossread: five slots and eight actions, a tap cycles forward; the default entry keeps the
 // original swipe behaviour.
@@ -591,6 +599,15 @@ function settingsPage() {
   body.push({ type: "section", text: t("个性化功能") });
   body.push({
     type: "row",
+    icon: "library",
+    group: G,
+    text: t("书架样式"),
+    value: t((SHELF_STYLES.find((x) => x[0] === os.display.shelfStyle()) || SHELF_STYLES[1])[1]),
+    chevron: true,
+    onTap() { go("set_shelfstyle"); },
+  });
+  body.push({
+    type: "row",
     icon: "ticket",
     group: G,
     text: t("锁屏样式"),
@@ -948,6 +965,24 @@ function lockStylePage() {
   if (wp) body.push({ type: "row", text: t("当前壁纸"), value: wp });
   body.push({ type: "text", text: t("阅读票根、书架拼贴、透明 PNG 书封依赖阅读器，本系统未提供。") });
   ui.render({ title: t("锁屏样式"), back: true, body });
+}
+
+// 书架样式：照 mossread 的四档一列卡片，选中即存进 config.json，书架下次打开按新档画。
+// Shelf style: mossread's four entries as one card column; picking one saves it to config.json and the shelf draws
+// with it the next time it opens.
+function shelfStylePage() {
+  const cur = os.display.shelfStyle();
+  const body = [{ type: "section", text: t("选择书架外观与排列方式") }];
+  body.push(...SHELF_STYLES.map(([v, name, sub]) => ({
+    type: "row",
+    text: t(name),
+    sub: t(sub),
+    card: true,
+    check: cur === v,
+    onTap() { os.display.setShelfStyle(v); draw(); },
+  })));
+  body.push({ type: "text", text: t("列表书架按作者与进度排一列；其余三档按封面九宫格。") });
+  ui.render({ title: t("书架样式"), back: true, body });
 }
 
 // 语言：四选一，选了马上生效（系统界面立刻换，打开的应用下次打开时换）。/ Language: one of four, effective at once
@@ -2164,6 +2199,7 @@ function draw() {
 else if (page === "set_repair") repairPage();
 else if (page === "set_config") configBackupPage();
 else if (page === "set_lockstyle") lockStylePage();
+ else if (page === "set_shelfstyle") shelfStylePage();
  else if (page === "set_mainrefresh") mainRefreshPage();
 else if (page === "set_boot") bootPage();
 else if (page === "set_factory") factoryResetPage();

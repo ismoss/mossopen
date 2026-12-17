@@ -1092,6 +1092,11 @@ static void build_block(build_t* b, tos_node_t* parent, JSValueConst o) {
         break;
     case TOS_SPACER: n->num = prop_int(o, "height", 16); break;
     case TOS_GRID: {
+        // style 照 mossread 的书架样式，只有书架类应用传：0 不画家具（默认，其它网格照旧）、1 深色书轨、
+        // 2 亚克力书架、5 列表书架、6 液态玻璃（3、4 已并进 2）。
+        // style follows mossread's shelf styles and only shelf-like apps pass it: 0 draws no furniture (the default,
+        // other grids unchanged), 1 dark rails, 2 acrylic, 5 list, 6 glass (3 and 4 folded into 2).
+        n->num = clamp_int(prop_int(o, "style", 0), 0, 6);
         JSValue cells = JS_GetPropertyStr(s_ctx, o, "cells");
         int64_t count = 0;
         if (JS_IsArray(cells)) JS_GetLength(s_ctx, cells, &count);
@@ -1101,7 +1106,9 @@ static void build_block(build_t* b, tos_node_t* parent, JSValueConst o) {
             if (cell) {
                 cell->text = prop_str(b, c, "text");
                 cell->sub = prop_str(b, c, "badge");
+                cell->meta = prop_str(b, c, "note");   // 列表书架的灰字（作者、格式）/ List shelf's gray line
                 cell->value = prop_card_path(b, c, "image");
+                cell->num = n->num;   // 每一格记住书架样式 / Each cell remembers the shelf style
                 cell->on_tap = prop_fn(c, "onTap", HK_TAP, 0);
             }
             JS_FreeValue(s_ctx, c);
@@ -3181,6 +3188,24 @@ static JSValue js_display_set_lock_style(JSContext* c, JSValueConst t, int argc,
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
+// os.display.shelfStyle() 读书架样式（1 深色书轨、2 亚克力书架、5 列表书架、6 液态玻璃）；os.display.setShelfStyle(n)
+// 改并存进 config.json，只有桌面能改。3、4 是 mossread 撤掉的档，存进来一并落到 2。
+// os.display.shelfStyle() reads the shelf style (1 dark rails, 2 acrylic, 5 list, 6 glass); os.display.setShelfStyle(n)
+// changes it and saves to config.json, launcher only. 3 and 4 are retired in mossread and fold into 2.
+static JSValue js_display_shelf_style(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewInt32(c, st.shelf_style);
+}
+static JSValue js_display_set_shelf_style(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t v = -1;
+    if (argc > 0 && JS_ToInt32(c, &v, argv[0]) != 0) return JS_EXCEPTION;
+    if (v < 1 || v > 6) return JS_ThrowTypeError(c, "shelfStyle must be 1..6");
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .shelf_style = v};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
 // os.display.mainRefresh() 读主页刷新模式（0 普通、1 快刷、2 水波纹）；os.display.setMainRefresh(n) 改并存进
 // config.json，只有桌面能改。/ os.display.mainRefresh() reads the main refresh mode (0 normal, 1 fast, 2 ripple);
 // os.display.setMainRefresh(n) changes it and saves to config.json, launcher only.
@@ -4799,6 +4824,8 @@ put_fn(display, "homeFull", js_display_home_full, 0);
 put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(display, "lockStyle", js_display_lock_style, 0);
     put_fn(display, "setLockStyle", js_display_set_lock_style, 1);
+    put_fn(display, "shelfStyle", js_display_shelf_style, 0);
+    put_fn(display, "setShelfStyle", js_display_set_shelf_style, 1);
     put_fn(display, "mainRefresh", js_display_main_refresh, 0);
     put_fn(display, "setMainRefresh", js_display_set_main_refresh, 1);
     put_fn(display, "signature", js_display_signature, 0);

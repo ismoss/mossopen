@@ -234,9 +234,26 @@ function draw(nav) {
   if (group > 0) body.push({ type: "row", text: t("上一组"), value: range(group - 1), onTap() { group--; draw(true); } });
   if (!books.length) body.push({ type: "text", text: t("卡上的 books 文件夹里还没有书。点下面的“Wi-Fi 传书”用手机传，或者用番茄书库、微信读书下载，也可以用电脑拷进去。") });
   if (grid) {
+    // 书架样式由桌面设置决定：0 不画装饰、1 深色书轨、2 亚克力、5 列表书架、6 液态玻璃。列表书架把灰字
+    // 作者/格式和进度文字交给系统排版。/ The shelf style comes from the launcher's settings: 0 no furniture, 1 dark
+    // rails, 2 acrylic, 5 list, 6 glass. The list shelf hands the gray author/format line and the progress label to
+    // the system to lay out.
+    const style = os.display && os.display.shelfStyle ? os.display.shelfStyle() : 0;
     body.push({
       type: "grid",
-      cells: list.map((b) => ({ text: b.title, badge: manage ? t("删除") : progress(b), image: coverOf(b), onTap() { tap(b); } })),
+      style,
+      cells: list.map((b) => {
+        const p = pos[b.file];
+        const pct = p ? Math.min(100, p.pct || 0) : 0;
+        const label = pct >= 100 ? t("已读完 · 100%") : pct ? t("已读 {p}%", { p: pct }) : t("未开始 · 0%");
+        return {
+          text: b.title,
+          badge: manage ? t("删除") : style === 5 ? label : progress(b),
+          note: style === 5 ? (b.epub ? "EPUB" : "TXT") + " · " + size(b.size) : undefined,
+          image: coverOf(b),
+          onTap() { tap(b); },
+        };
+      }),
     });
   } else {
     for (const b of list)

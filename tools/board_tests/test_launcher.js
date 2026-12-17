@@ -9,7 +9,7 @@ let xfers=[];
 const context = vm.createContext({
   // os.t / os.lang: the firmware's translation (here Chinese, placeholders filled in).
   os:{t:(s,a)=>a?s.replace(/\{(\w+)\}/g,(m,k)=>a[k]===undefined?m:String(a[k])):s,lang:()=>'zh',install:()=>[],startPage:()=>'',apps:()=>[],info:()=>info,
-    wallpaper:{get:()=>''}, display:{scale:()=>100,textDepth:()=>0,tarot:()=>false,smooth:()=>true,textSize:()=>1,homeFull:()=>false,lockStyle:()=>1,lockPin:()=>false,mainRefresh:()=>0,signature:()=>'',deviceName:()=>'',avatar:()=>'',bookImages:()=>true,setScale:()=>{},setTextSize:()=>{},setTextDepth:()=>{},setSmooth:()=>{},setTarot:()=>{},setHomeFull:()=>{},setLockStyle:()=>{},setLockPin:()=>{},setSignature:()=>{},setMainRefresh:()=>{},panelRepair:()=>true,readerGestures:()=>[0,0,0,0,0],setReaderGesture:()=>true},
+    wallpaper:{get:()=>''}, display:{scale:()=>100,textDepth:()=>0,tarot:()=>false,smooth:()=>true,textSize:()=>1,homeFull:()=>false,lockStyle:()=>1,shelfStyle:()=>2,lockPin:()=>false,mainRefresh:()=>0,signature:()=>'',deviceName:()=>'',avatar:()=>'',bookImages:()=>true,setScale:()=>{},setTextSize:()=>{},setTextDepth:()=>{},setSmooth:()=>{},setTarot:()=>{},setHomeFull:()=>{},setLockStyle:()=>{},setShelfStyle:()=>{},setLockPin:()=>{},setSignature:()=>{},setMainRefresh:()=>{},panelRepair:()=>true,readerGestures:()=>[0,0,0,0,0],setReaderGesture:()=>true},
     host:{status:()=>({host:'',ssid:'',paired:false,hasHost:false,wifiAlways:false}),configure:()=>true,dns:()=>({main:'',backup:''})},
     wifi:{known:()=>[],scan:async()=>[],save:()=>true,prefer:()=>true,forget:()=>true},
     frontlight:{get:()=>({...state}),set:v=>{Object.assign(state,v);return true;}},

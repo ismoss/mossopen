@@ -6,6 +6,10 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.50
+
+- 新增「书架样式」：设置 › 个性化功能 › 书架样式可选深色书轨 / 亚克力书架 / 列表书架 / 液态玻璃；列表书架按作者与进度排一列，其余按封面九宫格。
+
 ## 0.0.49
 
 - 新增「远程监看」：设置 › 连接与时间 › 远程监看打开后，局域网里用电脑或手机浏览器打开给出的地址（扫码也行）就能看到这块屏，点画面等于点屏幕；密钥每次开机重生成，重启即关闭，十分钟没人看也会自己关。

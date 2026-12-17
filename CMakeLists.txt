@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-set(PROJECT_VER "0.0.49")
+set(PROJECT_VER "0.0.50")
 
 # 板型：idf.py -DBOARD=<板型>（boards/ 下的目录名），或环境变量 TREADEROS_BOARD；都没给时是 read-pico，
 # 照旧 idf.py build 编出来的还是小纸 Pico。用 tools/build_board.py 每块板各用一个构建目录。

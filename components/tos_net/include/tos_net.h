@@ -67,6 +67,8 @@ typedef struct {
     int lock_mode;          ///< 锁屏：0 浅睡、1 关机、2 深睡 / Locking: 0 light sleep, 1 power off, 2 deep sleep
     int lock_style;         ///< 锁屏样式：0 阅读票根、1 壁纸锁屏、2 书架拼贴、3 透明 PNG 书封、4 关闭锁屏、5 极简时钟（默认 1）
                             ///< Lock style: 0 ticket, 1 wallpaper, 2 shelf collage, 3 transparent PNG cover, 4 off, 5 minimal clock (1 by default)
+    int shelf_style;        ///< 书架样式：1 深色书轨、2 亚克力书架、5 列表书架、6 液态玻璃（默认 2，3/4 已并入 2）
+                            ///< Shelf style: 1 dark rails, 2 acrylic, 5 list, 6 glass (2 by default; 3/4 fold into 2)
     int main_refresh;       ///< 主页刷新模式：0 普通、1 快刷、2 水波纹（默认 0）/ Main refresh mode: 0 normal, 1 fast, 2 ripple (0 by default)
     int text_depth;         ///< 系统对比度：0 柔和、1 标准、2 清晰、3 鲜明、4 高对比（默认 1）/ System contrast: 0 soft … 4 high (1 by default)
     int text_size;          ///< 正文字号：0 小、1 标准、2 大、3 特大（默认 1）/ Body text size: 0 small, 1 standard,
@@ -117,6 +119,8 @@ typedef struct {
     int lock_idle;           ///< 自动锁屏分钟数：-1 不改，0 从不 / Auto-lock minutes: -1 keeps, 0 never
     int lock_mode;           ///< 锁屏：-1 不改，0 浅睡，1 关机，2 深睡 / Locking: -1 keeps, 0 light, 1 off, 2 deep
     int lock_style;          ///< 锁屏样式：-1 不改，0–5 照 mossread 的六档 / Lock style: -1 keeps, 0-5 as mossread's six styles
+    int shelf_style;         ///< 书架样式：-1 不改，1 / 2 / 5 / 6 照 mossread 的四档（3、4 存成 2）
+                             ///< Shelf style: -1 keeps, 1/2/5/6 as mossread's four styles (3 and 4 store as 2)
     int main_refresh;        ///< 主页刷新模式：0 不改，1 普通，2 快刷，3 水波纹 / Main refresh mode: 0 keeps, 1 normal, 2 fast, 3 ripple
     int text_depth;          ///< 系统对比度：0 不改，1–5 对应 0–4（存成 0～4）/ System contrast: 0 keeps, 1-5 map to 0-4 (stored as 0-4)
     int text_size;           ///< 正文字号：0 不改，n 存成 n-1（0～3）/ Body text size: 0 keeps, n stores n-1 (0-3)
