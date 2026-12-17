@@ -98,6 +98,10 @@ typedef struct {
                             ///< 3 阅读工具栏、4 切换全屏、5 返回主页、6 手动全刷、7 不操作 / Body gestures for left,
                             ///< right, up, down and hold; 0 keeps the built-in behaviour, 1 previous page, 2 next page,
                             ///< 3 reading toolbar, 4 toggle full screen, 5 back home, 6 manual full refresh, 7 nothing
+    int reader_full_pages;  ///< 阅读自动全刷间隔：0 不强制、5/10/15/30 页（默认 15）/ Auto full refresh interval: 0 off,
+                            ///< 5/10/15/30 pages (default 15)
+    bool reader_power_turn; ///< 阅读正文时短按电源键翻下一页（默认关）/ Short power press turns the next page while
+                            ///< reading (off by default)
 } tos_net_status_t;
 void tos_net_status(tos_net_status_t* out);
 
@@ -118,9 +122,9 @@ typedef struct {
     const char* font;        ///< 字体："builtin" 或卡上路径，NULL 不改，重启生效 / Font: "builtin" or a card path; NULL keeps; applies on restart
     int lock_idle;           ///< 自动锁屏分钟数：-1 不改，0 从不 / Auto-lock minutes: -1 keeps, 0 never
     int lock_mode;           ///< 锁屏：-1 不改，0 浅睡，1 关机，2 深睡 / Locking: -1 keeps, 0 light, 1 off, 2 deep
-    int lock_style;          ///< 锁屏样式：-1 不改，0–5 照 mossread 的六档 / Lock style: -1 keeps, 0-5 as mossread's six styles
-    int shelf_style;         ///< 书架样式：-1 不改，1 / 2 / 5 / 6 照 mossread 的四档（3、4 存成 2）
-                             ///< Shelf style: -1 keeps, 1/2/5/6 as mossread's four styles (3 and 4 store as 2)
+    int lock_style;          ///< 锁屏样式：0 不改，1–6 存成 0–5（照 mossread 的六档）/ Lock style: 0 keeps, 1-6 store 0-5 (mossread's six styles)
+    int shelf_style;         ///< 书架样式：0 不改，1 / 2 / 5 / 6 照 mossread 的四档（3、4 存成 2）
+                             ///< Shelf style: 0 keeps, 1/2/5/6 as mossread's four styles (3 and 4 store as 2)
     int main_refresh;        ///< 主页刷新模式：0 不改，1 普通，2 快刷，3 水波纹 / Main refresh mode: 0 keeps, 1 normal, 2 fast, 3 ripple
     int text_depth;          ///< 系统对比度：0 不改，1–5 对应 0–4（存成 0～4）/ System contrast: 0 keeps, 1-5 map to 0-4 (stored as 0-4)
     int text_size;           ///< 正文字号：0 不改，n 存成 n-1（0～3）/ Body text size: 0 keeps, n stores n-1 (0-3)
@@ -148,6 +152,9 @@ typedef struct {
     const char* lang;        ///< 系统语言 "zh"、"en"、"ja"、"ko"，NULL 不改 / System language, NULL keeps
     int reader_gesture_slot;  ///< 要改的手势槽位 0–4，<0 不改 / Gesture slot to change, 0-4; <0 keeps all
     int reader_gesture_value; ///< 该槽位的新动作 0–7，0 是默认 / The slot's new action, 0-7; 0 is the default
+    int reader_full_pages;    ///< 自动全刷间隔：0 不改，1–5 依次是 0 / 5 / 10 / 15 / 30 页 / Auto full refresh: 0 keeps,
+                              ///< 1-5 map to 0/5/10/15/30 pages
+    int reader_power_turn;    ///< 电源键翻页：0 不改，1 关，2 开 / Power-key page turn: 0 keeps, 1 off, 2 on
 } tos_net_config_t;
 esp_err_t tos_net_configure(const tos_net_config_t* c);
 

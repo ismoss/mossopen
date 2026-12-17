@@ -6,6 +6,11 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.51
+
+- 新增「阅读设置」：设置 › 个性化功能 › 阅读设置，可调自动全刷间隔（不强制 / 每 5 / 10 / 15 / 30 页，默认 15 页）和电源键翻页（阅读正文时短按电源键翻下一页，长按仍打开电源菜单）。
+- 修复在设置里改任意选项时锁屏样式被重置为「阅读票根」、书架样式被重置为默认的问题：现在只改点到的选项。
+
 ## 0.0.50
 
 - 新增「书架样式」：设置 › 个性化功能 › 书架样式可选深色书轨 / 亚克力书架 / 列表书架 / 液态玻璃；列表书架按作者与进度排一列，其余按封面九宫格。

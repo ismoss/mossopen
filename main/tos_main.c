@@ -1193,6 +1193,9 @@ static void ui_run(void) {
         ttf_set_smooth(ns.smooth);
         // 设置里的阅读手势。/ The reading gestures saved in settings.
         tos_ui_read_set_gestures(ns.reader_gesture);
+        // 设置里的自动全刷间隔和电源键翻页。/ The auto full-refresh interval and power-key page turn from settings.
+        tos_ui_read_set_full_pages(ns.reader_full_pages);
+        tos_ui_read_set_power_turn(ns.reader_power_turn);
         tos_js_set_info(esp_app_get_description()->version, ttf_font_display_name());
     }
     {
@@ -1575,6 +1578,12 @@ static void ui_run(void) {
                     // 传文件时不锁屏不休眠（锁屏会关 Wi-Fi）；点“停止”以后再按。/ No lock or sleep during a transfer
                     // (locking turns Wi-Fi off); press again after "停止".
                     ESP_LOGI(TAG, "ignore power key during a Wi-Fi transfer");
+                } else if (pk == TOS_POWER_KEY_SHORT && tos_ui_read_power_turn()) {
+                    // 电源键翻页：正文里短按翻下一页，长按还是电源菜单。/ Power-key page turn: a short press turns the
+                    // next page in the text, a long press still opens the power menu.
+                    present(tos_ui_turn(1));
+                    down = false;
+                    last_input_ms = esp_timer_get_time() / 1000;
                 } else {
                     lock_or_off(power.lock_mode);
                     down = false;

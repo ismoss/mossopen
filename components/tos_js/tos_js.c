@@ -3071,6 +3071,44 @@ static JSValue js_display_set_reader_gesture(JSContext* c, JSValueConst t, int a
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
+// os.display.readerFullPages() 读自动全刷间隔（0 不强制、5/10/15/30 页）；os.display.setReaderFullPages(n) 改并存进
+// config.json，只有桌面能改。/ os.display.readerFullPages() reads the auto full-refresh interval (0 off, 5/10/15/30
+// pages); os.display.setReaderFullPages(n) changes it and saves to config.json, launcher only.
+static JSValue js_display_reader_full_pages(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewInt32(c, st.reader_full_pages);
+}
+static JSValue js_display_set_reader_full_pages(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t pages = 15;
+    if (argc < 1 || JS_ToInt32(c, &pages, argv[0])) return JS_EXCEPTION;
+    int code = 0;
+    if (pages == 0) code = 1;
+    else if (pages == 5) code = 2;
+    else if (pages == 10) code = 3;
+    else if (pages == 15) code = 4;
+    else if (pages == 30) code = 5;
+    else return JS_ThrowRangeError(c, "readerFullPages must be 0, 5, 10, 15 or 30");
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .reader_full_pages = code};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
+// os.display.readerPowerTurn() 读电源键翻页开关；os.display.setReaderPowerTurn(on) 改并存进 config.json，只有桌面能改。
+// / os.display.readerPowerTurn() reads the power-key page-turn switch; os.display.setReaderPowerTurn(on) changes it and
+// saves to config.json, launcher only.
+static JSValue js_display_reader_power_turn(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    return JS_NewBool(c, st.reader_power_turn);
+}
+static JSValue js_display_set_reader_power_turn(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const bool on = argc > 0 && JS_ToBool(c, argv[0]);
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .reader_power_turn = on ? 2 : 1};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
 // os.monitor.status() → {on, url, base, token}：远程监看现在开着没有、带密钥的地址、不带密钥的地址和密钥本身
 // （没起来时后三个都是空串）。os.monitor.set(on) 改开关，打开时现生成一个密钥，关掉时清掉；都不存盘，重启回到关。
 // 只有桌面能改。/ os.monitor.status() → {on, url, base, token}: whether the remote monitor is on, the URL with the
@@ -3184,7 +3222,7 @@ static JSValue js_display_set_lock_style(JSContext* c, JSValueConst t, int argc,
     int32_t v = -1;
     if (argc > 0 && JS_ToInt32(c, &v, argv[0]) != 0) return JS_EXCEPTION;
     if (v < 0 || v > 5) return JS_ThrowTypeError(c, "lockStyle must be 0..5");
-    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .lock_style = v};
+    const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .lock_style = (int)v + 1};
     return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
 }
 
@@ -4841,6 +4879,10 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(display, "setSmooth", js_display_set_smooth, 1);
     put_fn(display, "readerGestures", js_display_reader_gestures, 0);
     put_fn(display, "setReaderGesture", js_display_set_reader_gesture, 2);
+    put_fn(display, "readerFullPages", js_display_reader_full_pages, 0);
+    put_fn(display, "setReaderFullPages", js_display_set_reader_full_pages, 1);
+    put_fn(display, "readerPowerTurn", js_display_reader_power_turn, 0);
+    put_fn(display, "setReaderPowerTurn", js_display_set_reader_power_turn, 1);
     put_fn(display, "fonts", js_display_fonts, 0);
     put_fn(display, "font", js_display_font, 0);
     put_fn(display, "setFont", js_display_set_font, 1);

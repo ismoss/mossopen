@@ -101,6 +101,10 @@ static int s_volume = 2;
 // TOS_READ_GESTURE_SLOTS in tos_ui.h).
 #define READER_GESTURE_SLOTS 5
 static int s_reader_gesture[READER_GESTURE_SLOTS];
+// 阅读设置：自动全刷间隔（默认 15 页）和电源键翻页（默认关）。/ Reading settings: auto full-refresh interval
+// (default 15 pages) and power-key page turn (off by default).
+static int s_reader_full_pages = 15;
+static bool s_reader_power_turn;
 static char s_signature[64];
 // 设置页资料卡的设备名和头像；设备名空着就用板子给的名字。/ The settings profile card's device name and avatar; an
 // empty name falls back to the board's.
@@ -212,6 +216,8 @@ void tos_net_reload(void) {
     bool smooth = true, book_images = true;
     int volume = 2;
     int reader_gesture[READER_GESTURE_SLOTS] = {0};
+    int reader_full_pages = 15;
+    bool reader_power_turn = false;
     char signature[64] = "";
     char device_name[64] = "", avatar[200] = "";
     char dns_main[16] = "", dns_backup[16] = "";
@@ -245,6 +251,10 @@ void tos_net_reload(void) {
         const char* vo = tos_json_find(cfg, "volume");
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
         reader_gesture_read(tos_json_find(cfg, "reader_gesture"), reader_gesture);
+        const char* rfp = tos_json_find(cfg, "reader_full_pages");
+        if (rfp) { const int v = atoi(rfp); if (v == 0 || v == 5 || v == 10 || v == 15 || v == 30) reader_full_pages = v; }
+        const char* rpt = tos_json_find(cfg, "reader_power_turn");
+        if (rpt) reader_power_turn = atoi(rpt) == 1;
         tos_json_get_str(cfg, "host", host, sizeof(host));
         tos_json_get_str(cfg, "wallpaper", wallpaper, sizeof(wallpaper));
         tos_json_get_str(cfg, "desktop", desktop, sizeof(desktop));
@@ -339,6 +349,8 @@ void tos_net_reload(void) {
     s_touch_sound = touch_sound;
     s_volume = volume;
     memcpy(s_reader_gesture, reader_gesture, sizeof(s_reader_gesture));
+    s_reader_full_pages = reader_full_pages;
+    s_reader_power_turn = reader_power_turn;
     snprintf(s_signature, sizeof(s_signature), "%s", signature);
     snprintf(s_device_name, sizeof(s_device_name), "%s", device_name);
     snprintf(s_avatar, sizeof(s_avatar), "%s", avatar);
@@ -386,6 +398,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     // Reader gestures: -1 means the card has no such entry yet (written back as the default), 0-7 is the value now.
     int reader_gesture[READER_GESTURE_SLOTS];
     for (int i = 0; i < READER_GESTURE_SLOTS; i++) reader_gesture[i] = -1;
+    int reader_full_pages = -1, reader_power_turn = -1;
     char* cfg = NULL;
     // 文件内容不合规（手改坏了、带 BOM、超长）照样宽松读、照样能改，写回前把原文件备份成 config.json.bak；只有读卡
     // 出错才拒绝修改，免得覆盖一个只是暂时读不出的文件。/ A file that is not clean (hand-edited badly, a BOM, too long)
@@ -419,6 +432,10 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         const char* vo = tos_json_find(cfg, "volume");
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
         reader_gesture_read(tos_json_find(cfg, "reader_gesture"), reader_gesture);
+        const char* rfp = tos_json_find(cfg, "reader_full_pages");
+        if (rfp) { const int v = atoi(rfp); if (v == 0 || v == 5 || v == 10 || v == 15 || v == 30) reader_full_pages = v; }
+        const char* rpt = tos_json_find(cfg, "reader_power_turn");
+        if (rpt) reader_power_turn = atoi(rpt) == 1;
         tos_json_get_str(cfg, "host", host, sizeof(host));
         tos_json_get_str(cfg, "wallpaper", wallpaper, sizeof(wallpaper));
         tos_json_get_str(cfg, "desktop", desktop, sizeof(desktop));
@@ -482,8 +499,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     if (c->font) snprintf(font, sizeof(font), "%s", c->font);
     if (c->lock_idle >= 0) lock_idle = c->lock_idle;
     if (c->lock_mode >= 0) lock_mode = c->lock_mode;
-    if (c->lock_style >= 0) lock_style = c->lock_style;
-    if (c->shelf_style >= 0) shelf_style = (c->shelf_style == 3 || c->shelf_style == 4) ? 2 : c->shelf_style;
+    if (c->lock_style > 0 && c->lock_style <= 6) lock_style = c->lock_style - 1;
+    if (c->shelf_style > 0 && c->shelf_style <= 6) shelf_style = (c->shelf_style == 3 || c->shelf_style == 4) ? 2 : c->shelf_style;
     if (c->main_refresh > 0 && c->main_refresh <= 3) main_refresh = c->main_refresh - 1;
     if (c->text_depth > 0) text_depth = c->text_depth - 1;
     if (c->text_size > 0 && c->text_size <= 4) text_size = c->text_size - 1;
@@ -510,6 +527,11 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         reader_gesture[c->reader_gesture_slot] = c->reader_gesture_value;
     }
     if (c->signature) snprintf(signature, sizeof(signature), "%s", c->signature);
+    if (c->reader_full_pages > 0 && c->reader_full_pages <= 5) {
+        static const int pages[5] = {0, 5, 10, 15, 30};
+        reader_full_pages = pages[c->reader_full_pages - 1];
+    }
+    if (c->reader_power_turn > 0) reader_power_turn = c->reader_power_turn == 2;
     if (c->device_name) snprintf(device_name, sizeof(device_name), "%s", c->device_name);
     if (c->avatar) snprintf(avatar, sizeof(avatar), "%s", c->avatar);
     if (c->dns_main) snprintf(dns_main, sizeof(dns_main), "%s", c->dns_main);
@@ -561,6 +583,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (touch_sound >= 0) fprintf(f, ",\n  \"touch_sound\": %d", touch_sound);
         if (wifi_always >= 0) fprintf(f, ",\n  \"wifi_always\": %d", wifi_always);
         if (volume > 0) fprintf(f, ",\n  \"volume\": %d", volume);
+        if (reader_full_pages >= 0) fprintf(f, ",\n  \"reader_full_pages\": %d", reader_full_pages);
+        if (reader_power_turn >= 0) fprintf(f, ",\n  \"reader_power_turn\": %d", reader_power_turn);
         // 手势全默认就不写这一项，config.json 干净些；有一个不是默认就整串写出来。
         // Omit the entry while every gesture is the default so config.json stays tidy; write the whole array as soon
         // as one differs.
@@ -695,6 +719,8 @@ void tos_net_status(tos_net_status_t* out) {
     out->touch_sound = s_touch_sound;
     out->volume = s_volume;
     memcpy(out->reader_gesture, s_reader_gesture, sizeof(out->reader_gesture));
+    out->reader_full_pages = s_reader_full_pages;
+    out->reader_power_turn = s_reader_power_turn;
     memcpy(out->signature, s_signature, sizeof(out->signature));
     memcpy(out->device_name, s_device_name, sizeof(out->device_name));
     memcpy(out->avatar, s_avatar, sizeof(out->avatar));

@@ -618,6 +618,7 @@ function settingsPage() {
   body.push({ type: "row", icon: "lock", group: G, text: t("锁屏密码"), value: os.display.lockPin() ? t("已开启") : t("已关闭"), chevron: true, onTap() { pinNew = null; go("set_lockpin"); } });
   body.push({ type: "row", icon: "text_align", group: G, text: t("状态栏签名"), value: os.display.signature() || t("未设置"), chevron: true, onTap() { go("set_signature"); } });
   body.push({ type: "row", icon: "sliders", group: G, text: t("阅读手势"), value: t("{n} 项自定义", { n: os.display.readerGestures().filter((v) => v !== 0).length }), chevron: true, onTap() { go("set_gesture"); } });
+  body.push({ type: "row", icon: "text_align", group: G, text: t("阅读设置"), value: t(READER_FULL_NAMES[Math.max(0, READER_FULL_PAGES.indexOf(os.display.readerFullPages()))]), chevron: true, onTap() { go("set_reader"); } });
   body.push({ type: "row", icon: "picture", group: G, text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
   if (os.wallpaper.desktop) {
     const dk = os.wallpaper.desktop().name;
@@ -735,6 +736,37 @@ function gesturePage() {
   })));
   body.push({ type: "text", text: t("仅阅读正文生效；默认 = 保持原行为") });
   ui.render({ title: t("阅读手势"), back: true, body });
+}
+
+// 阅读设置照 mossread：自动全刷间隔和电源键翻页。自动全刷点一下往后循环（不强制 / 每 5 / 10 / 15 / 30 页）。
+// Reading settings follow mossread: the auto full-refresh interval and power-key page turn. The interval cycles
+// through off / every 5 / 10 / 15 / 30 pages.
+const READER_FULL_PAGES = [0, 5, 10, 15, 30];
+const READER_FULL_NAMES = [N_("不强制"), N_("每 5 页"), N_("每 10 页"), N_("每 15 页"), N_("每 30 页")];
+
+function readerSettingsPage() {
+  const idx = Math.max(0, READER_FULL_PAGES.indexOf(os.display.readerFullPages()));
+  const turn = os.display.readerPowerTurn();
+  const body = [
+    {
+      type: "row",
+      text: t("自动全刷"),
+      sub: t(READER_FULL_NAMES[idx]),
+      card: true,
+      onTap() {
+        os.display.setReaderFullPages(READER_FULL_PAGES[(idx + 1) % READER_FULL_PAGES.length]);
+        draw();
+      },
+    },
+    {
+      type: "toggle",
+      text: t("电源键翻页"),
+      value: turn,
+      onChange() { os.display.setReaderPowerTurn(!turn); draw(); },
+    },
+    { type: "text", text: t("自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。") },
+  ];
+  ui.render({ title: t("阅读设置"), back: true, body });
 }
 
 // 资料卡（照 mossread）：设备名称和更换头像两行；名字在下面的输入页改，头像在 pictures 里选。
@@ -2191,6 +2223,7 @@ function draw() {
   else if (page === "set_about") aboutPage();
   else if (page === "set_signature") signaturePage();
   else if (page === "set_gesture") gesturePage();
+  else if (page === "set_reader") readerSettingsPage();
   else if (page === "set_profile") profilePage();
   else if (page === "set_name") namePage();
   else if (page === "set_avatar") avatarPage();

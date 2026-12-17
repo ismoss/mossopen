@@ -116,7 +116,10 @@ static void rot_restore_portrait(void) {
 #define PX_MIN 28
 #define PX_MAX 72   // 和 Treader 一样大 / As large as Treader's
 #define TOC_ROWS 12
-#define SETTLE_EVERY 10   // 翻这么多页整屏 GC16 一次清残影 / A full GC16 every this many turns to clear ghosting
+// 自动全刷间隔：翻这么多页整屏 GC16 一次清残影，0 是不强制；默认 15，由阅读设置改。
+// Auto full-refresh interval: a full GC16 every this many turns to clear ghosting, 0 turns it off; 15 by default,
+// changed from reading settings.
+static int s_full_pages = 15;
 
 typedef enum { V_PAGE, V_BAR, V_TOC, V_MENU, V_DELETE, V_TYPESET, V_MARKS } view_t;
 
@@ -1613,7 +1616,7 @@ tread_result_t tread_turn(int dir, bool* settle) {
         }
         return TREAD_NONE;
     }
-    *settle = ++R.turns % SETTLE_EVERY == 0;
+    *settle = s_full_pages > 0 && ++R.turns % s_full_pages == 0;
     tread_draw();
     return TREAD_REDRAW;
 }
@@ -1637,6 +1640,19 @@ void tread_set_gestures(const int* slots) {
         s_gesture[i] = v >= TOS_READ_GESTURE_DEFAULT && v <= TOS_READ_GESTURE_NONE ? v : TOS_READ_GESTURE_DEFAULT;
     }
 }
+
+void tread_set_full_pages(int pages) {
+    s_full_pages = pages == 0 || pages == 5 || pages == 10 || pages == 15 || pages == 30 ? pages : 15;
+}
+
+// 电源键翻页：正文显示中短按电源键翻下一页，长按还是电源菜单；默认关。
+// Power-key page turn: a short power press turns the next page while the text is showing, a long press still opens
+// the power menu; off by default.
+static bool s_power_turn;
+
+void tread_set_power_turn(bool on) { s_power_turn = on; }
+
+bool tread_power_turn(void) { return s_power_turn && R.on && R.view == V_PAGE; }
 
 // 全屏：页眉页脚收起，正文占满整屏。换排版后按原来的页首位置回到同一页。
 // Full screen: the header strip and footer line go away and the text fills the screen. The layout is redone from the

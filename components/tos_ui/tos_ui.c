@@ -3489,6 +3489,9 @@ static void read_remember_final(void) {
 void tos_ui_read_comic(bool rtl, bool has_prev, bool has_next) { tread_set_comic(rtl, has_prev, has_next); }
 
 void tos_ui_read_set_gestures(const int* slots) { tread_set_gestures(slots); }
+void tos_ui_read_set_full_pages(int pages) { tread_set_full_pages(pages); }
+void tos_ui_read_set_power_turn(bool on) { tread_set_power_turn(on); }
+bool tos_ui_read_power_turn(void) { return tread_power_turn(); }
 
 tos_present_t tos_ui_read_gesture(int slot, bool* handled, bool* home) {
     if (handled) *handled = false;

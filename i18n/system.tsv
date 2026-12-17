@@ -80,6 +80,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 下载中途断了	 The download broke off	 ダウンロードが途中で切れました	 다운로드가 중간에 끊겼어요
 下载失败	Download failed	ダウンロードに失敗しました	다운로드에 실패했어요
 不修改 · 用路由器下发	Unchanged · from the router	変更なし · ルーターから取得	변경 없음 · 라우터 값 사용
+不强制	Off	なし	없음
 不操作	Do nothing	何もしない	동작 없음
 不是有效的应用包（zip 打不开）	Not a valid app package (can't open zip)	有効なアプリパッケージではありません（zipを開けません）	올바른 앱 패키지가 아니에요 (zip을 열 수 없음)
 不显示锁屏画面 · 短按电源键唤醒	No lock screen · short press the power key to wake	ロック画面なし・電源キー短押しで復帰	잠금 화면 없음 · 전원 키 짧게 눌러 깨우기
@@ -787,6 +788,10 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 此设备目前使用测试固件，尚未提供正式更新。请使用对应板型的测试安装包。	This device runs test firmware; no official updates are available yet. Use the test package for your board.	この機器はテスト版ファームウェアを使用中で、正式な更新はまだありません。対応するボード用のテストパッケージをお使いください。	이 기기는 테스트 펌웨어를 쓰고 있어 아직 정식 업데이트가 없어요. 해당 보드용 테스트 패키지를 사용하세요.
 死神	Death	死神	죽음
 段距	Paragraph spacing	段落間隔	문단 간격
+每 10 页	Every 10 pages	10 ページごと	10페이지마다
+每 15 页	Every 15 pages	15 ページごと	15페이지마다
+每 30 页	Every 30 pages	30 ページごと	30페이지마다
+每 5 页	Every 5 pages	5 ページごと	5페이지마다
 每次回到首页整屏刷新一次，残影更少（稍慢）	Full refresh when returning to the home page: less ghosting (a bit slower)	ホームに戻るたびに全画面リフレッシュします。残像が減ります（やや遅い）	홈으로 돌아올 때마다 전체 화면을 새로 고칩니다. 잔상이 적어집니다 (조금 느림)
 每次点屏幕或屏下按键都轻响一声，在应用里也响	A soft click for each screen tap or button press, in apps too	画面や下のボタンに触れるたびに小さく鳴ります（アプリ内でも）	화면이나 아래 버튼을 누를 때마다 작게 울려요 (앱에서도)
 每页 9 本	9 per page	1ページ9冊	페이지당 9권
@@ -876,6 +881,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 用心做出选择，关系会更近。	Choose with your heart and grow closer.	心を込めて選べば、関係はより近づきます。	진심으로 선택하면 관계가 더 가까워져요.
 用遥控功能配对过的设备，只有它们能连上来。	Devices paired via the remote feature. Only these can connect.	リモコン機能でペア設定した機器です。これらだけが接続できます。	리모컨 기능으로 페어링한 기기예요. 이 기기들만 연결할 수 있어요.
 电源	Power	電源	전원
+电源键翻页	Power-key page turn	電源キーでページ送り	전원 키로 페이지 넘기기
 电脑刷机	Computer flashing	PC 書き込み	컴퓨터 플래싱
 界面文字大小	Interface text size	文字サイズ	글자 크기
 留一点给自己。	Keep a little for yourself.	自分の分も残して。	나를 위한 몫도 남겨요.
@@ -964,6 +970,8 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 腾讯公共 DNS	Tencent DNS	Tencent DNS	Tencent DNS
 自信让你闪闪发光。	Confidence makes you shine.	自信があなたを輝かせます。	자신감이 당신을 빛나게 해요.
 自动休眠锁屏	Auto sleep & lock	自動スリープとロック	자동 절전·잠금
+自动全刷	Auto full refresh	自動フルリフレッシュ	자동 전체 새로고침
+自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。	Auto full refresh: the whole screen refreshes once to clear ghosting after the set number of pages. Power-key page turn: a short power press turns the next page in the text, a long press still opens the power menu.	自動フルリフレッシュ：本文を設定ページ数読むごとに画面全体を一度リフレッシュして残像を消します。電源キーでページ送り：本文で電源キーを短押しすると次のページへ、長押しでは電源メニューが開きます。	자동 전체 새로고침: 본문을 설정한 페이지 수만큼 넘기면 화면 전체를 한 번 새로 고쳐 잔상을 지워요. 전원 키로 페이지 넘기기: 본문에서 전원 키를 짧게 누르면 다음 페이지로 넘어가고, 길게 누르면 전원 메뉴가 열려요.
 自动校时	Set time automatically	時刻を自動設定	자동 시간 설정
 自动校时开着时，设备每次联网都会顺便对一次时，按上面的时区显示。关掉后只用手动设置的时间。时间存在板上的时钟里，断电也继续走。	With automatic time on, the device syncs the clock each time it goes online and shows it in the time zone above. When off, only the manually set time is used. The time is kept in the onboard clock and keeps running without power.	自動設定がオンのとき、ネットに接続するたびに時刻を合わせ、上のタイムゾーンで表示します。オフにすると手動で設定した時刻だけを使います。時刻は本体の時計に保存され、電源が切れても進み続けます。	자동 시간 설정이 켜져 있으면 인터넷에 연결될 때마다 시간을 맞추고 위의 시간대로 표시해요. 끄면 직접 설정한 시간만 써요. 시간은 기기 내장 시계에 저장되어 전원이 꺼져도 계속 흘러가요.
 自动连接	Auto-connect	自動接続	자동 연결
@@ -1137,6 +1145,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 阅读时跳过书里的插图	Skip illustrations in books while reading	読書中は本の挿絵を飛ばします	책을 읽을 때 삽화를 건너뛰어요
 阅读票根	Reading ticket	読書チケット	독서 티켓
 阅读票根、书架拼贴、透明 PNG 书封依赖阅读器，本系统未提供。	Reading ticket, shelf collage and transparent PNG cover need the reader; not provided in this system.	読書チケット・本棚コラージュ・透過 PNG 表紙はリーダーが必要で、このシステムにはありません。	독서 티켓, 책장 콜라주, 투명 PNG 표지는 리더기가 필요하며 이 시스템에는 없습니다.
+阅读设置	Reading settings	読書設定	읽기 설정
 阅读，让时间慢下来	Reading, let time slow down	読書、時間をゆっくりと	독서, 시간을 천천히
 阳光明媚，今天适合开心。	The sun is shining. A good day to be happy.	日差しいっぱい。今日は楽しく過ごせる日です。	햇살 가득, 오늘은 즐거운 날이에요.
 阿里公共 DNS	Ali DNS	Ali DNS	Ali DNS

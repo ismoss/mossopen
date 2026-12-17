@@ -469,6 +469,14 @@ typedef enum {
 /// 把设置里的五个手势交给阅读页（越界的值当默认）。/ Hand the five gestures from Settings to the reading page
 /// (out-of-range values count as the default).
 void tos_ui_read_set_gestures(const int* slots);
+/// 阅读设置：自动全刷间隔（0 不强制、5/10/15/30 页，默认 15）和电源键翻页开关（默认关）。
+/// / Reading settings: the auto full-refresh interval (0 off, 5/10/15/30 pages, default 15) and the power-key
+/// page-turn switch (off by default).
+void tos_ui_read_set_full_pages(int pages);
+void tos_ui_read_set_power_turn(bool on);
+/// 短按电源键现在该翻下一页吗（正文显示中且开了电源键翻页）。/ Should a short power press turn the next page now
+/// (the text is showing and power-key page turn is on)?
+bool tos_ui_read_power_turn(void);
 /// 主循环识别出一个阅读手势后调一次。*handled 为假表示这个槽位没配动作（或不在正文），调用方照原来的行为走；
 /// 为真时返回要刷的方式，*home 为真表示动作是返回主页，调用方随后切到桌面。槽位顺序见 TOS_READ_GESTURE_SLOTS。
 /// / Called once by the main loop when it recognises a reader gesture. A false *handled means the slot has no action

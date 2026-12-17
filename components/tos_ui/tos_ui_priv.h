@@ -200,6 +200,13 @@ bool tread_picture_path(char* out, size_t cap);
 /// / The five reader gestures from Settings (left, right, up, down, hold); out-of-range values count as the default.
 /// Applied when the reading page opens and again whenever Settings changes.
 void tread_set_gestures(const int* slots);
+/// 阅读设置：自动全刷间隔（0 不强制、5/10/15/30 页）和电源键翻页开关。/ Reading settings: the auto full-refresh
+/// interval (0 off, 5/10/15/30 pages) and the power-key page-turn switch.
+void tread_set_full_pages(int pages);
+void tread_set_power_turn(bool on);
+/// 短按电源键现在该翻下一页吗（正文显示中且开了电源键翻页）。/ Should a short power press turn the next page now
+/// (the text is showing and power-key page turn is on)?
+bool tread_power_turn(void);
 /// 按手势槽位做那个动作；槽位没配动作或不在正文时返回 TREAD_NONE。/ Do the action of one gesture slot; TREAD_NONE
 /// when the slot has no action or the text is not showing.
 tread_result_t tread_gesture(int slot);
