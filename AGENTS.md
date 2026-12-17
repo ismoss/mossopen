@@ -57,10 +57,31 @@ and `local_app/` are ignored; local ledgers live in `docs/local/`.
 另发固定的 `treaderos-v<版本号>`；两块板同一版本一起发，文件名不能混刷。在线 OTA 清单用
 `python tools/publish_ota.py` 生成，再跑 Pages 工作流。改 `docs/CHANGELOG.md` 才算用户可见的更新说明。
 
+发版后三件事别忘：① 清单提交后等 Pages 部署，`curl https://ismoss.github.io/mossopen/ota/update.json` 确认版本；
+② **purge 备用源**（jsDelivr 有 CDN 缓存，不刷设备会读到旧版）：
+`curl https://purge.jsdelivr.net/gh/ismoss/mossopen@main/site/ota/update.json`；
+③ 改过界面文案就跑 `python tools/i18n.py extract && gen && check`，并检查 `tools/board_tests/test_launcher.js`
+里有没有断言旧文案（改标题/按钮字会导致 board-tests 红）。
+
 The version lives in `PROJECT_VER` in the root `CMakeLists.txt`. Pushing `main` runs the firmware CI: a latest build each
 time, plus a permanent `treaderos-v<version>` the first time a version appears. Both boards ship together and their files
 must not be mixed. `tools/publish_ota.py` writes the OTA manifest; then run the Pages workflow. Only `docs/CHANGELOG.md`
 counts as user-visible release notes.
+
+After a release: ① wait for the Pages deploy and confirm the version at
+`https://ismoss.github.io/mossopen/ota/update.json`; ② **purge the backup source** (jsDelivr caches aggressively, and the
+firmware falls back to it): `curl https://purge.jsdelivr.net/gh/ismoss/mossopen@main/site/ota/update.json`; ③ after any UI
+wording change run `python tools/i18n.py extract && gen && check` and check `tools/board_tests/test_launcher.js` for
+assertions on the old text (renaming a title or button turns board-tests red).
+
+## 当前状态 / Current state
+
+固件 **0.0.58**（2026-12-18 发布，两块板同号）。设备侧真机验收仍停在 **0.0.42**：0.0.43 起的全部改动只到
+「两板编过 + CI 绿」，**汇报不得写成已验证**。接手第一件事通常是真机验收，不是加功能。
+
+Firmware **0.0.58** (released 2026-12-18, both boards). On-device acceptance still stops at **0.0.42**: everything from
+0.0.43 on has only reached "both boards build + CI green", and must never be reported as verified. The first job for a
+new session is usually on-device acceptance, not new features.
 
 ## 验证等级 / Verification levels
 

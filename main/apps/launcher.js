@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Treader contributors
 // SPDX-License-Identifier: Apache-2.0
 // 桌面：打开时先装 TF 卡 Apps/.inbox 里的新包，再把应用排成大图标网格（顺序在“设置 › 桌面 › 桌面排列”里改）；底栏是
-// Wi-Fi、前光开关（板子有前光才有）、应用管理（卸载）和设置。“设置”里填宿主地址、配对和同步、改显示大小、排桌面、选锁屏壁纸（卡上共享
-// 图片 pictures/ 里的）、看系统信息、检查并安装固件更新、重启和关机。设置存在卡上 TreaderOS/config.json，Wi-Fi 加密存在
+// Wi-Fi、前光开关（板子有前光才有）、应用管理（卸载）和设置。“设置”里填宿主地址（连接与时间 › 宿主）、配对和同步、
+// 改显示大小、排桌面、在“个性化功能 › 锁屏样式”里选锁屏画面和壁纸（卡上共享图片 pictures/ 里的）、看系统信息、
+// 检查并安装固件更新、重启和关机。设置存在卡上 TreaderOS/config.json，Wi-Fi 加密存在
 // TreaderOS/wifi.bin，桌面排列存在桌面自己的数据里。
 // Launcher: on opening it installs new packages from Apps/.inbox on the TF card, then lays the apps out as a
-// large-icon grid (ordered in Settings › desktop order); the dock holds Wi-Fi, a frontlight switch (on boards with
-// one), app management (uninstall) and Settings. "Settings" sets the host address, pairs and syncs, changes the display size, orders the desktop, picks
-// the lock wallpaper from the shared pictures/ on the card, shows system info, checks for and installs firmware
+// large-icon grid (ordered in Settings › Home › Home order); the dock holds Wi-Fi, a frontlight switch (on boards with
+// one), app management (uninstall) and Settings. "Settings" sets the host address (Connection & time › Host), pairs and
+// syncs, changes the display size, orders the desktop, picks the lock screen and its wallpaper (Features › Lock style,
+// from the shared pictures/ on the card), shows system info, checks for and installs firmware
 // updates, restarts and powers off. Settings live on the card in TreaderOS/config.json, Wi-Fi encrypted in
 // TreaderOS/wifi.bin and the order in the launcher's data.
 
@@ -155,8 +157,9 @@ function setDesk(name) {
 function homePage() {
   const apps = orderedApps();
   const body = [];
-  // 今日塔罗横条（设置 › 个性化功能 › 今日塔罗可以关）；没抽过牌时系统不画。/ The daily tarot strip (switchable in Settings ›
-  // Personalisation); the system draws nothing when there is no card.
+  // 今日塔罗横条（设置 › 桌面 › 桌面功能 › 今日塔罗可以关）；没抽过牌时系统不画。
+  // / The daily tarot strip (switchable in Settings › Home › Home features › Daily tarot); the system draws nothing
+  // when there is no card.
   if (homeTarotOn()) body.push({ type: "tarot" });
   if (!apps.length) {
     body.push({ type: "text", text: t("还没有应用。在“设置”里配对宿主后从宿主同步，或者把 .tpk 包放进 TF 卡的 Apps/.inbox 文件夹，再回到桌面就会自动安装。") });
@@ -340,7 +343,8 @@ function managePage() {
     dock: [
       { text: t("Wi-Fi 安装"), icon: "wifi", onTap: wifiInstall },
       { text: t("检查收件箱"), icon: "download", onTap() { results = os.install(); go("home"); } },
-      // 没配对宿主时变灰：在“设置 › 桌面 › 宿主”里填地址、配对。/ Grayed out until a host is paired in Settings › Home › Host.
+// 没配对宿主时变灰：在“设置 › 连接与时间 › 宿主”里填地址、配对。/ Grayed out until a host is paired in
+// Settings › Connection & time › Host.
       { text: t("从宿主同步应用"), icon: "refresh", disabled: !os.host.status().paired || !!busy, onTap: syncApps },
     ],
   });

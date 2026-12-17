@@ -33,11 +33,11 @@ online apps: Tomato, WeRead, Xiaohongshu, Weibo, X and WEBTOON).
 
 Connect over USB-C and **keep the screen awake** (USB is off in deep sleep).
 
-有没有新固件可以在设备上查：设置 › 升级和恢复 › 系统升级（要连着 Wi-Fi）。点「检查更新」先看有没有新的，有的话会把版本号和更新内容列出来，点「立即更新」才下载，装好可以选重启或关机；设置和数据都保留。同一页也有网页刷机的二维码。每版的变化见 [CHANGELOG.md](CHANGELOG.md)。
+有没有新固件可以在设备上查：设置 › 升级和恢复 › 系统升级（要连着 Wi-Fi）。点「检查更新」先看有没有新的，有的话会把版本号和更新内容列出来，点「开始更新」才下载，装好可以选重启或关机；设置和数据都保留。同一页也有网页刷机的二维码。每版的变化见 [CHANGELOG.md](CHANGELOG.md)。
 
 To see whether newer firmware exists, open Settings › Update & restore › System update on the device (Wi-Fi needed). “Check for
-updates” tells you whether there is one; a newer version shows its number and notes, and the download starts on “Update
-now”. Afterwards you choose restart or power off, with settings and data kept. The same page carries the web flasher QR
+updates” tells you whether there is one; a newer version shows its number and notes, and the download starts on “Start
+update”. Afterwards you choose restart or power off, with settings and data kept. The same page carries the web flasher QR
 code. See [CHANGELOG.md](CHANGELOG.md) for each version.
 
 ### 网页刷机（推荐）/ In the browser (recommended)
@@ -131,10 +131,10 @@ the settings. Never mix the two devices' files.
 的固件开机用 `fonts/` 里按名字排第一个）。卡上各个文件夹的说明见 [sdcard/README.md](../sdcard/README.md)。
 
 **不联网升级**（固件 0.0.54 起）：把升级包改名成 `treaderos-upgrade.bin`（也认 `TreaderOS.bin`）放到 TF 卡根目录，
-插卡后进“设置 › 升级和恢复 › 系统升级 › 卡上升级”，点“检查”看认到的版本和大小，点“安装”才写进备用槽，重启生效。
+插卡后进“设置 › 升级和恢复 › 系统升级 › TF 卡升级”，点“检查”看认到的版本和大小，点“安装”才写进备用槽，重启生效。
 包和板型对不上（小纸 Pico / Metalio 的文件不能混刷）、比更新槽还大、或者版本和现在这版一样，都会在“检查”这一步报出来，
 不写任何分区。
-卡上升级只换应用，不动引导程序和分区表；要从别的系统换过来或卡刷坏了，仍走上面的 USB 完整刷机。
+TF 卡升级只换应用，不动引导程序和分区表；要从别的系统换过来或卡刷坏了，仍走上面的 USB 完整刷机。
 
 Any FAT32 TF card will do, with nothing to copy first: the font and pinyin lexicon are built into the firmware, and
 the folders the card needs (`fonts/`, `pictures/`, `Apps/` and so on) are created at boot. Install Books, Comics,
@@ -146,23 +146,23 @@ a restart (firmware 0.0.35+; earlier firmware uses the first one in `fonts/` by 
 [sdcard/README.md](../sdcard/README.md).
 
 **Upgrading without a network** (firmware 0.0.54+): rename the upgrade image to `treaderos-upgrade.bin` (or
-`TreaderOS.bin`) and put it at the card root, then open Settings › Updates and recovery › System update › Upgrade from
-card. "Check" shows the version and size it found and writes nothing; "Install" writes it into the inactive slot and
+`TreaderOS.bin`) and put it at the card root, then open Settings › Updates and recovery › System update › TF card
+upgrade. "Check" shows the version and size it found and writes nothing; "Install" writes it into the inactive slot and
 reboots. A package for the other board, a wrong size or a version not newer than the running one is reported by
-"Check" before anything is written. A card upgrade replaces the application only, never the bootloader or the
-partition table; switching from another system or recovering a broken card upgrade still needs the full USB flash above.
+"Check" before anything is written. A TF card upgrade replaces the application only, never the bootloader or the
+partition table; switching from another system or recovering a broken TF card upgrade still needs the full USB flash above.
 
 ## 4. 宿主（可选）/ Host (optional)
 
 联网应用要一个宿主：在 NAS 或任何能跑 Docker 的机器上部署，见 [host/README.md](../host/README.md)（在中国大陆用国内版 `docker-compose.cn.yml`，见其中“在中国大陆”一节）；没有 NAS 或服务器，装一个 App 把安卓手机变成宿主，见 [host/android/README.md](../host/android/README.md)。部署好以后：
 
-1. 设备上 **设置 › 桌面 › 宿主** 填宿主地址，点 **配对**，在宿主面板上批准；
+1. 设备上 **设置 › 连接与时间 › 宿主** 填宿主地址，点 **配对**，在宿主面板上批准；
 2. 在宿主面板上传 `-apps.zip` 里的应用包（或单独的 `.tpk`），设备上点 **从宿主同步应用**。
 
 The online apps need a host on a NAS or any Docker machine (see [host/README.md](../host/README.md); in mainland China use
 the China edition `docker-compose.cn.yml`, see its "In mainland China" section), or, without one, an
 Android phone running the host app (see [host/android/README.md](../host/android/README.md)). Then enter the host
-address under **Settings › Home › Host** on the device, pair and approve it in the host panel, upload the app packages from
+address under **Settings › Connection & time › Host** on the device, pair and approve it in the host panel, upload the app packages from
 `-apps.zip` in the panel and sync apps on the device.
 
 ## 常见问题 / Troubleshooting

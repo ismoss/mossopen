@@ -415,8 +415,8 @@ static void to_launcher(const char* page) {
 // 屏下三键：左返回、中 Home（按住 0.5 秒整屏刷新）、右向下翻页（和点底部那条的下一页键一样，翻不了就什么都不做；
 // 阅读页里是下一页）。以前右键是“最近用过的应用”，系统不跑多任务，这一下只会误按。阅读页（看书、漫画、大图）返回
 // 先收起工具条，在正文就退出回到原来的应用。
-// 阅读正文里的三键自定义动作（设置 › 个性化功能 › 阅读设置 › 按键控制）：0 是内置行为，1–7 同阅读手势动作。
-// Custom reader key actions (Settings › Features › Reading settings › Key controls): 0 is the built-in behaviour and
+// 阅读正文里的三键自定义动作（设置 › 个性化功能 › 阅读 › 阅读设置 › 阅读按键）：0 是内置行为，1–7 同阅读手势动作。
+// Custom reader key actions (Settings › Features › Reading › Reading settings › Reader keys): 0 is the built-in behaviour and
 // 1-7 are the reading gesture actions.
 static bool reader_key_action(int key) {
     if (!tos_ui_read_active()) return false;
@@ -432,8 +432,9 @@ static bool reader_key_action(int key) {
     return handled || home;
 }
 
-// 阅读正文以外三键自定义动作（设置 › 个性化功能 › 按键控制）：0 是内置行为，1–7 同阅读手势动作。
-// Custom key actions outside the reader (Settings › Features › Key controls): 0 is the built-in behaviour and 1-7
+// 阅读正文以外三键自定义动作（设置 › 个性化功能 › 阅读 › 阅读设置 › 系统按键）：0 是内置行为，1–7 同阅读手势动作。
+// Custom key actions outside the reader (Settings › Features › Reading › Reading settings › System keys): 0 is the built-in
+// behaviour and 1-7
 // are the reading gesture actions.
 static bool system_key_action(int key) {
     if (tos_ui_read_active() || tos_ui_kbd_active() || tos_ui_xfer_active()) return false;

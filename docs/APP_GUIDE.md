@@ -638,9 +638,9 @@ Another exception is `os.wallpaper.refresh()` (from 0.0.36, needs the `pictures`
 
 ### 3.9 多语言 / Languages
 
-固件 0.0.28 起系统语言可以在“设置 › 升级和恢复 › 语言”里换：中文、English、日本語、한국어。系统界面马上换；应用跟着系统语言显示自己的文字，下次打开时生效。没做翻译的应用照旧显示中文。
+固件 0.0.28 起系统语言可以在“设置 › 系统 › 语言”里换：中文、English、日本語、한국어。系统界面马上换；应用跟着系统语言显示自己的文字，下次打开时生效。没做翻译的应用照旧显示中文。
 
-From firmware 0.0.28 the system language is chosen in Settings › Update & restore › Language (Chinese, English, Japanese, Korean). The system UI switches at once; apps show their own text in the system language from their next opening. Apps without translations keep showing Chinese.
+From firmware 0.0.28 the system language is chosen in Settings › System › Language (Chinese, English, Japanese, Korean). The system UI switches at once; apps show their own text in the system language from their next opening. Apps without translations keep showing Chinese.
 
 **做法**：界面文字照旧写中文，用 `t()` 包起来；翻译放在包里的 `i18n/en.json`、`i18n/ja.json`、`i18n/ko.json`，内容是 `{"中文原文": "译文"}`。查不到时依次退回：这个语言 → 系统表 → 英文 → 中文原文。
 
@@ -683,7 +683,7 @@ throw Object.assign(new Error(tr(ctx, "先在宿主面板里填地址")), { code
 - **什么时候生效**：应用第一次调用 `t()` 时读这个语言的 `i18n/*.json`，退出时释放；换了系统语言，下次打开应用才变。中文系统什么都不读，不多占内存。字典不是越大越好：大应用的译文解析后会占几十 KB 的 JS 堆。
 - **canvas 应用**：自己排版、截短文字时按译文估宽度，别按中文字数算：中日韩字和符号算一个字号宽，拉丁字母、数字大约 0.56 个（写法见 `apps/tools.calendar/app.js` 的 `fit()`）；按钮、表头留出英文的长度，放不下就换短一点的译文。
 - **版本**：加或改翻译要升应用的 `version`，让已装的设备收到更新；`runtime` 不用动，老固件、老宿主用上面的兼容函数照样显示中文。
-- **自己试一遍**：设备上“设置 › 升级和恢复 › 语言”换成 English、日本語、한국어 各看一遍，特别是标题、按钮会不会被截断；宿主面板右上角也能换语言，看设置页和定时任务的名字。
+- **自己试一遍**：设备上“设置 › 系统 › 语言”换成 English、日本語、한국어 各看一遍，特别是标题、按钮会不会被截断；宿主面板右上角也能换语言，看设置页和定时任务的名字。
 - 设备字体小、屏幕窄，译文尽量短；英文一般比中文长一半到一倍，长句子留好折行。
 - 完整写法见 `apps/library.todo`、`apps/weather.now`。
 
