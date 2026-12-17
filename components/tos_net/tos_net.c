@@ -101,6 +101,10 @@ static int s_volume = 2;
 // TOS_READ_GESTURE_SLOTS in tos_ui.h).
 #define READER_GESTURE_SLOTS 5
 static int s_reader_gesture[READER_GESTURE_SLOTS];
+// 阅读正文三键：左 / 中 / 右，0 是内置行为（左返回、中主页、右下一页）。
+// Reader keys: left, middle and right; 0 keeps the built-in behaviour (back, home, next page).
+#define READER_KEY_SLOTS 3
+static int s_reader_key[READER_KEY_SLOTS];
 // 阅读设置：自动全刷间隔（默认 15 页）和电源键翻页（默认关）。/ Reading settings: auto full-refresh interval
 // (default 15 pages) and power-key page turn (off by default).
 static int s_reader_full_pages = 15;
@@ -178,14 +182,14 @@ static const char* skip_ws(const char* p) {
     return p;
 }
 
-static void reader_gesture_read(const char* p, int out[READER_GESTURE_SLOTS]) {
+static void reader_slots_read(const char* p, int* out, int n, int maxv) {
     if (!p || *p != '[') return;
     p++;
-    for (int i = 0; i < READER_GESTURE_SLOTS; i++) {
+    for (int i = 0; i < n; i++) {
         p = skip_ws(p);
         if (*p != '-' && (*p < '0' || *p > '9')) return;
         const int v = atoi(p);
-        if (v >= 0 && v <= 7) out[i] = v;
+        if (v >= 0 && v <= maxv) out[i] = v;
         p = tos_json_skip(p);
         if (!p) return;
         p = skip_ws(p);
@@ -216,6 +220,7 @@ void tos_net_reload(void) {
     bool smooth = true, book_images = true;
     int volume = 2;
     int reader_gesture[READER_GESTURE_SLOTS] = {0};
+    int reader_key[READER_KEY_SLOTS] = {0};
     int reader_full_pages = 15;
     bool reader_power_turn = false;
     char signature[64] = "";
@@ -250,7 +255,8 @@ void tos_net_reload(void) {
         touch_sound = ts && atoi(ts) == 1;
         const char* vo = tos_json_find(cfg, "volume");
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
-        reader_gesture_read(tos_json_find(cfg, "reader_gesture"), reader_gesture);
+        reader_slots_read(tos_json_find(cfg, "reader_gesture"), reader_gesture, READER_GESTURE_SLOTS, 7);
+        reader_slots_read(tos_json_find(cfg, "reader_key"), reader_key, READER_KEY_SLOTS, 7);
         const char* rfp = tos_json_find(cfg, "reader_full_pages");
         if (rfp) { const int v = atoi(rfp); if (v == 0 || v == 5 || v == 10 || v == 15 || v == 30) reader_full_pages = v; }
         const char* rpt = tos_json_find(cfg, "reader_power_turn");
@@ -349,6 +355,7 @@ void tos_net_reload(void) {
     s_touch_sound = touch_sound;
     s_volume = volume;
     memcpy(s_reader_gesture, reader_gesture, sizeof(s_reader_gesture));
+    memcpy(s_reader_key, reader_key, sizeof(s_reader_key));
     s_reader_full_pages = reader_full_pages;
     s_reader_power_turn = reader_power_turn;
     snprintf(s_signature, sizeof(s_signature), "%s", signature);
@@ -398,6 +405,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     // Reader gestures: -1 means the card has no such entry yet (written back as the default), 0-7 is the value now.
     int reader_gesture[READER_GESTURE_SLOTS];
     for (int i = 0; i < READER_GESTURE_SLOTS; i++) reader_gesture[i] = -1;
+    int reader_key[READER_KEY_SLOTS];
+    for (int i = 0; i < READER_KEY_SLOTS; i++) reader_key[i] = -1;
     int reader_full_pages = -1, reader_power_turn = -1;
     char* cfg = NULL;
     // 文件内容不合规（手改坏了、带 BOM、超长）照样宽松读、照样能改，写回前把原文件备份成 config.json.bak；只有读卡
@@ -431,7 +440,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (ts) touch_sound = atoi(ts) == 1;
         const char* vo = tos_json_find(cfg, "volume");
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
-        reader_gesture_read(tos_json_find(cfg, "reader_gesture"), reader_gesture);
+        reader_slots_read(tos_json_find(cfg, "reader_gesture"), reader_gesture, READER_GESTURE_SLOTS, 7);
+        reader_slots_read(tos_json_find(cfg, "reader_key"), reader_key, READER_KEY_SLOTS, 7);
         const char* rfp = tos_json_find(cfg, "reader_full_pages");
         if (rfp) { const int v = atoi(rfp); if (v == 0 || v == 5 || v == 10 || v == 15 || v == 30) reader_full_pages = v; }
         const char* rpt = tos_json_find(cfg, "reader_power_turn");
@@ -526,6 +536,14 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
             if (reader_gesture[i] < 0) reader_gesture[i] = 0;
         reader_gesture[c->reader_gesture_slot] = c->reader_gesture_value;
     }
+    // 只改一个按键：其余两个沿用卡上的值（卡上还没有这一项就照默认 0）。
+    // Only one key changes; the other two keep the card's value (the default 0 when the card has none yet).
+    if (c->reader_key_slot >= 0 && c->reader_key_slot < READER_KEY_SLOTS &&
+        c->reader_key_value >= 0 && c->reader_key_value <= 7) {
+        for (int i = 0; i < READER_KEY_SLOTS; i++)
+            if (reader_key[i] < 0) reader_key[i] = 0;
+        reader_key[c->reader_key_slot] = c->reader_key_value;
+    }
     if (c->signature) snprintf(signature, sizeof(signature), "%s", c->signature);
     if (c->reader_full_pages > 0 && c->reader_full_pages <= 5) {
         static const int pages[5] = {0, 5, 10, 15, 30};
@@ -596,6 +614,17 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
                 fputs(",\n  \"reader_gesture\": [", f);
                 for (int i = 0; i < READER_GESTURE_SLOTS; i++)
                     fprintf(f, "%s%d", i ? ", " : "", reader_gesture[i] < 0 ? 0 : reader_gesture[i]);
+                fputc(']', f);
+            }
+        }
+        {
+            bool any = false;
+            for (int i = 0; i < READER_KEY_SLOTS; i++)
+                if (reader_key[i] > 0) any = true;
+            if (any) {
+                fputs(",\n  \"reader_key\": [", f);
+                for (int i = 0; i < READER_KEY_SLOTS; i++)
+                    fprintf(f, "%s%d", i ? ", " : "", reader_key[i] < 0 ? 0 : reader_key[i]);
                 fputc(']', f);
             }
         }
@@ -721,6 +750,7 @@ void tos_net_status(tos_net_status_t* out) {
     memcpy(out->reader_gesture, s_reader_gesture, sizeof(out->reader_gesture));
     out->reader_full_pages = s_reader_full_pages;
     out->reader_power_turn = s_reader_power_turn;
+    for (int i = 0; i < READER_KEY_SLOTS; i++) out->reader_key[i] = s_reader_key[i];
     memcpy(out->signature, s_signature, sizeof(out->signature));
     memcpy(out->device_name, s_device_name, sizeof(out->device_name));
     memcpy(out->avatar, s_avatar, sizeof(out->avatar));

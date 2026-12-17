@@ -72,6 +72,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"一步一步来。", {"One step at a time.", "一歩ずつ進みましょう。", "한 걸음씩 가요."}},
     {"一段旅程圆满完成。", {"A journey comes to a happy end.", "ひとつの旅が見事に完結します。", "한 여정이 원만하게 마무리돼요."}},
     {"一鼓作气。", {"Keep the momentum going.", "一気に進んで。", "단숨에 밀고 나가요."}},
+    {"三键动作", {"Key actions", "3キーの動作", "3키 동작"}},
     {"上一页", {"Previous page", "前のページ", "이전 페이지"}},
     {"上下左右、PageUp/PageDown、空格、回车本来就能翻页，鼠标是左键下一页、右键上一页、滚轮上下翻；别的键可以在这里设。", {"Arrow keys, PageUp/PageDown, Space and Enter turn pages by default. With a mouse, left click is next, right click is previous, and the wheel scrolls. Set other keys here.", "矢印キー、PageUp/PageDown、スペース、Enter は最初からページをめくれます。マウスは左クリックで次、右クリックで前、ホイールで前後に移動します。その他のキーはここで設定できます。", "방향키, PageUp/PageDown, 스페이스, Enter로 기본적으로 페이지를 넘길 수 있어요. 마우스는 왼쪽 클릭이 다음, 오른쪽 클릭이 이전, 휠로 위아래로 넘겨요. 다른 키는 여기서 설정하세요."}},
     {"上次出错：%s", {"Last error: %s", "前回のエラー：%s", "마지막 오류: %s"}},
@@ -110,6 +111,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"个性化功能", {"Personalisation", "パーソナライズ", "개인 설정"}},
     {"中", {"Medium", "中", "중간"}},
     {"中午好", {"Good day", "こんにちは", "좋은 점심이에요"}},
+    {"中键", {"Middle key", "中キー", "가운데 키"}},
     {"为自己庆祝一下。", {"Celebrate yourself a little.", "自分をお祝いしましょう。", "스스로를 축하해 줘요."}},
     {"主动和解。", {"Make peace first.", "自分から歩み寄りましょう。", "먼저 화해해요."}},
     {"主动承担一点。", {"Take on a little more.", "進んで少し引き受けましょう。", "먼저 조금 더 맡아요."}},
@@ -315,6 +317,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"只在“锁屏时”选浅睡时有效", {"Only works when “When locked” is set to light sleep", "「ロック時」が浅いスリープのときのみ有効", "“잠금 시”가 얕은 절전일 때만 작동해요"}},
     {"只差最后一步，别放弃。", {"Just one step left. Don't give up.", "あと一歩です。あきらめないで。", "마지막 한 걸음만 남았어요. 포기하지 마요."}},
     {"右滑", {"Swipe right", "右スワイプ", "오른쪽으로 밀기"}},
+    {"右键", {"Right key", "右キー", "오른쪽 키"}},
     {"合作会让事情更好。", {"Working together makes things better.", "協力すれば物事はうまくいきます。", "함께하면 일이 더 잘돼요."}},
     {"同时打开的文件太多", {"Too many open files", "同時に開いているファイルが多すぎます", "열린 파일이 너무 많아요"}},
     {"同步失败：{error}", {"Sync failed: {error}", "同期に失敗しました：{error}", "동기화 실패: {error}"}},
@@ -454,6 +457,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"屏幕修复中…", {"Repairing screen…", "画面修復中…", "화면 복구 중…"}},
     {"屏幕修复没成功", {"Screen repair failed", "画面修復に失敗しました", "화면 복구 실패"}},
     {"左滑", {"Swipe left", "左スワイプ", "왼쪽으로 밀기"}},
+    {"左键", {"Left key", "左キー", "왼쪽 키"}},
     {"已保存", {"Saved", "保存済み", "저장됨"}},
     {"已保存“{ssid}”，下次联网先试它", {"Saved “{ssid}”; it will be tried first next time", "「{ssid}」を保存しました。次回はこれを最初に試します", "“{ssid}”을(를) 저장했어요. 다음 연결 때 먼저 시도해요"}},
     {"已保存到 TF 卡", {"Saved to TF card", "TF カードに保存しました", "TF 카드에 저장했어요"}},
@@ -588,6 +592,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"按一下遥控器上要用的那个键。", {"Press the key on the remote you want to use.", "使いたいリモコンのキーを押してください。", "사용할 리모컨 키를 누르세요."}},
     {"按原文", {"As in book", "原文どおり", "원문대로"}},
     {"按计划推进。", {"Stick to the plan.", "計画どおりに進めましょう。", "계획대로 진행해요."}},
+    {"按键控制", {"Key controls", "キー操作", "키 조작"}},
     {"挑重要的守。", {"Defend what matters most.", "大事なものを選んで守りましょう。", "중요한 것만 골라 지켜요."}},
     {"换 TF 卡或拷完应用后，关机或重启再开。", {"After changing the SD card or copying apps, power off or restart.", "SDカードを交換したりアプリをコピーしたりした後は、電源を切るか再起動してください。", "SD 카드를 바꾸거나 앱을 복사한 뒤에는 전원을 끄거나 다시 시작하세요."}},
     {"换个想法试试。", {"Try a different way of thinking.", "考え方を変えてみましょう。", "생각을 바꿔 봐요."}},
@@ -1041,6 +1046,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"选择头像", {"Choose an avatar", "アイコンを選択", "아이콘 선택"}},
     {"选择字体", {"Choose a font", "フォントを選択", "글꼴 선택"}},
     {"选择每个手势在阅读正文里的动作", {"Pick the action each gesture takes in the reading text", "本文での各ジェスチャーの動作を選択", "본문에서 각 제스처의 동작 선택"}},
+    {"选择每个按键在阅读正文里的动作", {"Choose each key's action in the reader", "各キーの本文での動作を選択", "본문에서 각 키의 동작 선택"}},
     {"选择电源菜单中“关机”的方式", {"Choose what “Power off” in the power menu does", "電源メニューの「電源オフ」の動作を選択", "전원 메뉴의 “전원 끄기” 동작 선택"}},
     {"选择电源键锁屏后的画面", {"Choose the screen after the power key locks", "電源キーでロック後の画面を選択", "전원 키 잠금 후 화면 선택"}},
     {"透明 PNG 书封", {"Transparent PNG cover", "透過 PNG 表紙", "투명 PNG 표지"}},
@@ -1118,4 +1124,4 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"，渐进式 JPEG", {", progressive JPEG", "、プログレッシブJPEG", ", 프로그레시브 JPEG"}},
     {"；{names} 要先更新固件才能装", {"; {names} need a firmware update first", "。{names} はファームウェアの更新が必要です", "; {names}은(는) 펌웨어를 먼저 업데이트해야 해요"}},
 };
-const int TOS_I18N_COUNT = 1107;
+const int TOS_I18N_COUNT = 1113;

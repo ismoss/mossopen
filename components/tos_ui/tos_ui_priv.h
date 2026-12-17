@@ -200,6 +200,13 @@ bool tread_picture_path(char* out, size_t cap);
 /// / The five reader gestures from Settings (left, right, up, down, hold); out-of-range values count as the default.
 /// Applied when the reading page opens and again whenever Settings changes.
 void tread_set_gestures(const int* slots);
+/// 阅读正文三键（左 / 中 / 右）的自定义动作，0 是内置行为；越界的值当默认。
+/// / Custom actions for the three reader keys (left / middle / right); 0 is the built-in behaviour and
+/// out-of-range values count as the default.
+void tread_set_keys(const int* slots);
+/// 做一个阅读动作（1–7，见 tos_read_gesture_t）；0 或不在正文时返回 TREAD_NONE。
+/// / Do one reader action (1-7, see tos_read_gesture_t); TREAD_NONE for 0 or when the text is not showing.
+tread_result_t tread_do(int action);
 /// 阅读设置：自动全刷间隔（0 不强制、5/10/15/30 页）和电源键翻页开关。/ Reading settings: the auto full-refresh
 /// interval (0 off, 5/10/15/30 pages) and the power-key page-turn switch.
 void tread_set_full_pages(int pages);

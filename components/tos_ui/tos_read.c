@@ -1633,11 +1633,20 @@ static bool in_rect(EpdRect r, int x, int y) {
 // tos_read_gesture_t. All default to 0, so fingers keep doing what they always did (side swipes turn pages, holding a
 // picture raises its menu).
 static int s_gesture[TOS_READ_GESTURE_SLOTS];
+// 三键动作：左 / 中 / 右；0 是内置行为。/ Three key actions: left, middle, right; 0 is the built-in behaviour.
+static int s_key[TOS_READ_KEY_SLOTS];
 
 void tread_set_gestures(const int* slots) {
     for (int i = 0; i < TOS_READ_GESTURE_SLOTS; i++) {
         const int v = slots ? slots[i] : 0;
         s_gesture[i] = v >= TOS_READ_GESTURE_DEFAULT && v <= TOS_READ_GESTURE_NONE ? v : TOS_READ_GESTURE_DEFAULT;
+    }
+}
+
+void tread_set_keys(const int* slots) {
+    for (int i = 0; i < TOS_READ_KEY_SLOTS; i++) {
+        const int v = slots ? slots[i] : 0;
+        s_key[i] = v >= TOS_READ_GESTURE_DEFAULT && v <= TOS_READ_GESTURE_NONE ? v : TOS_READ_GESTURE_DEFAULT;
     }
 }
 
@@ -1669,9 +1678,9 @@ static void toggle_fullscreen(void) {
     tread_draw();
 }
 
-tread_result_t tread_gesture(int slot) {
-    if (!R.on || slot < 0 || slot >= TOS_READ_GESTURE_SLOTS) return TREAD_NONE;
-    switch (s_gesture[slot]) {
+tread_result_t tread_do(int action) {
+    if (!R.on || action < TOS_READ_GESTURE_PREV || action > TOS_READ_GESTURE_NONE) return TREAD_NONE;
+    switch (action) {
         case TOS_READ_GESTURE_PREV:
         case TOS_READ_GESTURE_NEXT:
             // 工具条、目录、菜单开着时先收起，手势不叠在它们上面翻页。/ A toolbar, contents page or menu closes
@@ -1681,7 +1690,7 @@ tread_result_t tread_gesture(int slot) {
                 tread_draw();
                 return TREAD_REDRAW;
             }
-            if (!turn(s_gesture[slot] == TOS_READ_GESTURE_NEXT ? 1 : -1)) return TREAD_NONE;
+            if (!turn(action == TOS_READ_GESTURE_NEXT ? 1 : -1)) return TREAD_NONE;
             tread_draw();
             return TREAD_REDRAW;
         case TOS_READ_GESTURE_TOOLS:
@@ -1701,6 +1710,11 @@ tread_result_t tread_gesture(int slot) {
         default:
             return TREAD_NONE;
     }
+}
+
+tread_result_t tread_gesture(int slot) {
+    if (!R.on || slot < 0 || slot >= TOS_READ_GESTURE_SLOTS) return TREAD_NONE;
+    return tread_do(s_gesture[slot]);
 }
 
 // 换字号：保持当前页首的位置重新排版。/ Change the font size, keeping the current page's first character.

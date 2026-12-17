@@ -738,6 +738,28 @@ function gesturePage() {
   ui.render({ title: t("阅读手势"), back: true, body });
 }
 
+// 阅读按键控制：三键（左 / 中 / 右）一列卡片，点一下往后循环（照 mossread 的八档顺序），马上生效并存进 config.json。
+// Reading key controls: the three keys (left / middle / right) as one card column; a tap cycles forward through
+// mossread's eight entries, effective at once and saved to config.json.
+const READER_KEYS = [N_("左键"), N_("中键"), N_("右键")];
+
+function readerKeysPage() {
+  const cur = os.display.readerKeys();
+  const body = [{ type: "section", text: t("选择每个按键在阅读正文里的动作") }];
+  body.push(...READER_KEYS.map((name, i) => ({
+    type: "row",
+    text: t(name),
+    sub: t(GESTURE_ACTIONS[cur[i]] || GESTURE_ACTIONS[0]),
+    card: true,
+    onTap() {
+      os.display.setReaderKey(i, (cur[i] + 1) % GESTURE_ACTIONS.length);
+      draw();
+    },
+  })));
+  body.push({ type: "text", text: t("仅阅读正文生效；默认 = 保持原行为") });
+  ui.render({ title: t("按键控制"), back: true, body });
+}
+
 // 阅读设置照 mossread：自动全刷间隔和电源键翻页。自动全刷点一下往后循环（不强制 / 每 5 / 10 / 15 / 30 页）。
 // Reading settings follow mossread: the auto full-refresh interval and power-key page turn. The interval cycles
 // through off / every 5 / 10 / 15 / 30 pages.
@@ -763,6 +785,13 @@ function readerSettingsPage() {
       text: t("电源键翻页"),
       value: turn,
       onChange() { os.display.setReaderPowerTurn(!turn); draw(); },
+    },
+    {
+      type: "row",
+      text: t("按键控制"),
+      value: t("三键动作"),
+      chevron: true,
+      onTap() { go("set_reader_keys"); },
     },
     { type: "text", text: t("自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。") },
   ];
@@ -2224,6 +2253,7 @@ function draw() {
   else if (page === "set_signature") signaturePage();
   else if (page === "set_gesture") gesturePage();
   else if (page === "set_reader") readerSettingsPage();
+  else if (page === "set_reader_keys") readerKeysPage();
   else if (page === "set_profile") profilePage();
   else if (page === "set_name") namePage();
   else if (page === "set_avatar") avatarPage();

@@ -3068,7 +3068,40 @@ static JSValue js_display_set_reader_gesture(JSContext* c, JSValueConst t, int a
     if (action < 0 || action > 7) return JS_ThrowRangeError(c, "gesture action is 0 to 7");
     const tos_net_config_t cfg = {
         .lock_idle = -1, .lock_mode = -1, .reader_gesture_slot = (int)slot, .reader_gesture_value = (int)action};
-    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+    if (tos_net_configure(&cfg) != ESP_OK) return JS_NewBool(c, false);
+    // 保存成功就立即应用到已打开的阅读页。/ Apply to an open reader as soon as it is saved.
+    tos_net_status_t st;
+    tos_net_status(&st);
+    tos_ui_read_set_gestures(st.reader_gesture);
+    return JS_NewBool(c, true);
+}
+
+// os.display.readerKeys() → [左键, 中键, 右键] 的动作编号（0 默认、1 上一页、2 下一页、3 阅读工具栏、4 切换全屏、
+// 5 返回主页、6 手动全刷、7 不操作）；os.display.setReaderKey(slot, action) 改一个键并存进 config.json，只有桌面能改。
+// / os.display.readerKeys() → [left, middle, right] action numbers (0 default, 1 previous, 2 next, 3 reading tools,
+// 4 toggle full screen, 5 go home, 6 manual full refresh, 7 nothing); os.display.setReaderKey(slot, action) changes
+// one key and saves it to config.json, launcher only.
+static JSValue js_display_reader_keys(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    JSValue arr = JS_NewArray(c);
+    for (int i = 0; i < TOS_READ_KEY_SLOTS; i++) JS_SetPropertyUint32(c, arr, (uint32_t)i, JS_NewInt32(c, st.reader_key[i]));
+    return arr;
+}
+static JSValue js_display_set_reader_key(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t slot = 0, action = 0;
+    if (argc < 2 || JS_ToInt32(c, &slot, argv[0]) || JS_ToInt32(c, &action, argv[1])) return JS_EXCEPTION;
+    if (slot < 0 || slot >= TOS_READ_KEY_SLOTS) return JS_ThrowRangeError(c, "key slot is 0 to 2");
+    if (action < 0 || action > 7) return JS_ThrowRangeError(c, "key action is 0 to 7");
+    const tos_net_config_t cfg = {
+        .lock_idle = -1, .lock_mode = -1, .reader_key_slot = (int)slot, .reader_key_value = (int)action};
+    if (tos_net_configure(&cfg) != ESP_OK) return JS_NewBool(c, false);
+    // 保存成功就立即应用到已打开的阅读页。/ Apply to an open reader as soon as it is saved.
+    tos_net_status_t st;
+    tos_net_status(&st);
+    tos_ui_read_set_keys(st.reader_key);
+    return JS_NewBool(c, true);
 }
 
 // os.display.readerFullPages() 读自动全刷间隔（0 不强制、5/10/15/30 页）；os.display.setReaderFullPages(n) 改并存进
@@ -3091,7 +3124,10 @@ static JSValue js_display_set_reader_full_pages(JSContext* c, JSValueConst t, in
     else if (pages == 30) code = 5;
     else return JS_ThrowRangeError(c, "readerFullPages must be 0, 5, 10, 15 or 30");
     const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .reader_full_pages = code};
-    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+    if (tos_net_configure(&cfg) != ESP_OK) return JS_NewBool(c, false);
+    // 保存成功就立即应用到已打开的阅读页。/ Apply to an open reader as soon as it is saved.
+    tos_ui_read_set_full_pages((int)pages);
+    return JS_NewBool(c, true);
 }
 
 // os.display.readerPowerTurn() 读电源键翻页开关；os.display.setReaderPowerTurn(on) 改并存进 config.json，只有桌面能改。
@@ -3106,7 +3142,10 @@ static JSValue js_display_set_reader_power_turn(JSContext* c, JSValueConst t, in
     if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
     const bool on = argc > 0 && JS_ToBool(c, argv[0]);
     const tos_net_config_t cfg = {.lock_idle = -1, .lock_mode = -1, .reader_power_turn = on ? 2 : 1};
-    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+    if (tos_net_configure(&cfg) != ESP_OK) return JS_NewBool(c, false);
+    // 保存成功就立即应用到已打开的阅读页。/ Apply to an open reader as soon as it is saved.
+    tos_ui_read_set_power_turn(on);
+    return JS_NewBool(c, true);
 }
 
 // os.monitor.status() → {on, url, base, token}：远程监看现在开着没有、带密钥的地址、不带密钥的地址和密钥本身
@@ -4879,6 +4918,8 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(display, "setSmooth", js_display_set_smooth, 1);
     put_fn(display, "readerGestures", js_display_reader_gestures, 0);
     put_fn(display, "setReaderGesture", js_display_set_reader_gesture, 2);
+    put_fn(display, "readerKeys", js_display_reader_keys, 0);
+    put_fn(display, "setReaderKey", js_display_set_reader_key, 2);
     put_fn(display, "readerFullPages", js_display_reader_full_pages, 0);
     put_fn(display, "setReaderFullPages", js_display_set_reader_full_pages, 1);
     put_fn(display, "readerPowerTurn", js_display_reader_power_turn, 0);

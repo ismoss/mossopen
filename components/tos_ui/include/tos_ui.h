@@ -466,9 +466,17 @@ typedef enum {
 } tos_read_gesture_t;
 /// 手势槽位的顺序：左滑、右滑、上滑、下滑、长按。/ Gesture slots, in order: left, right, up, down, hold.
 #define TOS_READ_GESTURE_SLOTS 5
+/// 阅读三键的顺序：左键、中键、右键。/ Reader key slots, in order: left, middle, right.
+#define TOS_READ_KEY_SLOTS 3
 /// 把设置里的五个手势交给阅读页（越界的值当默认）。/ Hand the five gestures from Settings to the reading page
 /// (out-of-range values count as the default).
 void tos_ui_read_set_gestures(const int* slots);
+/// 阅读三键的自定义动作（0 默认、1–7 同手势动作）。/ Custom actions for the three reader keys (0 default,
+/// 1-7 as the gesture actions).
+void tos_ui_read_set_keys(const int* slots);
+/// 做一个阅读动作（1–7）；*handled 为假表示没做，*home 为真表示动作是返回主页。
+/// / Do one reader action (1-7); a false *handled means nothing was done and a true *home means "back home".
+tos_present_t tos_ui_read_action(int action, bool* handled, bool* home);
 /// 阅读设置：自动全刷间隔（0 不强制、5/10/15/30 页，默认 15）和电源键翻页开关（默认关）。
 /// / Reading settings: the auto full-refresh interval (0 off, 5/10/15/30 pages, default 15) and the power-key
 /// page-turn switch (off by default).

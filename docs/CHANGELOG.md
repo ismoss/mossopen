@@ -6,6 +6,11 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.52
+
+- 新增「按键控制」：设置 › 个性化功能 › 阅读设置 › 按键控制，阅读正文的左 / 中 / 右三键各可指定上一页 / 下一页 / 阅读工具栏 / 切换全屏 / 返回主页 / 手动全刷 / 不操作，默认档保持原来的手感（左返回 / 中主页 / 右下一页）。
+- 阅读设置（手势、自动全刷、电源键翻页、按键控制）改完立即生效，不用重开阅读页。
+
 ## 0.0.51
 
 - 新增「阅读设置」：设置 › 个性化功能 › 阅读设置，可调自动全刷间隔（不强制 / 每 5 / 10 / 15 / 30 页，默认 15 页）和电源键翻页（阅读正文时短按电源键翻下一页，长按仍打开电源菜单）。

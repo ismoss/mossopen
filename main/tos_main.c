@@ -415,6 +415,23 @@ static void to_launcher(const char* page) {
 // 屏下三键：左返回、中 Home（按住 0.5 秒整屏刷新）、右向下翻页（和点底部那条的下一页键一样，翻不了就什么都不做；
 // 阅读页里是下一页）。以前右键是“最近用过的应用”，系统不跑多任务，这一下只会误按。阅读页（看书、漫画、大图）返回
 // 先收起工具条，在正文就退出回到原来的应用。
+// 阅读正文里的三键自定义动作（设置 › 个性化功能 › 阅读设置 › 按键控制）：0 是内置行为，1–7 同阅读手势动作。
+// Custom reader key actions (Settings › Features › Reading settings › Key controls): 0 is the built-in behaviour and
+// 1-7 are the reading gesture actions.
+static bool reader_key_action(int key) {
+    if (!tos_ui_read_active()) return false;
+    tos_net_status_t st;
+    tos_net_status(&st);
+    const int action = st.reader_key[key];
+    if (action <= 0) return false;
+    // 「不操作」也吞掉这次按键，不落回内置行为。/ "Nothing" consumes the key too instead of falling back.
+    if (action == TOS_READ_GESTURE_NONE) return true;
+    bool handled = false, home = false;
+    present(tos_ui_read_action(action, &handled, &home));
+    if (home) to_launcher(NULL);
+    return handled || home;
+}
+
 // The keys below the panel: left is Back, middle is Home (hold 0.5 s for a full refresh), right turns to the next page
 // (as the bar's next-page key does, nothing when it cannot; the next page in the reader). The right key used to open
 // the recent apps, but the system runs no multitasking and it was mostly pressed by mistake. On the reading page
@@ -433,6 +450,7 @@ static void on_key(int k) {
         return;
     }
     if (k == TOS_KEY_BACK) {
+        if (reader_key_action(0)) return;
         if (tos_ui_read_active()) {
             bool done = false;
             present(tos_ui_read_back(&done));
@@ -449,7 +467,7 @@ static void on_key(int k) {
             pump(-1);
         }
     } else if (k == TOS_KEY_RECENT) {
-        present(tos_ui_turn(1));
+        if (!reader_key_action(2)) present(tos_ui_turn(1));
     }
 }
 
@@ -1196,6 +1214,7 @@ static void ui_run(void) {
         // 设置里的自动全刷间隔和电源键翻页。/ The auto full-refresh interval and power-key page turn from settings.
         tos_ui_read_set_full_pages(ns.reader_full_pages);
         tos_ui_read_set_power_turn(ns.reader_power_turn);
+        tos_ui_read_set_keys(ns.reader_key);
         tos_js_set_info(esp_app_get_description()->version, ttf_font_display_name());
     }
     {
@@ -1413,7 +1432,7 @@ static void ui_run(void) {
                 }
             } else if (down) {
                 down = false;
-                if (on_key_strip && key_down == TOS_KEY_HOME && !key_held) to_launcher(NULL);
+                if (on_key_strip && key_down == TOS_KEY_HOME && !key_held && !reader_key_action(1)) to_launcher(NULL);
                 if (!on_key_strip) {
                     const int dx = lx - x0, dy = ly - y0;
                     tos_present_t out;

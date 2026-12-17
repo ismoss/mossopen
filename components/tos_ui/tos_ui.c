@@ -3489,15 +3489,12 @@ static void read_remember_final(void) {
 void tos_ui_read_comic(bool rtl, bool has_prev, bool has_next) { tread_set_comic(rtl, has_prev, has_next); }
 
 void tos_ui_read_set_gestures(const int* slots) { tread_set_gestures(slots); }
+void tos_ui_read_set_keys(const int* slots) { tread_set_keys(slots); }
 void tos_ui_read_set_full_pages(int pages) { tread_set_full_pages(pages); }
 void tos_ui_read_set_power_turn(bool on) { tread_set_power_turn(on); }
 bool tos_ui_read_power_turn(void) { return tread_power_turn(); }
 
-tos_present_t tos_ui_read_gesture(int slot, bool* handled, bool* home) {
-    if (handled) *handled = false;
-    if (home) *home = false;
-    if (!tread_active()) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
-    const tread_result_t r = tread_gesture(slot);
+static tos_present_t read_action_result(tread_result_t r, bool* handled, bool* home) {
     if (r == TREAD_NONE) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
     if (handled) *handled = true;
     if (r == TREAD_EXIT) {
@@ -3510,6 +3507,22 @@ tos_present_t tos_ui_read_gesture(int slot, bool* handled, bool* home) {
         return full(TOS_REFRESH_GL16);
     }
     return full(r == TREAD_SETTLE ? TOS_REFRESH_GC16 : TOS_REFRESH_GL16);
+}
+
+tos_present_t tos_ui_read_gesture(int slot, bool* handled, bool* home) {
+    if (handled) *handled = false;
+    if (home) *home = false;
+    if (!tread_active()) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    const tread_result_t r = tread_gesture(slot);
+    return read_action_result(r, handled, home);
+}
+
+tos_present_t tos_ui_read_action(int action, bool* handled, bool* home) {
+    if (handled) *handled = false;
+    if (home) *home = false;
+    if (!tread_active()) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    const tread_result_t r = tread_do(action);
+    return read_action_result(r, handled, home);
 }
 
 tos_present_t tos_ui_read_open(const char* path, int chapter, int offset, int px, const char* save_dir) {
