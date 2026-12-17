@@ -78,6 +78,7 @@ static int s_desktop_fade = 1;
 static char s_font[160];
 static int s_lock_idle = 2, s_lock_mode, s_text_depth, s_text_size = 1;
 static int s_lock_style = 1;
+static int s_shelf_style = 2;
 static int s_main_refresh;   // 主页刷新模式：0 普通、1 快刷、2 水波纹 / Main refresh mode: 0 normal, 1 fast, 2 ripple
 static bool s_pickup;
 static int s_wake_presses = 1;
@@ -201,6 +202,7 @@ void tos_net_reload(void) {
     int desktop_fade = 1;
     int lock_idle = 2, lock_mode = 0, text_depth = 1, tz = 0, text_size = 1;
     int lock_style = 1;
+    int shelf_style = 2;
     int main_refresh = 0;
     int wake_presses = 1;
     bool home_full = false;
@@ -274,6 +276,8 @@ void tos_net_reload(void) {
         if (lm) lock_mode = atoi(lm) >= 0 && atoi(lm) <= 2 ? atoi(lm) : 0;
         const char* lst = tos_json_find(cfg, "lock_style");
         if (lst) { const int v = atoi(lst); if (v >= 0 && v <= 5) lock_style = v; }
+        const char* sst = tos_json_find(cfg, "shelf_style");
+        if (sst) { const int v = atoi(sst); if (v >= 1 && v <= 6) shelf_style = (v == 3 || v == 4) ? 2 : v; }
         const char* mrm = tos_json_find(cfg, "main_refresh");
         if (mrm) { const int v = atoi(mrm); if (v >= 0 && v <= 2) main_refresh = v; }
         // 系统语言（没写就是中文）。/ The system language (Chinese when absent).
@@ -316,6 +320,7 @@ void tos_net_reload(void) {
     s_lock_idle = lock_idle < 0 ? 0 : lock_idle;
     s_lock_mode = lock_mode;
     s_lock_style = lock_style;
+    s_shelf_style = shelf_style;
     s_main_refresh = main_refresh;
     s_text_depth = text_depth;
     s_text_size = text_size;
@@ -375,7 +380,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     char signature[64] = "";
     char device_name[64] = "", avatar[200] = "";
     char dns_main[16] = "", dns_backup[16] = "";
-    int lock_idle = -1, lock_mode = -1, lock_style = -1, text_depth = -1, pickup = -1, wake_presses = -1, home_full = -1, staged_shutdown = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, book_images = -1, wifi_always = -1;
+    int lock_idle = -1, lock_mode = -1, lock_style = -1, shelf_style = -1, text_depth = -1, pickup = -1, wake_presses = -1, home_full = -1, staged_shutdown = -1, time_auto = -1, tz = -1, tarot = -1, sound = -1, touch_sound = -1, volume = 0, bluetooth = -1, smooth = -1, book_images = -1, wifi_always = -1;
     int main_refresh = -1;
     // 阅读手势：-1 表示卡上还没有这一项（写回时照默认补上），0–7 是现在的值。
     // Reader gestures: -1 means the card has no such entry yet (written back as the default), 0-7 is the value now.
@@ -443,6 +448,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (lm) lock_mode = atoi(lm);
         const char* lst = tos_json_find(cfg, "lock_style");
         if (lst) lock_style = atoi(lst);
+        const char* sst = tos_json_find(cfg, "shelf_style");
+        if (sst) { const int v = atoi(sst); if (v >= 1 && v <= 6) shelf_style = (v == 3 || v == 4) ? 2 : v; }
         const char* mrm = tos_json_find(cfg, "main_refresh");
         if (mrm) main_refresh = atoi(mrm);
         const char* sc = tos_json_find(cfg, "scale");
@@ -476,6 +483,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     if (c->lock_idle >= 0) lock_idle = c->lock_idle;
     if (c->lock_mode >= 0) lock_mode = c->lock_mode;
     if (c->lock_style >= 0) lock_style = c->lock_style;
+    if (c->shelf_style >= 0) shelf_style = (c->shelf_style == 3 || c->shelf_style == 4) ? 2 : c->shelf_style;
     if (c->main_refresh > 0 && c->main_refresh <= 3) main_refresh = c->main_refresh - 1;
     if (c->text_depth > 0) text_depth = c->text_depth - 1;
     if (c->text_size > 0 && c->text_size <= 4) text_size = c->text_size - 1;
@@ -535,6 +543,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (lock_idle >= 0) fprintf(f, ",\n  \"lock_idle\": %d", lock_idle);
         if (lock_mode >= 0) fprintf(f, ",\n  \"lock_mode\": %d", lock_mode);
         if (lock_style >= 0) fprintf(f, ",\n  \"lock_style\": %d", lock_style);
+        if (shelf_style >= 0) fprintf(f, ",\n  \"shelf_style\": %d", shelf_style);
         if (main_refresh >= 0) fprintf(f, ",\n  \"main_refresh\": %d", main_refresh);
         if (text_depth >= 0) fprintf(f, ",\n  \"text_depth\": %d", text_depth);
         if (text_size >= 0) fprintf(f, ",\n  \"text_size\": %d", text_size);
@@ -665,6 +674,7 @@ void tos_net_status(tos_net_status_t* out) {
     out->lock_idle = s_lock_idle;
     out->lock_mode = s_lock_mode;
     out->lock_style = s_lock_style;
+    out->shelf_style = s_shelf_style;
     out->main_refresh = s_main_refresh;
     out->pickup_wake = s_pickup;
     out->wake_presses = s_wake_presses;

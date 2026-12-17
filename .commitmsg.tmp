@@ -1,0 +1,12 @@
+mossopen 0.0.50：书架样式
+
+设置 › 个性化功能 › 书架样式可选深色书轨 / 亚克力书架 / 列表书架 / 液态玻璃，照 mossread 的四档
+（3、4 已并入 2）；列表书架按作者与进度排一列，其余三档仍是封面九宫格。固件侧在 tos_ui 的网格里加
+装饰盒与列表行绘制，tos_net 存 shelf_style，JS 暴露 os.display.shelfStyle()/setShelfStyle()，
+library.books 传样式、灰字格式与进度文字。
+
+Shelf style: Settings › Personalisation › Shelf style offers dark rails, acrylic shelf, list shelf and
+liquid glass, matching mossread's four entries (3 and 4 fold into 2). The list shelf lays out authors and
+progress in one column while the other three keep the cover grid. tos_ui adds furniture boxes and list-row
+drawing to grids, tos_net stores shelf_style, JS exposes os.display.shelfStyle()/setShelfStyle(), and
+library.books passes the style, gray format line and progress label.

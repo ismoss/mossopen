@@ -201,7 +201,8 @@ static int content_w(void) { return s_w - 2 * MARGIN; }
 /* ---- 格子 / Boxes ---- */
 
 typedef enum {
-    BX_HEADER, BX_BLOCK, BX_SWITCH, BX_TAB, BX_CELL, BX_PAGER, BX_DIALOG, BX_APP, BX_DOCK, BX_CANVAS, BX_FRAME, BX_FBUSY
+    BX_HEADER, BX_BLOCK, BX_SWITCH, BX_TAB, BX_CELL, BX_PAGER, BX_DIALOG, BX_APP, BX_DOCK, BX_CANVAS, BX_FRAME, BX_FBUSY,
+    BX_SHELF
 } box_role_t;
 
 typedef struct {
@@ -544,6 +545,32 @@ static void stroke_round(EpdRect r, int rad, int t, uint8_t c, uint8_t inside) {
     fill_round((EpdRect){r.x + t, r.y + t, r.width - 2 * t, r.height - 2 * t}, rad > t ? rad - t : 0, inside);
 }
 
+// 圆角矩形只画一圈 t 像素的框，不盖住里面。/ A rounded-rectangle ring t pixels thick that does not cover the inside.
+static void ring_round(EpdRect r, int rad, int t, uint8_t c) {
+    if (r.width <= 0 || r.height <= 0 || t <= 0) return;
+    if (rad * 2 > r.height) rad = r.height / 2;
+    if (rad * 2 > r.width) rad = r.width / 2;
+    if (t * 2 > r.height) t = r.height / 2;
+    if (t * 2 > r.width) t = r.width / 2;
+    const int ih = r.height - 2 * t, irad = rad > t ? rad - t : 0;
+    for (int dy = 0; dy < r.height; dy++) {
+        const int in = corner_inset(dy, r.height, rad);
+        const int x0 = r.x + in, x1 = r.x + r.width - in;
+        if (dy < t || dy >= r.height - t) {
+            fill((EpdRect){x0, r.y + dy, x1 - x0, 1}, c);
+            continue;
+        }
+        const int iin = corner_inset(dy - t, ih, irad);
+        const int ix0 = r.x + t + iin, ix1 = r.x + r.width - t - iin;
+        if (ix0 > x0) fill((EpdRect){x0, r.y + dy, ix0 - x0, 1}, c);
+        if (x1 > ix1) fill((EpdRect){ix1, r.y + dy, x1 - ix1, 1}, c);
+    }
+}
+
+static uint8_t px_get(int x, int y);
+static void px_set(int x, int y, uint8_t v);
+static void draw_acrylic_guard(EpdRect r);
+
 static void hline(int x, int y, int w, uint8_t c) { fill((EpdRect){x, y, w, HAIRLINE}, c); }
 
 // 粗线段：沿线按步铺 t×t 的方块。/ A thick segment: t-by-t squares stepped along the line.
@@ -742,7 +769,52 @@ static void grid_page(cursor_t* c, int base, int text, int gap, int rows_left, i
     *row_gap = gap;
 }
 
+// 列表书架：一页四行白卡片，封面在左、书名与作者在右、底部进度条，照 mossread 的样式 5。
+// List shelf: four white cards a page, cover on the left, title and author on the right, a progress bar at the
+// bottom, after mossread's style 5.
+static void layout_shelf_list(cursor_t* c, const tos_node_t* n) {
+    const int row_h = S(197);
+    const tos_node_t* k = n->child;
+    while (k) {
+        if (c->y + row_h > body_bottom() && c->y > body_top()) {
+            c->page++;
+            c->y = body_top();
+        }
+        const int top = c->y;
+        int fit_rows = (body_bottom() - top) / row_h;
+        if (fit_rows < 1) fit_rows = 1;
+        if (fit_rows > 4) fit_rows = 4;
+        int rows = 0;
+        for (const tos_node_t* p = k; p && rows < fit_rows; p = p->next) rows++;
+        // 白卡片底先放、格子后放：画的顺序就是先底后内容。/ The white card goes first and the cells after, so the card
+        // is painted before its contents.
+        place(c, n, BX_SHELF, (EpdRect){MARGIN, top, content_w(), rows * row_h});
+        for (int i = 0; i < rows && k; i++, k = k->next) {
+            box_t* b = place(c, k, BX_CELL, (EpdRect){MARGIN, top + i * row_h, content_w(), row_h});
+            if (b) b->grp_last = (i == rows - 1);
+        }
+        c->y = top + rows * row_h + S(20);
+    }
+}
+
+// 网格书架的装饰：1 深色书轨在封面底下，2 亚克力隔板压在封面下缘；6 液态玻璃在格子里自己画。
+// Grid shelf furniture: style 1 puts a dark rail under the cover, style 2 an acrylic guard over the cover's lower
+// edge; style 6 draws its glass inside the cell itself.
+static void shelf_furniture(cursor_t* c, const tos_node_t* n, int row_y, int img_h) {
+    if (n->num == 1) {
+        place(c, n, BX_SHELF, (EpdRect){MARGIN, row_y + img_h, content_w(), S(14)});
+    } else if (n->num == 2) {
+        place(c, n, BX_SHELF, (EpdRect){S(20), row_y + img_h - S(78), s_w - S(40), S(90)});
+    }
+}
+
 static void layout_grid(cursor_t* c, const tos_node_t* n) {
+    // 列表书架：一格一本书，改成一页四行白卡片，封面在左、书名与进度在右。
+    // List shelf: one book per row instead of a grid — four white cards a page, cover left, title and progress right.
+    if (n->num == 5) {
+        layout_shelf_list(c, n);
+        return;
+    }
     const int cols = 3, gap = S(20), text = grid_text_h();
     const int w = (content_w() - gap * (cols - 1)) / cols;
     const int base = grid_img_h(w, gap);
@@ -759,10 +831,14 @@ static void layout_grid(cursor_t* c, const tos_node_t* n) {
         place(c, k, BX_CELL, (EpdRect){MARGIN + col * (w + gap), c->y, w, img_h + text});
         if (++col == cols) {
             col = 0;
+            shelf_furniture(c, n, c->y, img_h);
             c->y += img_h + text + (page_rows > 0 ? row_gap : gap);
         }
     }
-    if (col) c->y += img_h + text + gap;
+    if (col) {
+        shelf_furniture(c, n, c->y, img_h);
+        c->y += img_h + text + gap;
+    }
 }
 
 // 桌面图标网格：一行 4 个，图标在上、名字在下，排不下翻到下一页。/ Launcher icon grid: four per row, icon above
@@ -1809,6 +1885,94 @@ static void draw_post(const box_t* b) {    const tos_node_t* n = b->node;
     hline(r.x, r.y + r.height + post_gap() / 2, r.width, INK_LINE);
 }
 
+// 列表书架的一行（照 mossread 的样式 5）：左边封面，右边书名最多两行、灰字作者或格式、底部进度文字和进度条，行间
+// 一条细分隔线。/ One list-shelf row (mossread style 5): cover on the left; title up to two lines, a gray author or
+// format line, progress text and bar on the right; a thin divider between rows.
+static void draw_list_row(const box_t* b) {
+    const tos_node_t* n = b->node;
+    const EpdRect r = b->r;
+    char buf[256], out[256];
+    const EpdRect cover = {r.x + S(35), r.y + S(20), S(120), S(156)};
+    fill_round(cover, S(6), INK_LIGHT);
+    if (!n->value || !ticon_thumb(cover, n->value)) {
+        const int px = S(26);
+        text_vc(cover.x + cover.width / 2, cover.y + cover.height / 2, px,
+                fit(n->text, px, cover.width - S(16), buf, sizeof(buf)), EPD_DRAW_ALIGN_CENTER, INK_BLACK, INK_LIGHT,
+                false);
+    }
+    ring_round(cover, 0, 1, INK_BLACK);
+
+    const int tx = r.x + S(208);
+    const int tw = r.x + r.width - S(24) - tx;
+    const int tpx = S(27);
+    int lines = 0;
+    if (n->text && n->text[0] && tw > S(40)) {
+        lines_t L = wrap(n, n->text, tpx, tw);
+        const int show = L.n > 2 ? 2 : L.n;
+        for (int i = 0; i < show; i++) {
+            int len = L.ends[i] - L.starts[i];
+            if (len < 0) len = 0;
+            if (len >= (int)sizeof(buf) - 4) len = (int)sizeof(buf) - 4;
+            memcpy(buf, n->text + L.starts[i], len);
+            buf[len] = 0;
+            if (i == show - 1 && L.n > show) memcpy(buf + len, "…", 4);
+            text_vc(tx, r.y + S(42) + i * S(35), tpx, fit(buf, tpx, tw, out, sizeof(out)), EPD_DRAW_ALIGN_LEFT,
+                    INK_BLACK, INK_WHITE, false);
+        }
+        lines = show;
+        heap_caps_free(L.starts);
+        heap_caps_free(L.ends);
+    }
+    if (n->meta && n->meta[0]) {
+        const int apx = S(21);
+        text_vc(tx, r.y + (lines > 1 ? S(106) : S(83)), apx, fit(n->meta, apx, tw, out, sizeof(out)),
+                EPD_DRAW_ALIGN_LEFT, 0x60, INK_WHITE, false);
+    }
+    // 进度：文字照传进来的，进度条按文字里的百分比画；没写百分比就是 0。/ Progress: the label is whatever was passed
+    // in and the bar follows the percentage found in it; no number means 0.
+    int pct = 0;
+    if (n->sub) {
+        const char* p = n->sub;
+        while (*p && (*p < '0' || *p > '9')) p++;
+        if (*p) {
+            pct = atoi(p);
+            if (pct > 100) pct = 100;
+        }
+    }
+    if (n->sub && n->sub[0]) {
+        const int ppx = S(19);
+        text_vc(tx, r.y + S(143), ppx, fit(n->sub, ppx, tw, out, sizeof(out)), EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE,
+                false);
+    }
+    const EpdRect bar = {tx, r.y + S(163), tw, S(11)};
+    fill_round(bar, S(5), 0xd0);
+    if (pct > 0) {
+        int pw = bar.width * pct / 100;
+        if (pw < 1) pw = 1;
+        fill_round((EpdRect){bar.x, bar.y, pw, bar.height}, S(5), 0x40);
+    }
+    ring_round(bar, S(5), S(2), 0x50);
+    if (!b->grp_last) fill((EpdRect){r.x + S(14), r.y + S(196), r.width - S(28), 2}, 0x60);
+}
+
+// 书架装饰盒：5 是列表书架的白卡片底，1 是封面下的深色书轨，2 是压在封面下缘的亚克力隔板。
+// Shelf furniture boxes: 5 is the list shelf's white card, 1 the dark rail under a cover, 2 the acrylic guard over
+// the cover's lower edge.
+static void draw_shelf_role(const box_t* b) {
+    const tos_node_t* n = b->node;
+    const EpdRect r = b->r;
+    if (n->num == 5) {
+        fill_round(r, S(20), INK_WHITE);
+        ring_round(r, S(20), S(2), 0x50);
+    } else if (n->num == 1) {
+        fill((EpdRect){r.x, r.y, r.width, S(12)}, 0x30);
+        hline(r.x, r.y, r.width, 0x58);
+        hline(r.x, r.y + S(11), r.width, 0x10);
+    } else if (n->num == 2) {
+        draw_acrylic_guard(r);
+    }
+}
+
 static void draw_box(const frame_t* f, const box_t* b) {
     const tos_node_t* n = b->node;
     const EpdRect r = b->r;
@@ -1838,6 +2002,7 @@ static void draw_box(const frame_t* f, const box_t* b) {
         return;
     }
     switch (b->role) {
+    case BX_SHELF: draw_shelf_role(b); return;
     case BX_TAB: {
         const bool on = b->index >= 0 && n->num == b->index;
         const char* label = b->index == CHIP_MORE ? T("更多 ›") : b->index >= 0 && b->index < n->item_n ? n->items[b->index] : "";
@@ -1968,8 +2133,22 @@ static void draw_box(const frame_t* f, const box_t* b) {
         return;
     }
     case BX_CELL: {
+        // 列表书架（样式 5）和封面网格是两种格子。/ List shelf (style 5) and cover grid are two kinds of cell.
+        if (n->num == 5) {
+            draw_list_row(b);
+            return;
+        }
         const int img_h = r.height - grid_text_h();
         const EpdRect img = {r.x, r.y, r.width, img_h};
+        if (n->num == 6) {
+            // 液态玻璃：封面下垫一块圆角玻璃底板（柔和阴影、高光、细描边）。/ Liquid glass: a rounded glass tile behind the
+            // cover (soft shadow, highlight, thin outline).
+            const EpdRect g = {img.x - S(7), img.y - S(7), img.width + S(14), img.height + S(14)};
+            fill_round((EpdRect){g.x + S(3), g.y + S(5), g.width, g.height}, S(16), 0xd8);
+            fill_round(g, S(16), 0xef);
+            ring_round(g, S(16), S(2), 0x50);
+            fill((EpdRect){g.x + S(12), g.y + S(3), g.width - S(24), S(2)}, 0xfb);
+        }
         fill_round(img, S(14), INK_LIGHT);
         if (!n->value || !ticon_thumb(img, n->value)) {
             // 没有封面：画一个文字封面（细框、书名折几行居中，照 Treader）。/ No cover: a text cover (a thin frame and
@@ -2386,6 +2565,63 @@ static void px_set(int x, int y, uint8_t v) {
     bool hi;
     uint8_t* b = fb_nibble(x, y, &hi);
     *b = hi ? (uint8_t)((*b & 0x0F) | (v << 4)) : (uint8_t)((*b & 0xF0) | v);
+}
+
+static uint8_t px_get(int x, int y) {
+    if (x < 0 || y < 0 || x >= s_w || y >= s_h) return 15;
+    bool hi;
+    uint8_t* b = fb_nibble(x, y, &hi);
+    return hi ? (uint8_t)(*b >> 4) : (uint8_t)(*b & 0x0F);
+}
+
+// 亚克力隔板：把底下封面糊化后叠一层浅色（照 mossread 的 draw_frosted）：逐点取 3×3 邻域（步长 6）加权平均，
+// 再按强度往浅色里收；圆角外不画，上下两条高光/阴影细线，底边两个小圆点加短横。取不到内存就退化成稀疏点阵。
+// Acrylic guard: blurs what is under it and lays a light tint over it (after mossread's draw_frosted): a weighted
+// average of a 3x3 neighbourhood (step 6) pulled toward a light tone; rounded corners skipped, hairline highlight
+// and shadow top and bottom, two small dots with short dashes along the bottom. Falls back to a sparse dot pattern
+// without memory.
+static void draw_acrylic_guard(EpdRect r) {
+    if (r.width < 16 || r.height < 16) return;
+    const int w = r.width, h = r.height, rad = S(9), delta = S(6), tint = 10, strength = 38;
+    uint8_t* src = heap_caps_malloc((size_t)w * (size_t)h, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!src) {
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (((x + y) & 3) == 0) px_set(r.x + x, r.y + y, 0x0B);
+        return;
+    }
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            src[(size_t)y * w + x] = px_get(r.x + x, r.y + y);
+    for (int y = 0; y < h; y++) {
+        const int inset = y < rad ? rad - y : y >= h - rad ? y - (h - rad - 1) : 0;
+        for (int x = 0; x < w; x++) {
+            if (x < inset || x >= w - inset) continue;
+            int sum = src[(size_t)y * w + x] * 4;
+            for (int oy = -delta; oy <= delta; oy += delta) {
+                int yy = y + oy;
+                if (yy < 0) yy = 0; else if (yy >= h) yy = h - 1;
+                for (int ox = -delta; ox <= delta; ox += delta) {
+                    int xx = x + ox;
+                    if (xx < 0) xx = 0; else if (xx >= w) xx = w - 1;
+                    sum += src[(size_t)yy * w + xx];
+                }
+            }
+            const int blur = sum / 13;
+            const int gray = (blur * (100 - strength) + tint * strength + 50) / 100;
+            px_set(r.x + x, r.y + y, (uint8_t)gray);
+        }
+    }
+    heap_caps_free(src);
+    fill((EpdRect){r.x + S(8), r.y + 1, w - S(16), 1}, 0xe0);
+    fill((EpdRect){r.x + S(8), r.y + h - 2, w - S(16), 1}, 0x60);
+    fill((EpdRect){r.x, r.y + S(6), 1, h - S(12)}, 0xa0);
+    fill((EpdRect){r.x + w - 1, r.y + S(6), 1, h - S(12)}, 0xa0);
+    const int cy = r.y + h - S(18);
+    for (int cx = r.x + S(16); cx <= r.x + w - S(17); cx += w - S(32)) {
+        epd_draw_circle(cx, cy, S(5), 0x70, s_fb);
+        epd_draw_line(cx - S(2), cy, cx + S(2), cy, 0x60, s_fb);
+    }
 }
 
 static void draw_frame(frame_t* f) {
