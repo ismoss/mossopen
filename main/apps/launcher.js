@@ -1845,7 +1845,7 @@ function updatePage() {
   const info = os.info();
   const st = ota || os.firmware.status();
   if (tf === null) tfRefresh();
-  // 三块卡照 mossread：当前版本 / 联网更新 / 卡上升级。分组行（group）连成整块圆角卡。
+  // 照 mossread 分段：当前版本 / 联网 OTA / TF 卡升级 / 手动刷机。分组行（group）连成整块圆角卡。
   // Three cards as in mossread: the running version, online updates, and the card upgrade. Group rows join into one
   // rounded card.
   const body = [
@@ -1857,8 +1857,8 @@ function updatePage() {
     body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "text", text: t("正在读更新清单…") });
   } else if (st.state === "available") {
-    // 查到了新版本：先把版本和更新内容摆出来，点「立即更新」才下载。/ Found one: show the version and its notes
-    // first; the download starts on 「立即更新」.
+    // 查到了新版本：先把版本和更新内容摆出来，点「开始更新」才下载。/ Found one: show the version and its notes
+    // first; the download starts on 「开始更新」.
     body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "row", group: true, text: t("最新版本"), value: st.version || "" });
     body.push({ type: "section", text: t("本次更新") });
@@ -1904,8 +1904,8 @@ function updatePage() {
     body.push({ type: "button", text: t("检查更新"), primary: true, onTap: otaCheck });
     body.push({ type: "text", text: t("连上 Wi-Fi 后先比版本。查到新的会先摆出更新内容，你点了才下到备用区，校验通过再切过去；不用连电脑。") });
   }
-  // 卡上升级：升级包放在 TF 卡根目录，点「检查」看包、点「安装」才写备用槽。
-  // Card upgrade: the package sits in the card root; 「检查」 reads it and 「安装」 writes the spare slot.
+  // TF 卡升级：升级包放在 TF 卡根目录，点「检查」看包、点「安装」才写备用槽。
+  // TF card upgrade: the package sits in the card root; 「检查」 reads it and 「安装」 writes the spare slot.
   body.push({ type: "section", text: t("TF 卡升级") });
   if (tf && tf.ok) {
     body.push({ type: "row", group: true, text: t("卡上的升级包"), value: tf.version || "", sub: t("{size} MB · {path}", { size: megabytes(tf.size), path: tf.path || "" }) });
