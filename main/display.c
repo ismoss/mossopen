@@ -129,7 +129,12 @@ static enum EpdDrawError hl_update(
         area = NULL;
         ESP_LOGI(TAG, "VCOM changed: full GC16");
     }
-    if (waveform != tos_board_follow_waveform()) {
+    // 只有整屏刷才计数：局部滚动、局部进度这类差分刷本来就不会累积整屏灰底，让它们攒数只会
+    // 在滚动途中突然整屏 GC16 黑一下。跟随 DU 只有 DU 一张表，同样不计数也不升级。
+    // Only whole-screen updates count: partial updates such as scrolling and progress never build a screen-wide gray
+    // floor, so letting them count only makes a scroll suddenly go full-screen GC16. FOLLOW DU has only a DU table and
+    // neither counts nor promotes.
+    if (waveform != tos_board_follow_waveform() && area == NULL) {
         if ((mode & 0xF) == MODE_GC16) {
             s_soft_refreshes = 0;
         } else if (APP_GC16_EVERY > 0 && ++s_soft_refreshes >= APP_GC16_EVERY) {

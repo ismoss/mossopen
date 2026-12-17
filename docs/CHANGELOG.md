@@ -6,6 +6,11 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.53
+
+- 修复设置页、书架滚动时残影越积越重：局部滚动不再被算作整屏刷新去攒数，滚动多少格都不会再突然整屏黑一下；整页翻页的波形也按 mossread 柔和化，灰底更淡。
+- 状态栏不再显示 Wi-Fi 名字，只留信号图标：家里和公司的网络名不会一直留在屏幕上。
+
 ## 0.0.52
 
 - 新增「按键控制」：设置 › 个性化功能 › 阅读设置 › 按键控制，阅读正文的左 / 中 / 右三键各可指定上一页 / 下一页 / 阅读工具栏 / 切换全屏 / 返回主页 / 手动全刷 / 不操作，默认档保持原来的手感（左返回 / 中主页 / 右下一页）。

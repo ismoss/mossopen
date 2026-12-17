@@ -298,7 +298,8 @@ typedef struct {
     int battery;        ///< 0..100，-1 没有 / 0..100, -1 for none
     bool charging;
     char clock[8];      ///< "HH:MM"，没对时就空 / "HH:MM", empty until the time is set
-    char net[24];       ///< 联网时写网络名，空表示没连 / Network name while online, empty when offline
+    char net[24];       ///< 旧字段，状态栏不再画网络名；保留是为了不让应用侧改字段布局 / Legacy field: the bar no longer
+                        ///< draws the network name; kept so app-side struct layouts stay put
     char signature[64]; ///< 状态栏中间显示的文字，空是不显示 / Centred status-bar text, empty for none
     bool wifi_always;   ///< Wi-Fi 常开：关着不画信号条 / Wi-Fi always on: no signal bars when off
     int wifi_rssi;      ///< 信号 dBm，-127 没连 / RSSI, -127 when offline

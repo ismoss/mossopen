@@ -59,6 +59,7 @@
 #include "output_lcd/lcd_driver.h"
 #include "sc7a20h.h"
 #include "sdmmc_cmd.h"
+#include "tos_board_waveform_smooth.h"
 #include "tps65185.h"
 
 static const char* TAG = "metalio";
@@ -707,9 +708,33 @@ const EpdWaveform* tos_board_waveform(void) { return &E0470_WAVEFORM; }
 
 const EpdWaveform* tos_board_follow_waveform(void) { return &E0470_FOLLOW_WAVEFORM; }
 const EpdWaveform* tos_board_gray8_waveform(void) { return &E0470_GRAY8_WAVEFORM; }
-// 设置滚动只撤掉末尾四相补白（照 mossread）：原波形没有可用的 37 相 GL16 表就退回默认。/ Settings scrolling drops
-// only the four trailing whitening phases (as in mossread); falls back to the default without a usable 37-phase GL16
-// table.
+// 整页柔和表：中灰到中灰的两对反向脉冲交错开（照 mossread 的 display_main_normal_waveform）。主页翻页和设置滚动
+// 都从它派生，没有可用的 37 相 GL16 表就退回默认。/ The whole-page soft table: two opposite pulse pairs of each
+// mid-gray transition are interleaved (as mossread's display_main_normal_waveform does). Launcher page turns and
+// settings scrolling both derive from it; falls back to the default without a usable 37-phase GL16 table.
+const EpdWaveform* tos_board_normal_waveform(void) {
+    static EpdWaveformPhases phases;
+    static const EpdWaveformPhases* ranges[] = {&phases};
+    static EpdWaveformMode mode = {MODE_GL16, 1, ranges};
+    static const EpdWaveformMode* modes[] = {&mode};
+    static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
+    if (phases.luts) return &waveform;
+    const EpdWaveform* base = tos_board_water_waveform();
+    const EpdWaveformPhases* original = e0470_waveform_phases(base, MODE_GL16);
+    if (!original || !original->luts || original->phases != E0470_GL16_FRAMES || original->phase_times) return base;
+    uint8_t* data = heap_caps_malloc(E0470_GL16_FRAMES * 16 * 4, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!data) return base;
+    memcpy(data, original->luts, E0470_GL16_FRAMES * 16 * 4);
+    for (int to = 1; to < 15; ++to)
+        for (int from = 0; from < 16; ++from)
+            if (to != from) tos_board_soften_gray_pair(data, original, to, from);
+    phases = (EpdWaveformPhases){E0470_GL16_FRAMES, data, NULL};
+    waveform.temp_intervals = base->temp_intervals;
+    return &waveform;
+}
+// 设置滚动在整页柔和表上再撤掉末尾四相补白（照 mossread）：滚多少格都不累积灰底。/ Settings scrolling additionally
+// drops the four trailing whitening phases from the soft table (as in mossread), so any number of notches never builds a
+// gray floor.
 const EpdWaveform* tos_board_settings_scroll_waveform(void) {
     static EpdWaveformPhases phases;
     static const EpdWaveformPhases* ranges[] = {&phases};
@@ -717,7 +742,7 @@ const EpdWaveform* tos_board_settings_scroll_waveform(void) {
     static const EpdWaveformMode* modes[] = {&mode};
     static EpdWaveform waveform = {.num_modes = 1, .num_temp_ranges = 1, .mode_data = modes};
     if (phases.luts) return &waveform;
-    const EpdWaveform* base = tos_board_waveform();
+    const EpdWaveform* base = tos_board_normal_waveform();
     const EpdWaveformPhases* original = e0470_waveform_phases(base, MODE_GL16);
     if (!original || !original->luts || original->phases != E0470_GL16_FRAMES || original->phase_times) return base;
     uint8_t* data = heap_caps_malloc(E0470_GL16_FRAMES * 16 * 4, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);

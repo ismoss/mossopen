@@ -2502,7 +2502,8 @@ static void draw_status(void) {
         ticon_glyph(cx, cy, gw, "wifi", s_status.wifi_rssi > -127 ? INK_BLACK : INK_LINE);
         right = cx - gw / 2 - S(8);
     }
-    if (s_status.net[0]) text_vc(right, cy, px, s_status.net, EPD_DRAW_ALIGN_RIGHT, INK_BLACK, INK_WHITE, true);
+    // 状态栏不写 Wi-Fi 名字：家里和工作环境的网络名会一直露在屏幕上，图标够表达「连着」。/ The bar carries no Wi-Fi
+    // name: home and work SSIDs would stay visible on screen; the glyph already says "connected".
     // 状态栏签名：设了才画，固定在中间。/ Status-bar signature: drawn only when set, centred.
     if (s_status.signature[0])
         text_vc(nav_w / 2, cy, S(26), s_status.signature, EPD_DRAW_ALIGN_CENTER, INK_BLACK, INK_WHITE, true);

@@ -55,10 +55,16 @@ const EpdWaveform* tos_board_follow_waveform(void);
 /// steps (GL16 with fewer phases), for launcher page turns; NULL when the board has none.
 const EpdWaveform* tos_board_gray8_waveform(void);
 
-/// 设置列表滚动用的 GL16 波形：只在末尾四相补白；原波形没有完整的 GL16 表就退回默认。/ The GL16 waveform for
-/// settings-list scrolling: it only drops the four trailing whitening phases; falls back to the default when the
-/// original waveform has no full GL16 table.
+/// 设置列表滚动用的 GL16 波形：在整页柔和表上撤掉末尾四相补白；原波形没有完整的 GL16 表就退回默认。/ The GL16
+/// waveform for settings-list scrolling: the whole-page soft table with the four trailing whitening phases dropped;
+/// falls back to the default when the original waveform has no full GL16 table.
 const EpdWaveform* tos_board_settings_scroll_waveform(void);
+
+/// 整页柔和波形：中灰到中灰的反向脉冲交错开，翻页和滚动都从它派生（照 mossread 的 display_main_normal_waveform）。
+/// 板子没有就返回默认波形。/ The whole-page soft waveform: opposite pulse pairs of mid-gray transitions interleaved;
+/// page turns and scrolling derive from it (as mossread's display_main_normal_waveform does). Boards without one return
+/// the default waveform.
+const EpdWaveform* tos_board_normal_waveform(void);
 
 /// 主页刷新模式「水波纹」的波形：黑白端点单向驱动、中灰保留 GL16 原相位（照 mossread）。/ The main refresh mode
 /// "water" waveform: directional endpoints with the original GL16 midgray phases.

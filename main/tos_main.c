@@ -206,7 +206,6 @@ static tos_status_t read_status(void) {
     st.wifi_always = ns.wifi_always;
     st.wifi_rssi = ns.wifi_rssi;
     snprintf(st.signature, sizeof(st.signature), "%s", ns.signature);
-    if (ns.online) snprintf(st.net, sizeof(st.net), "%.20s", ns.ssid);
     return st;
 }
 
