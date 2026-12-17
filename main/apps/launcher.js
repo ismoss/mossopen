@@ -1721,6 +1721,8 @@ let otaTimer = 0;           // 轮询安装进度 / Polls the install progress
 let ota = null;             // 最近一次 os.firmware.status() / The last os.firmware.status()
 let otaShownStep = -1;      // Progress step (5% each) already painted
 let otaShownState = "";    // State already painted
+let otaRate = 0;            // 下载速度（字节/秒）/ Download speed in bytes per second
+let otaRateDone = -1, otaRateMs = 0;
 let tf = null;              // 最近一次 os.firmware.tfCheck() / The last os.firmware.tfCheck()
 
 // 卡上的升级包：只在进页和点按钮时看一次，不轮询（卡慢，每次都读头会卡住界面）。
@@ -1743,6 +1745,16 @@ function otaStop() {
 // while reading the manifest or downloading.
 function otaPoll() {
   ota = os.firmware.status();
+  if (ota.state === "running") {
+    const nowMs = Date.now();
+    if (otaRateDone >= 0 && nowMs > otaRateMs)
+      otaRate = Math.max(0, Math.round(((ota.done || 0) - otaRateDone) * 1000 / (nowMs - otaRateMs)));
+    otaRateDone = ota.done || 0;
+    otaRateMs = nowMs;
+  } else {
+    otaRate = 0;
+    otaRateDone = -1;
+  }
   // E-ink flashes on a full-page repaint every second: redraw only when the state or the 5% step moves.
   if (page === "update" && (ota.state !== otaShownState || otaStep(ota) !== otaShownStep)) {
     otaShownState = ota.state;
@@ -1831,29 +1843,30 @@ function updatePage() {
   ];
   if (st.source === "backup") body.push({ type: "text", text: t("主清单没读到，这次用的是备用源。") });
   if (st.state === "checking") {
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "text", text: t("正在读更新清单…") });
   } else if (st.state === "available") {
     // 查到了新版本：先把版本和更新内容摆出来，点「立即更新」才下载。/ Found one: show the version and its notes
     // first; the download starts on 「立即更新」.
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "row", group: true, text: t("最新版本"), value: st.version || "" });
-    body.push({ type: "section", text: t("更新内容") });
+    body.push({ type: "section", text: t("本次更新") });
     body.push({ type: "text", text: st.notes || t("（没有写更新内容）") });
-    body.push({ type: "button", text: t("立即更新"), primary: true, onTap: otaInstall });
+    body.push({ type: "button", text: t("开始更新"), primary: true, onTap: otaInstall });
     body.push({ type: "text", text: t("装好之前别关机。万一新版本起不来，下次开机会自动退回现在这版。") });
   } else if (st.state === "running") {
     const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     // 进度条是定高的积木：百分比变了只有它和下面那行 MB 变，脏区落在进度条上，不会整屏重刷。
     // The progress bar has a fixed height: when the percentage moves only it and the MB line below change, so the
     // dirty area stays on the bar instead of repainting the whole screen.
     body.push({ type: "progress", text: t("正在下载新固件"), value: pct });
     body.push({ type: "text", text: "{done} / {total} MB".replace("{done}", megabytes(st.done)).replace("{total}", megabytes(st.total)) });
+    if (otaRate > 0) body.push({ type: "text", text: t("下载速度 {rate} KB/s", { rate: Math.max(1, Math.round(otaRate / 1024)) }) });
     body.push({ type: "text", text: t("装好之前别关机。") });
-    body.push({ type: "button", text: t("取消"), onTap() { os.firmware.abort(); draw(); } });
+    body.push({ type: "button", text: t("取消联网更新"), onTap() { os.firmware.abort(); draw(); } });
   } else if (st.state === "ready") {
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "row", group: true, text: t("已装好"), value: st.version || info.version });
     body.push({ type: "text", text: t("关机再开最稳：长按电源键约 1 秒开机。万一新版本起不来，下次开机会自动退回现在这版。") });
     body.push({
@@ -1864,25 +1877,25 @@ function updatePage() {
       ],
     });
   } else if (st.state === "upToDate") {
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "row", group: true, text: t("最新版本"), value: st.version || info.version });
     body.push({ type: "text", text: t("已经是最新。") });
     body.push({ type: "button", text: t("再查一次"), onTap: otaCheck });
   } else if (st.state === "failed") {
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "text", text: t("没装成：{error}", { error: st.error || t("原因不明") }) });
     body.push({ type: "button", text: t("重试"), primary: true, onTap: otaCheck });
   } else if (info.firmwareUpdates === false) {
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "text", text: t("此设备目前使用测试固件，尚未提供正式更新。请使用对应板型的测试安装包。") });
   } else {
-    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "section", text: t("联网 OTA") });
     body.push({ type: "button", text: t("检查更新"), primary: true, onTap: otaCheck });
     body.push({ type: "text", text: t("连上 Wi-Fi 后先比版本。查到新的会先摆出更新内容，你点了才下到备用区，校验通过再切过去；不用连电脑。") });
   }
   // 卡上升级：升级包放在 TF 卡根目录，点「检查」看包、点「安装」才写备用槽。
   // Card upgrade: the package sits in the card root; 「检查」 reads it and 「安装」 writes the spare slot.
-  body.push({ type: "section", text: t("卡上升级") });
+  body.push({ type: "section", text: t("TF 卡升级") });
   if (tf && tf.ok) {
     body.push({ type: "row", group: true, text: t("卡上的升级包"), value: tf.version || "", sub: t("{size} MB · {path}", { size: megabytes(tf.size), path: tf.path || "" }) });
     body.push({ type: "button", text: t("安装"), primary: true, onTap: otaTfInstall });
@@ -1894,7 +1907,8 @@ function updatePage() {
   body.push({ type: "text", text: t("没 Wi-Fi，或者更新后起不来时，在电脑上打开下面的网页刷一次。") });
   body.push({ type: "qr", value: FLASH_URL, size: 260 });
   body.push({ type: "text", text: "ismoss.github.io/mossopen" });
-  ui.render({ title: t("固件更新"), back: true, body });
+  body.push({ type: "text", text: t("首次安装或修复，请通过官网完整刷机") });
+  ui.render({ title: t("系统升级"), back: true, body });
 }
 
 /* ---- Wi-Fi ---- */

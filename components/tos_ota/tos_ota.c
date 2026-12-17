@@ -32,6 +32,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sha256.h"
@@ -242,13 +243,22 @@ static void fetch_image(const char* img_url, const char* sha, size_t expect) {
 
     sha256_t h;
     sha256_init(&h);
+    // 读超时像 mossread 那样 1 秒一轮、反复重试：空闲 90 秒才算死；每收到一块就续期。
+    // / Read timeouts retry once a second as mossread's read_chunk does: 90 s idle is dead; each chunk renews it.
+    esp_http_client_set_timeout_ms(c, 1000);
+    int64_t idle = esp_timer_get_time() + 90000000;
     while (!s_cancel) {
         const int n = esp_http_client_read(c, (char*)buf, CHUNK);
         if (n < 0) {
+            if (esp_timer_get_time() < idle) {
+                vTaskDelay(pdMS_TO_TICKS(20));
+                continue;
+            }
             err = ESP_FAIL;
             break;
         }
         if (n == 0) break;
+        idle = esp_timer_get_time() + 90000000;
         if (expect && s_done + (size_t)n > expect) {
             err = ESP_ERR_INVALID_SIZE;
             break;

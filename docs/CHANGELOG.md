@@ -6,6 +6,12 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.57
+
+- 修设置里返回丢滚动位置：从「系统升级」等子页返回设置主页后回到刚才翻到的位置（原来把离开页的记住名抄成了上上页的，记不上）。
+- 固件更新页照 mossread 对齐：标题「系统升级」、分区「联网 OTA」/「TF 卡升级」/「本次更新」，下载时显示速度，底部补官网完整刷机提示。
+- 联网更新进度改用 GL16 差分（只驱动变化像素），不再每 5% 闪一下；下载读超时改 1 秒重试（空闲 90 秒才断），不再一次超时整包失败。
+
 ## 0.0.56
 
 - 设置主页精简：「升级和恢复」只剩「系统升级」和「维护与恢复」（保存与恢复 / 屏幕修复 / BOOT 刷机 / 恢复出厂设置 / 内存诊断 收进去）；声音、语言、关于 TreaderOS 挪到新的「系统」组。

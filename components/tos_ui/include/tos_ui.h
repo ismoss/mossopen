@@ -255,6 +255,9 @@ typedef struct {
     /// 这是原生滚动的一格：用设置滚动波形（GL16 少末尾四相补白）。/ One scroll notch: use the settings-scroll
     /// waveform (GL16 without the four trailing whitening phases).
     bool scroll;
+    /// GL16 局部只驱动变化的像素（OTA 进度这类反复变的小块不整块重写、不闪）。/ GL16 area that drives only the changed
+    /// pixels (repeated small updates such as OTA progress do not rewrite the whole area and do not flash).
+    bool diff;
     /// 非 0：阅读翻页动画方向（同 tos_ui_turn 的 dir）。/ Non-zero: reader page-turn animation direction (same as
     /// the dir argument of tos_ui_turn).
     signed char turn;

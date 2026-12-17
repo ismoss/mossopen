@@ -158,6 +158,7 @@ static void present(tos_present_t p) {
         err = main_refresh == 1 ? update_display_area_with(&s_hl, tos_board_bw_waveform(), MODE_DU, p.area)
               : main_refresh == 2 ? update_display_area_with(&s_hl, tos_board_gray8_waveform(), MODE_GL16, p.area)
               : gray8   ? update_display_area_with(&s_hl, gray8, MODE_GL16, p.area)
+              : p.diff  ? update_display_area_diff_with(&s_hl, tos_board_settings_scroll_waveform(), MODE_GL16, p.area)
               : p.scroll ? update_display_area_diff_with(&s_hl, tos_board_settings_scroll_waveform(), MODE_GL16, p.area)
               : whole ? update_display_mode(&s_hl, MODE_GL16)
                       : update_display_area_with(&s_hl, tos_board_waveform(), MODE_GL16, p.area);

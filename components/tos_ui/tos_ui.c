@@ -2753,6 +2753,7 @@ static bool found(const frame_t* f, int page, const box_t* b) {
 typedef struct {
     EpdRect area;
     bool gray;
+    bool progress;   // 变化里有进度条：用 GL16 差分（不整块重写）/ A progress block changed: use GL16 diff
     int count;
 } dirty_t;
 
@@ -2779,6 +2780,7 @@ static tos_present_t plan(dirty_t d) {
     const long a = (long)d.area.width * d.area.height, screen = (long)s_w * s_h;
     if (!d.gray && a * 4 <= screen) return (tos_present_t){.mode = TOS_REFRESH_DU, .area = d.area};
     if (a * 10 >= screen * 6) return full(TOS_REFRESH_GL16);
+    if (d.progress) return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = d.area, .diff = true};
     return (tos_present_t){.mode = TOS_REFRESH_GL16, .area = d.area};
 }
 
@@ -2819,7 +2821,10 @@ static tos_present_t diff(void) {
     if (header_hash(&s_cur) != header_hash(&s_prev)) dirty_add(&d, (EpdRect){0, 0, s_w, header_h()}, false);
     for (int i = 0; i < s_cur.boxes.n; i++) {
         box_t* b = &s_cur.boxes.v[i];
-        if (on_screen(b) && !b->diffed && !found(&s_prev, b->page, b)) dirty_add(&d, b->r, b->bw);
+        if (on_screen(b) && !b->diffed && !found(&s_prev, b->page, b)) {
+            dirty_add(&d, b->r, b->bw);
+            if (b->node && b->node->kind == TOS_PROGRESS) d.progress = true;
+        }
     }
     for (int i = 0; i < s_prev.boxes.n; i++) {
         box_t* b = &s_prev.boxes.v[i];
@@ -2963,7 +2968,10 @@ tos_present_t tos_ui_commit(tos_tree_t* tree, tos_commit_t how) {
     // / Copy the outgoing page's name before it is freed: frame_free releases the tree too, so reading it afterwards only
     // yields NULL and the scroll offset would never be remembered.
     char out_key[64];
-    snprintf(out_key, sizeof(out_key), "%s", (how != TOS_COMMIT_ENTER && s_prev.tree) ? s_prev.tree->keep : "");
+    // 正在离开的页是 s_cur（上一帧），不是 s_prev（diff 的基线，再前一帧）。原来抄 s_prev 的 keep，
+    // 保存的键一直对不上 → 返回设置页找不回滚动位置。/ The page being left is s_cur (the last shown frame), not s_prev
+    // (the diff baseline, two frames back). Copying s_prev's keep saved the wrong key, so returning never restored.
+    snprintf(out_key, sizeof(out_key), "%s", (how != TOS_COMMIT_ENTER && s_cur.tree) ? s_cur.tree->keep : "");
     frame_free(&s_prev);
     s_prev = s_cur;
     memset(&s_cur, 0, sizeof(s_cur));

@@ -25,6 +25,7 @@ TF 卡 pictures 文件夹中的 JPG / PNG 图片	JPG / PNG pictures in the pictu
 TF 卡上没有备份	No backup on the card	TF カードにバックアップがありません	TF 카드에 백업이 없어요
 TF 卡上的文件夹建不起来	Can't create folder on SD card	SDカードにフォルダを作成できません	SD 카드에 폴더를 만들 수 없어요
 TF 卡上还没有装应用。点下面的“Wi-Fi 安装”从手机传，或者把 .tpk 放进 TF 卡的 Apps/.inbox 再点“检查收件箱”。	No apps on the SD card yet. Tap “Wi-Fi install” below to send one from your phone, or put a .tpk in Apps/.inbox on the SD card and tap “Check inbox”.	SDカードにアプリがまだありません。下の「Wi-Fiインストール」でスマホから送るか、.tpk をSDカードの Apps/.inbox に入れて「受信箱を確認」をタップしてください。	SD 카드에 설치된 앱이 아직 없어요. 아래 “Wi-Fi 설치”로 휴대폰에서 보내거나, .tpk를 SD 카드의 Apps/.inbox에 넣고 “받은 편지함 확인”을 누르세요.
+TF 卡升级	TF card upgrade	TF カードから更新	TF 카드 업그레이드
 TF 卡只读或没挂好	SD card is read-only or not mounted	SDカードが読み取り専用か、マウントされていません	SD 카드가 읽기 전용이거나 마운트되지 않았어요
 TF 卡根目录没有升级包	No upgrade package in the card root	SDカードのルートにアップデートファイルがありません	SD 카드 루트에 업데이트 파일이 없어요
 TF 卡的 fonts 文件夹里还没有字体。	No fonts in the fonts folder on the SD card yet.	SDカードの fonts フォルダにはまだフォントがありません。	SD 카드의 fonts 폴더에 아직 글꼴이 없어요.
@@ -84,6 +85,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 下滑	Swipe down	下スワイプ	아래로 밀기
 下载中途断了	 The download broke off	 ダウンロードが途中で切れました	 다운로드가 중간에 끊겼어요
 下载失败	Download failed	ダウンロードに失敗しました	다운로드에 실패했어요
+下载速度 {rate} KB/s	Download speed {rate} KB/s	ダウンロード速度 {rate} KB/s	다운로드 속도 {rate} KB/s
 不修改 · 用路由器下发	Unchanged · from the router	変更なし · ルーターから取得	변경 없음 · 라우터 값 사용
 不强制	Off	なし	없음
 不操作	Do nothing	何もしない	동작 없음
@@ -327,6 +329,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 及时回复。	Reply promptly.	すぐに返事をしましょう。	바로 답장해요.
 双击解锁	Double-press unlock	ダブルプレスで解除	두 번 눌러 잠금 해제
 取消	Cancel	キャンセル	취소
+取消联网更新	Cancel online update	オンライン更新をキャンセル	온라인 업데이트 취소
 只在“锁屏时”选浅睡时有效	Only works when “When locked” is set to light sleep	「ロック時」が浅いスリープのときのみ有効	“잠금 시”가 얕은 절전일 때만 작동해요
 只差最后一步，别放弃。	Just one step left. Don't give up.	あと一歩です。あきらめないで。	마지막 한 걸음만 남았어요. 포기하지 마요.
 右滑	Swipe right	右スワイプ	오른쪽으로 밀기
@@ -538,6 +541,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 开启前光	Front light on	フロントライトをオン	프런트 라이트 켜기
 开始一门课。	Start a course.	講座を始めましょう。	강좌를 하나 시작해요.
 开始屏幕修复	Start screen repair	画面修復を開始	화면 복구 시작
+开始更新	Start update	更新を開始	업데이트 시작
 开放	Open	オープン	개방
 当前	Current	現在	현재
 当前壁纸	Current wallpaper	現在の壁紙	현재 배경
@@ -743,6 +747,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 未配对 · {host}	Not paired · {host}	未ペア設定 · {host}	페어링 안 됨 · {host}
 未配置	Not configured	未設定	설정 안 됨
 本次密钥 {token}	Session key {token}	今回のキー {token}	이번 키 {token}
+本次更新	This update	今回の更新	이번 업데이트
 权杖七	Seven of Wands	ワンドの7	완드 7
 权杖三	Three of Wands	ワンドの3	완드 3
 权杖九	Nine of Wands	ワンドの9	완드 9
@@ -990,6 +995,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 耕耘还需时间，耐心等待。	What you've sown needs time. Be patient.	実りには時間が必要です。気長に待ちましょう。	뿌린 씨앗엔 시간이 필요해요. 느긋하게 기다려요.
 联系一位好友。	Get in touch with a good friend.	親しい友人に連絡を。	친한 친구에게 연락해요.
 联系一位老朋友。	Reach out to an old friend.	古い友人に連絡してみましょう。	오랜 친구에게 연락해 봐요.
+联网 OTA	Online OTA	オンライン OTA	온라인 OTA
 联网时自动对时	Sync automatically when online	接続時に自動で合わせる	연결되면 자동으로 맞춤
 联网时顺便对时	Syncs whenever online	ネット接続時に時刻を合わせます	인터넷 연결 시 시간 동기화
 联网更新	Online update	オンライン更新	온라인 업데이트
@@ -1195,6 +1201,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 音量	Volume	音量	음량
 音量{level}	Volume {level}	音量 {level}	음량 {level}
 页边距	Margins	余白	여백
+首次安装或修复，请通过官网完整刷机	For a first install or recovery, use the full flash from the official site	初回インストールや復旧は公式サイトの全体書き込みをご利用ください	처음 설치하거나 복구할 때는 공식 사이트의 전체 플래싱을 사용하세요
 首行缩进	Indent	字下げ	들여쓰기
 首页 · 书架 · 文件管理 · 设置	Home · Bookshelf · Files · Settings	ホーム・本棚・ファイル管理・設定	홈 · 책장 · 파일 관리 · 설정
 首页强刷	Home full refresh	ホーム全画面リフレッシュ	홈 전체 새로고침
