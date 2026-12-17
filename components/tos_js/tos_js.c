@@ -1067,6 +1067,8 @@ static void build_block(build_t* b, tos_node_t* parent, JSValueConst o) {
         n->on_tap = prop_fn(o, "onTap", HK_TAP, 0);
         break;
     case TOS_TOGGLE:
+        n->meta = prop_str(b, o, "icon");
+        if (n->meta && n->meta[0] == '/' && !is_launcher()) n->meta = NULL;
         n->num = prop_bool(o, "value");
         if (prop_bool(o, "locked")) n->flags |= TOS_F_LOCKED;
         if (prop_bool(o, "card")) n->flags |= TOS_F_CARD;

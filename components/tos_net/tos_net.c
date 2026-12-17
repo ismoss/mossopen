@@ -1050,6 +1050,9 @@ static esp_err_t wifi_up(void) {
     wifi_ap_record_t ap;
     s_wifi_rssi = esp_wifi_sta_get_ap_info(&ap) == ESP_OK ? ap.rssi : -127;
     xSemaphoreGive(s_lock);
+    // 连上了立刻通知一次：状态栏马上按新的 rssi 重画（不然要等下一次 60 秒周期才变黑）。
+    // / Announce the join at once so the status bar redraws with the fresh rssi (otherwise it waits up to a minute).
+    if (s_activity) s_activity(true);
     // 连上时报一下内部内存（Wi-Fi 和蓝牙都要它，看还剩多少）。/ Report internal RAM on joining (Wi-Fi and Bluetooth
     // both need it; this shows what is left).
     ESP_LOGI(TAG, "wifi up: %s", joined);

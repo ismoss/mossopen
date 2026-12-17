@@ -189,7 +189,7 @@ static bool s_bar_dock;   // 屏上那条底栏画的时候有没有底栏按钮
 static int s_bar_page;    // 屏上翻页键按哪一页画的 / The page the on-screen page keys were drawn for
 static int dock_h(void) { return S(96); }
 static EpdRect dock_rect(void) { return (EpdRect){0, s_h - dock_h(), s_w, dock_h()}; }
-static int header_h(void) { return s_full ? 0 : s_bare ? S(56) : S(132); }
+static int header_h(void) { return s_full ? 0 : s_bare ? S(76) : S(152); }
 static int pager_h(void) { return S(88); }
 static int bar_h(void) { return s_dock ? dock_h() : pager_h(); }
 static int body_top(void) { return s_full ? 0 : header_h() + S(8); }
@@ -2342,7 +2342,7 @@ static void header_layout(const tos_node_t* page) {
     s_act_count = 0;
     s_back_r = (EpdRect){0, 0, 0, 0};
     if (!page) return;
-    const int y = S(40), h = S(64);
+    const int y = S(60), h = S(64);
     if (page->flags & TOS_F_BACK) s_back_r = (EpdRect){MARGIN - S(8), y, S(64), h};
     int right = s_w - MARGIN;
     for (const tos_node_t* n = page->child; n && s_act_count < MAX_ACTIONS; n = n->next) {
@@ -2375,8 +2375,8 @@ static void draw_header(const tos_node_t* page) {
     const char* title = fit(page->text, S(46), title_right - x, buf, sizeof(buf));
     // 铺了背景：标题垫一块白底胶囊。/ Over the background: the title sits on a white pill.
     if (s_backdrop && title && title[0])
-        fill_round((EpdRect){x - S(18), S(34), ttf_text_width_px(S(46), title) + S(36), S(70)}, S(35), INK_WHITE);
-    text_at(x, S(44), S(46), title, EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE, false);
+        fill_round((EpdRect){x - S(18), S(54), ttf_text_width_px(S(46), title) + S(36), S(70)}, S(35), INK_WHITE);
+    text_at(x, S(64), S(46), title, EPD_DRAW_ALIGN_LEFT, INK_BLACK, INK_WHITE, false);
     bold(false);
     for (int i = 0; i < s_act_count; i++) {
         const EpdRect r = s_act_r[i];
@@ -2472,7 +2472,7 @@ static void draw_pager(const frame_t* f) {
 // and white only, so it can be refreshed on its own with DU.
 static tos_status_t s_status = {.battery = -1};
 
-static EpdRect status_rect(void) { return (EpdRect){0, 0, s_w, S(40)}; }
+static EpdRect status_rect(void) { return (EpdRect){0, 0, s_w, S(60)}; }
 
 static void draw_status(void) {
     // 照 mossread 的 ui_nav_status 摆：一条中心线，时间贴左 36、签名居中、百分比右对齐在 w-89、电池 40×22 圆角在
@@ -2480,7 +2480,7 @@ static void draw_status(void) {
     // / mossread's ui_nav_status layout: one centreline, time at x 36, signature centred, percent right-aligned at
     // w-89, the 40×22 rounded battery at w-78, network glyph 10 px left of the percent. Type is fixed at 28 (26 for
     // the signature) instead of following the display scale, so glyphs and numbers always share the centreline.
-    const int cy = S(20);
+    const int cy = S(40);
     const int px = S(28);
     const int nav_w = s_w;
     char percent[16] = "--%";
@@ -2493,13 +2493,14 @@ static void draw_status(void) {
     // 10 px gap, in the same ink as the battery.
     const int percent_left = nav_w - S(89) - ttf_text_width_px(px, percent);
     int right = percent_left - S(10);
-    // Wi-Fi 常开时画 Wi-Fi 图标：连上是黑、没连是灰；关掉常开就不画。原来画的是四格信号条，长得像手机信号。
-    // With Wi-Fi always on draw the Wi-Fi glyph: black while online, gray when not; nothing when always-on is off.
-    // It used to draw four signal bars, which read as a phone's cellular signal.
-    if (s_status.wifi_always) {
+    // 照 mossread：只在上线时画 Wi-Fi 图标，用纯黑（UI_GRAY_BLACK）；没连就不画。原来连上是黑、没连是浅灰，
+    // 而连上后要等下一次 60 秒刷新才变黑，看上去一直很淡。/ After mossread: draw the Wi-Fi glyph only while
+    // online, in solid black; nothing when offline. It used to be black when online and light gray otherwise, and
+    // the connected state was only picked up at the next 60 s tick, so it always looked faint.
+    if (s_status.wifi_always && s_status.wifi_rssi > -127) {
         const int gw = S(28);
         const int cx = right - gw / 2;
-        ticon_glyph(cx, cy, gw, "wifi", s_status.wifi_rssi > -127 ? INK_BLACK : INK_LINE);
+        ticon_glyph(cx, cy, gw, "wifi", INK_BLACK);
         right = cx - gw / 2 - S(8);
     }
     // 状态栏不写 Wi-Fi 名字：家里和工作环境的网络名会一直露在屏幕上，图标够表达「连着」。/ The bar carries no Wi-Fi
@@ -2707,7 +2708,7 @@ const char* tui_fit(const char* s, int px, int max_w, char* out, size_t cap) {
 void tui_bold(bool on) { bold(on); }
 void tui_chevron(int cx, int cy, int size, int dir, int t, uint8_t c) { chevron(cx, cy, size, dir, t, c); }
 void tui_draw_status(void) { draw_status(); }
-EpdRect tui_back_rect(void) { return (EpdRect){MARGIN - S(8), S(40), S(64), S(64)}; }
+EpdRect tui_back_rect(void) { return (EpdRect){MARGIN - S(8), S(60), S(64), S(64)}; }
 
 /* ---- 差异 / Diff ---- */
 
@@ -3412,6 +3413,12 @@ boxes:
         if (x < s_w / 3 && s_page > 0) s_pressed_kind = 3;
         else if (x >= s_w - s_w / 3 && s_page + 1 < s_cur.pages) s_pressed_kind = 4;
     }
+    // 整页滚动的空白处（没点到任何积木）：点一下回到最顶部。/ Blank part of a scrolling page (no block hit): tap to go
+    // back to the top.
+    if (!s_pressed_kind && !modal && s_scroll && s_scroll_y > 0 && y >= body_top() && y < body_bottom()) {
+        s_pressed_kind = 9;
+        return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
+    }
     if (!s_pressed_kind) return (tos_present_t){.mode = TOS_REFRESH_NONE, .area = {0}};
     s_mark_gray = false;
     s_frame_long = false;
@@ -3781,6 +3788,11 @@ tos_event_t tos_ui_release(bool inside, tos_present_t* out) {
     case 4: {
         ev.handler = TOS_H_PAGE;
         const tos_present_t t = tos_ui_turn(kind == 3 ? -1 : 1);
+        if (out) *out = t;
+        break;
+    }
+    case 9: {
+        const tos_present_t t = tos_ui_scroll_by(-s_scroll_y);
         if (out) *out = t;
         break;
     }

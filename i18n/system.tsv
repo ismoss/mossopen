@@ -7,8 +7,10 @@
 10 分钟	10 min	10分	10분
 114 公共 DNS	114 DNS	114 DNS	114 DNS
 2 分钟	2 min	2分	2분
+2 项	2 items	2 項目	2 항목
 4 位数字	4 digits	4桁の数字	4자리 숫자
 5 分钟	5 min	5分	5분
+5 项	5 items	5 項目	5 항목
 BOOT 刷机	BOOT flashing	BOOT 書き込み	BOOT 플래싱
 DNS 解析	DNS lookup	DNS 解決	DNS 조회
 DNS 设置	DNS	DNS	DNS
@@ -765,6 +767,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 桌面	Home	ホーム	홈
 桌面上按这个顺序排，一页 20 个。点一个应用往前或往后挪。	Apps appear on the home screen in this order, 20 per page. Tap an app to move it earlier or later.	ホーム画面ではこの順に並びます(1ページ20個)。アプリをタップすると前後に移動できます。	홈 화면에 이 순서로 놓여요(한 페이지 20개). 앱을 누르면 앞이나 뒤로 옮길 수 있어요.
 桌面今日塔罗	Today’s tarot on home	ホームに今日のタロット	홈에 오늘의 타로
+桌面功能	Home features	ホーム機能	홈 기능
 桌面排列	Home layout	ホームの並び順	홈 화면 배치
 桌面改回白底了	Home screen is white again	ホーム画面を白に戻しました	홈 화면을 흰색으로 되돌렸어요
 桌面背景	Home background	ホーム画面の背景	홈 화면 배경
@@ -973,6 +976,7 @@ manifest.json 读不出来	Can't read manifest.json	manifest.jsonを読み込め
 给自己一点独处。	Give yourself some time alone.	一人の時間を作って。	혼자만의 시간을 가져요.
 给自己一点鼓励。	Give yourself some encouragement.	自分を少し励ましましょう。	스스로를 격려해 줘요.
 给自己放个假。	Give yourself a day off.	自分に休みをあげましょう。	스스로에게 휴가를 줘요.
+维护与恢复	Maintenance & restore	メンテナンスと復元	유지 관리 및 복원
 编辑	Edit	編集	편집
 缩进两字	Indent 2 chars	1字下げ	두 칸 들여쓰기
 缺少 manifest.json 或 app.js	Missing manifest.json or app.js	manifest.jsonまたはapp.jsがありません	manifest.json 또는 app.js가 없어요

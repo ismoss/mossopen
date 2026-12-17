@@ -276,12 +276,16 @@ static const prim_t G_SLIDERS[] = {
     SEG(-0.74f, 0.44f, 0.74f, 0.44f, 0.16f), DISC(-0.06f, 0.44f, 0.20f),
 };
 static const prim_t G_EYE_CLOSED[] = {
-    ARC(0.00f, -0.20f, 0.62f, 0.15f, 20, 160),
-    SEG(-0.66f, 0.06f, -0.38f, 0.30f, 0.14f), SEG(0.00f, 0.16f, 0.00f, 0.48f, 0.14f),
-    SEG(0.66f, 0.06f, 0.38f, 0.30f, 0.14f),
+    // 照 lucide eye-closed：一条大弧（心 0,-0.6375 r 0.887，20°-160°）+ 四条斜睫毛。/ After lucide eye-closed.
+    ARC(0.00f, -0.6375f, 0.887f, 0.1667f, 20, 160),
+    SEG(0.25f, 0.50f, 0.190f, 0.229f, 0.1667f), SEG(0.667f, 0.25f, 0.523f, 0.079f, 0.1667f),
+    SEG(-0.667f, 0.25f, -0.523f, 0.079f, 0.1667f), SEG(-0.25f, 0.50f, -0.190f, 0.229f, 0.1667f),
 };
 static const prim_t G_POWER[] = {
-    ARC(0.00f, 0.06f, 0.62f, 0.17f, 120, 420), SEG(0.00f, -0.78f, 0.00f, -0.02f, 0.18f),
+    // 照 lucide power：开口朝上的大弧（r 0.75）分成两段（角度只能在 0-360 内），竖线到 -0.833。-0.167。
+    // / After lucide power: the top-gap arc (r 0.75) split in two (angles must stay in 0-360) and the bar.
+    ARC(0.00f, 0.00f, 0.75f, 0.1667f, 320, 360), ARC(0.00f, 0.00f, 0.75f, 0.1667f, 0, 220),
+    SEG(0.00f, -0.833f, 0.00f, -0.167f, 0.1667f),
 };
 static const prim_t G_LIBRARY[] = {
     RECT(-0.82f, -0.70f, -0.46f, 0.70f, 0.06f), RECT(-0.34f, -0.70f, 0.02f, 0.70f, 0.06f),
@@ -1015,16 +1019,19 @@ void ticon_badge(int x0, int y0, int size, const char* icon) {
     ticon_glyph(x0 + size / 2, y0 + size / 2, size * 60 / 100, icon, 0x00);
 }
 
-void ticon_glyph(int cx, int cy, int size, const char* icon, uint8_t ink) {
-    const int g = glyph_find(icon);
-    if (g < 0 || size <= 0) return;
-    uint8_t* fb = tui_fb();
+// 覆盖率缓存：同一个图形、同一个边长只算一次。设置页滚动每一格都要重画十几枚 32px 图形，每次重新 4×4 超采样
+// （32×32×16 次命中判断）是卡顿的大头。/ Coverage cache: one glyph at one size is computed once. Scrolling the
+// settings page redraws a dozen 32 px glyphs per notch and re-running the 4×4 supersampling each time is the main cost.
+#define GLYPH_COV_N 32
+static struct { short g; short size; uint8_t* cov; } s_gcov[GLYPH_COV_N];
+static int s_gcov_next;
+
+static uint8_t* glyph_cov(int g, int size) {
+    for (int i = 0; i < GLYPH_COV_N; i++)
+        if (s_gcov[i].cov && s_gcov[i].g == g && s_gcov[i].size == size) return s_gcov[i].cov;
+    uint8_t* cov = heap_caps_malloc((size_t)size * (size_t)size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!cov) return NULL;
     const float half = size / 2.0f;
-    // 小图标 4×4 超采样，大图标 2×2：28 px 的细弧在 2×2 下会把弧间空隙糊连，4×4 才分得开（对掩模的 RMS 从 0.094
-    // 降到 0.065）；40 px 以上本来就分得开，采样翻四倍只是白烧时间。
-    // / 4x4 supersampling for small glyphs, 2x2 above: at 28 px, 2x2 merges the gaps between thin arcs, 4x4 keeps
-    // them apart (RMS against the mask drops from 0.094 to 0.065); past 40 px they already separate, and four times
-    // the samples would only burn time.
     const int n = size <= 40 ? 4 : 2, total = n * n;
     const float step = 1.0f / (float)n;
     for (int y = 0; y < size; y++)
@@ -1035,6 +1042,32 @@ void ticon_glyph(int cx, int cy, int size, const char* icon, uint8_t ink) {
                 const float py = (y + step * ((s / n) + 0.5f) - half) / half;
                 hits += glyph_hit(g, px, py);
             }
-            if (hits) epd_draw_pixel(cx - size / 2 + x, cy - size / 2 + y, (uint8_t)(0xFF - (0xFF - ink) * hits / total), fb);
+            cov[(size_t)y * size + x] = (uint8_t)(hits * 255 / total);
+        }
+    const int slot = s_gcov_next++ % GLYPH_COV_N;
+    heap_caps_free(s_gcov[slot].cov);
+    s_gcov[slot].g = (short)g;
+    s_gcov[slot].size = (short)size;
+    s_gcov[slot].cov = cov;
+    return cov;
+}
+
+void ticon_glyph(int cx, int cy, int size, const char* icon, uint8_t ink) {
+    const int g = glyph_find(icon);
+    if (g < 0 || size <= 0) return;
+    // 小图标 4×4 超采样，大图标 2×2：28 px 的细弧在 2×2 下会把弧间空隙糊连，4×4 才分得开（对掩模的 RMS 从 0.094
+    // 降到 0.065）；40 px 以上本来就分得开，采样翻四倍只是白烧时间。
+    // / 4x4 supersampling for small glyphs, 2x2 above: at 28 px, 2x2 merges the gaps between thin arcs, 4x4 keeps
+    // them apart (RMS against the mask drops from 0.094 to 0.065); past 40 px they already separate, and four times
+    // the samples would only burn time.
+    const uint8_t* cov = glyph_cov(g, size);
+    if (!cov) return;
+    uint8_t* fb = tui_fb();
+    const int x0 = cx - size / 2, y0 = cy - size / 2;
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            const int c = cov[(size_t)y * size + x];
+            if (!c) continue;
+            epd_draw_pixel(x0 + x, y0 + y, (uint8_t)(0xFF - (0xFF - ink) * c / 255), fb);
         }
 }

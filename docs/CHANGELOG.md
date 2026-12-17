@@ -6,6 +6,14 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.56
+
+- 设置主页精简：「升级和恢复」只剩「系统升级」和「维护与恢复」（保存与恢复 / 屏幕修复 / BOOT 刷机 / 恢复出厂设置 / 内存诊断 收进去）；声音、语言、关于 TreaderOS 挪到新的「系统」组。
+- 个性化功能把「阅读手势」「阅读设置」收进「阅读」二级页；最下面新增「桌面功能」小节，放今日塔罗和桌面今日塔罗。
+- 修好设置页几个画坏的图标：自动休眠锁屏、关机睡眠补全了图形，文字平滑、双击解锁、今日塔罗、桌面今日塔罗也补上了图标。
+- 状态栏整体往下挪了一点、上面留出空隙（照 mossread）；Wi-Fi 图标改成连上才显示、纯黑，不再很淡。
+- 设置滚动更顺：图标只生成一次、不再每一格重算；在设置里滚到下面后，点空白处直接回到最顶部。
+
 ## 0.0.55
 
 - 阅读工具条的字号（A− / A+）可调范围放宽到 18–90 像素，和 mossread 一样：小字能更小、大字能更大，仍然一档 4 像素。

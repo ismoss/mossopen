@@ -17,8 +17,10 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"1. 手机连设备热点“%s”，密码 %s（扫左边的码）。\n2. 用浏览器打开下面的地址（或扫右边的码）。", {"1. On your phone, join the device hotspot “%s”, password %s (scan the left code).\n2. Open the address below in a browser (or scan the right code).", "1. スマホでデバイスのアクセスポイント「%s」に接続します。パスワードは %s です(左のコードを読み取り)。\n2. ブラウザで下のアドレスを開きます(または右のコードを読み取り)。", "1. 휴대폰을 기기 핫스폿 “%s”에 연결하세요. 비밀번호는 %s예요(왼쪽 코드 스캔).\n2. 브라우저로 아래 주소를 여세요(또는 오른쪽 코드 스캔)."}},
     {"10 分钟", {"10 min", "10分", "10분"}},
     {"114 公共 DNS", {"114 DNS", "114 DNS", "114 DNS"}},
+    {"2 项", {"2 items", "2 項目", "2 항목"}},
     {"4 位数字", {"4 digits", "4桁の数字", "4자리 숫자"}},
     {"5 分钟", {"5 min", "5分", "5분"}},
+    {"5 项", {"5 items", "5 項目", "5 항목"}},
     {"BOOT 刷机", {"BOOT flashing", "BOOT 書き込み", "BOOT 플래싱"}},
     {"DNS 解析", {"DNS lookup", "DNS 解決", "DNS 조회"}},
     {"DNS 设置", {"DNS", "DNS", "DNS"}},
@@ -736,6 +738,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"桌面", {"Home", "ホーム", "홈"}},
     {"桌面上按这个顺序排，一页 20 个。点一个应用往前或往后挪。", {"Apps appear on the home screen in this order, 20 per page. Tap an app to move it earlier or later.", "ホーム画面ではこの順に並びます(1ページ20個)。アプリをタップすると前後に移動できます。", "홈 화면에 이 순서로 놓여요(한 페이지 20개). 앱을 누르면 앞이나 뒤로 옮길 수 있어요."}},
     {"桌面今日塔罗", {"Today’s tarot on home", "ホームに今日のタロット", "홈에 오늘의 타로"}},
+    {"桌面功能", {"Home features", "ホーム機能", "홈 기능"}},
     {"桌面排列", {"Home layout", "ホームの並び順", "홈 화면 배치"}},
     {"桌面改回白底了", {"Home screen is white again", "ホーム画面を白に戻しました", "홈 화면을 흰색으로 되돌렸어요"}},
     {"桌面背景", {"Home background", "ホーム画面の背景", "홈 화면 배경"}},
@@ -908,6 +911,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"答案在安静处，听听内心。", {"The answer lies in stillness. Listen within.", "答えは静けさの中に。心の声を聞いて。", "답은 고요함 속에 있어요. 마음의 소리를 들어요."}},
     {"管理应用", {"Manage apps", "アプリを管理", "앱 관리"}},
     {"精力分散，事情难有进展。", {"Scattered energy makes progress hard.", "力が分散し、物事が進みにくい時。", "기운이 흩어져 일이 잘 진척되지 않아요."}},
+    {"系统", {"System", "システム", "시스템"}},
     {"系统升级", {"System update", "システム更新", "시스템 업데이트"}},
     {"系统字体", {"System font", "システムフォント", "시스템 글꼴"}},
     {"系统字号", {"System font size", "システム文字サイズ", "시스템 글자 크기"}},
@@ -922,6 +926,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"给自己一点独处。", {"Give yourself some time alone.", "一人の時間を作って。", "혼자만의 시간을 가져요."}},
     {"给自己一点鼓励。", {"Give yourself some encouragement.", "自分を少し励ましましょう。", "스스로를 격려해 줘요."}},
     {"给自己放个假。", {"Give yourself a day off.", "自分に休みをあげましょう。", "스스로에게 휴가를 줘요."}},
+    {"维护与恢复", {"Maintenance & restore", "メンテナンスと復元", "유지 관리 및 복원"}},
     {"编辑", {"Edit", "編集", "편집"}},
     {"缩进两字", {"Indent 2 chars", "1字下げ", "두 칸 들여쓰기"}},
     {"缺少 manifest.json 或 app.js", {"Missing manifest.json or app.js", "manifest.jsonまたはapp.jsがありません", "manifest.json 또는 app.js가 없어요"}},
@@ -1108,6 +1113,7 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"长按电源键约 1 秒开机", {"Hold the power button about 1 s to turn on", "電源ボタンを約1秒長押しで起動", "전원 버튼을 약 1초 눌러 켜기"}},
     {"长时间离线可能产生误差，建议定期重新对时。", {"Long offline spells can drift; syncing again now and then is a good idea.", "長くオフラインだとずれることがあるので、ときどき合わせ直すのがおすすめです。", "오래 오프라인이면 오차가 생길 수 있어요. 가끔 다시 맞추는 게 좋아요."}},
     {"闹钟、计时、游戏等应用发出的声音", {"Sounds from alarm, timer, game and other apps", "アラーム、タイマー、ゲームなどのアプリの音", "알람, 타이머, 게임 등 앱에서 나는 소리"}},
+    {"阅读", {"Reading", "読書", "독서"}},
     {"阅读工具栏", {"Reading toolbar", "読書ツールバー", "읽기 도구 모음"}},
     {"阅读手势", {"Reading gestures", "読書ジェスチャー", "읽기 제스처"}},
     {"阅读按键", {"Reading keys", "読書キー", "읽기 키"}},
@@ -1145,4 +1151,4 @@ const tos_i18n_entry_t TOS_I18N_TABLE[] = {
     {"，渐进式 JPEG", {", progressive JPEG", "、プログレッシブJPEG", ", 프로그레시브 JPEG"}},
     {"；{names} 要先更新固件才能装", {"; {names} need a firmware update first", "。{names} はファームウェアの更新が必要です", "; {names}은(는) 펌웨어를 먼저 업데이트해야 해요"}},
 };
-const int TOS_I18N_COUNT = 1134;
+const int TOS_I18N_COUNT = 1140;

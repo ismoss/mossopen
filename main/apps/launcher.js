@@ -617,13 +617,14 @@ function settingsPage() {
   });
   body.push({ type: "row", icon: "lock", group: G, text: t("锁屏密码"), value: os.display.lockPin() ? t("已开启") : t("已关闭"), chevron: true, onTap() { pinNew = null; go("set_lockpin"); } });
   body.push({ type: "row", icon: "text_align", group: G, text: t("状态栏签名"), value: os.display.signature() || t("未设置"), chevron: true, onTap() { go("set_signature"); } });
-  body.push({ type: "row", icon: "sliders", group: G, text: t("阅读手势"), value: t("{n} 项自定义", { n: os.display.readerGestures().filter((v) => v !== 0).length }), chevron: true, onTap() { go("set_gesture"); } });
-  body.push({ type: "row", icon: "text_align", group: G, text: t("阅读设置"), value: t(READER_FULL_NAMES[Math.max(0, READER_FULL_PAGES.indexOf(os.display.readerFullPages()))]), chevron: true, onTap() { go("set_reader"); } });
+  body.push({ type: "row", icon: "text_align", group: G, text: t("阅读"), value: t("2 项"), chevron: true, onTap() { go("set_reading"); } });
   body.push({ type: "row", icon: "picture", group: G, text: t("锁屏壁纸"), value: wp ? wp.split("/").pop() : t("不用"), chevron: true, onTap() { go("wallpaper"); } });
   if (os.wallpaper.desktop) {
     const dk = os.wallpaper.desktop().name;
     body.push({ type: "row", icon: "display", group: G, text: t("桌面背景"), value: dk ? dk.split("/").pop() : t("不用"), chevron: true, onTap() { go("desk"); } });
   }
+  // ---- 桌面功能 / Desktop features ----
+  body.push({ type: "section", text: t("桌面功能") });
   const tarot = os.display.tarot();
   body.push({
     type: "toggle",
@@ -667,11 +668,10 @@ function settingsPage() {
   if (info.firmwareUpdates !== false) {
     body.push({ type: "row", icon: "download", group: G, text: t("系统升级"), value: t("OTA / TF 卡"), chevron: true, onTap() { go("update"); } });
   }
-  body.push({ type: "row", icon: "copy", group: G, text: t("保存与恢复"), value: t("配置"), chevron: true, onTap() { go("set_config"); } });
-  body.push({ type: "row", icon: "rotate", group: G, text: t("屏幕修复"), value: t("清除条纹"), chevron: true, onTap() { go("set_repair"); } });
-  body.push({ type: "row", icon: "chip", group: G, text: t("BOOT 刷机"), value: t("电脑刷机"), chevron: true, onTap() { go("set_boot"); } });
-  body.push({ type: "row", icon: "refresh", group: G, text: t("恢复出厂设置"), value: t("重置系统"), chevron: true, onTap() { go("set_factory"); } });
-  body.push({ type: "row", icon: "memory", group: G, text: t("内存诊断"), value: t("RAM / PSRAM 峰值"), chevron: true, onTap() { go("set_mem"); } });
+  body.push({ type: "row", icon: "copy", group: G, text: t("维护与恢复"), value: t("5 项"), chevron: true, onTap() { go("set_maint"); } });
+
+  // ---- 系统 / System ----
+  body.push({ type: "section", text: t("系统") });
   if (os.sound && os.sound.supported()) {
     const parts = [];
     parts.push(t("应用提示音{state}", { state: os.sound.enabled() ? t("开") : t("关") }));
@@ -699,6 +699,28 @@ function settingsPage() {
   });
 
   ui.render({ title: t("设置"), back: true, body, dialog: clashDialog() }, { scroll: true, keepPage: "settings" });
+}
+
+// 阅读：把阅读相关的两行收进一个二级页，设置主页只留一个入口。/ Reading: a second-level page holding the two
+// reading rows; the settings home keeps a single entry.
+function readingHubPage() {
+  const body = [
+    { type: "row", icon: "sliders", group: true, text: t("阅读手势"), value: t("{n} 项自定义", { n: os.display.readerGestures().filter((v) => v !== 0).length }), chevron: true, onTap() { go("set_gesture"); } },
+    { type: "row", icon: "text_align", group: true, text: t("阅读设置"), value: t(READER_FULL_NAMES[Math.max(0, READER_FULL_PAGES.indexOf(os.display.readerFullPages()))]), chevron: true, onTap() { go("set_reader"); } },
+  ];
+  ui.render({ title: t("阅读"), back: true, body });
+}
+
+// 维护与恢复：升级和恢复里的五项收进一个二级页。/ Maintenance & restore: the five maintenance rows in one subpage.
+function maintPage() {
+  const body = [
+    { type: "row", icon: "copy", group: true, text: t("保存与恢复"), value: t("配置"), chevron: true, onTap() { go("set_config"); } },
+    { type: "row", icon: "rotate", group: true, text: t("屏幕修复"), value: t("清除条纹"), chevron: true, onTap() { go("set_repair"); } },
+    { type: "row", icon: "chip", group: true, text: t("BOOT 刷机"), value: t("电脑刷机"), chevron: true, onTap() { go("set_boot"); } },
+    { type: "row", icon: "refresh", group: true, text: t("恢复出厂设置"), value: t("重置系统"), chevron: true, onTap() { go("set_factory"); } },
+    { type: "row", icon: "memory", group: true, text: t("内存诊断"), value: t("RAM / PSRAM 峰值"), chevron: true, onTap() { go("set_mem"); } },
+  ];
+  ui.render({ title: t("维护与恢复"), back: true, body });
 }
 
 // 状态栏签名：状态栏中间显示的那行字，留空则隐藏。/ Status-bar signature: the centred text, empty to hide.
@@ -2343,6 +2365,8 @@ function draw() {
   else if (page === "set_signature") signaturePage();
   else if (page === "set_gesture") gesturePage();
   else if (page === "set_reader") readerSettingsPage();
+  else if (page === "set_reading") readingHubPage();
+  else if (page === "set_maint") maintPage();
   else if (page === "set_reader_keys") readerKeysPage();
   else if (page === "set_system_keys") systemKeysPage();
   else if (page === "set_profile") profilePage();
@@ -2397,6 +2421,10 @@ app.onBack(() => {
   else if (page === "set_name" || page === "set_avatar") page = "set_profile";
   else if (page === "set_profile") page = "settings";
   else if (page === "set_tz" || page === "set_tset") page = "set_time";
+  // 二级页的下一层回二级页，再往上回设置主页。/ A level below a hub returns to the hub, then to Settings.
+  else if (page === "set_reader_keys" || page === "set_system_keys") page = "set_reader";
+  else if (page === "set_gesture" || page === "set_reader") page = "set_reading";
+  else if (page === "set_config" || page === "set_repair" || page === "set_boot" || page === "set_factory" || page === "set_mem") page = "set_maint";
   else if (page.startsWith("set_")) page = "settings";
   else if (page !== "home") page = "home";
   note = "";
