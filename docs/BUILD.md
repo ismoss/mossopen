@@ -5,7 +5,7 @@
 | 路径 / Path | 内容 / Contents |
 | --- | --- |
 | `main/` | 固件入口：开机、主循环、刷屏、锁屏时机、桌面应用（`main/apps/launcher.js`），只经板级接口碰硬件 / Firmware entry: boot, main loop, refresh, lock timing, launcher; hardware only through the board interface |
-| `components/` | 系统组件，和硬件无关：渲染与阅读页（`tos_ui`）、JS 运行时（`tos_js`）、QuickJS（`quickjs`）、应用包（`tos_pkg`）、联网（`tos_net`）、传书（`tos_transfer`）、升级（`tos_ota`）、蓝牙（`tos_bt`）、书和图片（`tos_book`）、字体（`tos_font`）、板级接口（`tos_board`）、内存（`tos_mem`）、多语言（`tos_i18n`）、JSON（`tos_json`）、拼音（`pinyin_ime`）、WiFi 口令保管（`read_pico_wifi_vault`）、分带翻页引擎（`e0470_page_turn`）/ System components, hardware-independent, including the board interface |
+| `components/` | 系统组件，和硬件无关：渲染与阅读页（`tos_ui`）、JS 运行时（`tos_js`）、QuickJS（`quickjs`）、应用包（`tos_pkg`）、联网（`tos_net`）、传书（`tos_transfer`）、远程监看（`tos_monitor`）、升级（`tos_ota`）、蓝牙（`tos_bt`）、书和图片（`tos_book`）、字体（`tos_font`）、板级接口（`tos_board`）、内存（`tos_mem`）、多语言（`tos_i18n`）、JSON（`tos_json`）、拼音（`pinyin_ime`）、WiFi 口令保管（`read_pico_wifi_vault`）、分带翻页引擎（`e0470_page_turn`）/ System components, hardware-independent, including the board interface |
 | `drivers/` | 芯片驱动，一颗芯片一个，哪块板用哪块板挑 / Chip drivers, one per chip, picked by each board |
 | `boards/` | 每块板一个目录：板级实现、这块板独有的组件和配置，见 [BOARDS.md](BOARDS.md) / One directory per board, see BOARDS.md |
 | `apps/` | 官方应用，见 [apps/README.md](../apps/README.md) / Official apps |

@@ -130,6 +130,12 @@ the settings. Never mix the two devices' files.
 想用自己的字体：把 `.ttf` 放进卡上的 `fonts/` 文件夹，在“设置 › 显示 › 系统字体 › 选择字体”里选，重启后生效（固件 0.0.35 起；更早
 的固件开机用 `fonts/` 里按名字排第一个）。卡上各个文件夹的说明见 [sdcard/README.md](../sdcard/README.md)。
 
+**不联网升级**（固件 0.0.54 起）：把升级包改名成 `treaderos-upgrade.bin`（也认 `TreaderOS.bin`）放到 TF 卡根目录，
+插卡后进“设置 › 升级和恢复 › 系统升级 › 卡上升级”，点“检查”看认到的版本和大小，点“安装”才写进备用槽，重启生效。
+包和板型对不上（小纸 Pico / Metalio 的文件不能混刷）、比更新槽还大、或者版本和现在这版一样，都会在“检查”这一步报出来，
+不写任何分区。
+卡上升级只换应用，不动引导程序和分区表；要从别的系统换过来或卡刷坏了，仍走上面的 USB 完整刷机。
+
 Any FAT32 TF card will do, with nothing to copy first: the font and pinyin lexicon are built into the firmware, and
 the folders the card needs (`fonts/`, `pictures/`, `Apps/` and so on) are created at boot. Install Books, Comics,
 Gallery, To-do, Files and the rest from the [app store](https://ismoss.github.io/mossopen/store.html) or the host
@@ -138,6 +144,13 @@ panel.
 To use your own font, put a `.ttf` in `fonts/` on the card and pick it in Settings › Display › System font › Font; it applies after
 a restart (firmware 0.0.35+; earlier firmware uses the first one in `fonts/` by name). The card folders are described in
 [sdcard/README.md](../sdcard/README.md).
+
+**Upgrading without a network** (firmware 0.0.54+): rename the upgrade image to `treaderos-upgrade.bin` (or
+`TreaderOS.bin`) and put it at the card root, then open Settings › Updates and recovery › System update › Upgrade from
+card. "Check" shows the version and size it found and writes nothing; "Install" writes it into the inactive slot and
+reboots. A package for the other board, a wrong size or a version not newer than the running one is reported by
+"Check" before anything is written. A card upgrade replaces the application only, never the bootloader or the
+partition table; switching from another system or recovering a broken card upgrade still needs the full USB flash above.
 
 ## 4. 宿主（可选）/ Host (optional)
 
