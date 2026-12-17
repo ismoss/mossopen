@@ -431,6 +431,39 @@ static bool reader_key_action(int key) {
     return handled || home;
 }
 
+// 阅读正文以外三键自定义动作（设置 › 个性化功能 › 按键控制）：0 是内置行为，1–7 同阅读手势动作。
+// Custom key actions outside the reader (Settings › Features › Key controls): 0 is the built-in behaviour and 1-7
+// are the reading gesture actions.
+static bool system_key_action(int key) {
+    if (tos_ui_read_active() || tos_ui_kbd_active() || tos_ui_xfer_active()) return false;
+    tos_net_status_t st;
+    tos_net_status(&st);
+    const int action = st.system_key[key];
+    if (action <= 0) return false;
+    // 「不操作」也吞掉这次按键，不落回内置行为。/ "Nothing" consumes the key too instead of falling back.
+    if (action == TOS_READ_GESTURE_NONE) return true;
+    // 桌面和应用的页面上没有阅读工具条和阅读全屏，这两档在这里什么也不做；其余按动作执行。
+    // A launcher or app page has no reading toolbar or reader full screen, so those two do nothing here; the rest run
+    // their action.
+    switch (action) {
+    case TOS_READ_GESTURE_PREV:
+    case TOS_READ_GESTURE_NEXT: {
+        const tos_present_t p = tos_ui_turn(action == TOS_READ_GESTURE_NEXT ? 1 : -1);
+        if (p.mode == TOS_REFRESH_NONE) return false;
+        present(p);
+        return true;
+    }
+    case TOS_READ_GESTURE_HOME:
+        to_launcher(NULL);
+        return true;
+    case TOS_READ_GESTURE_REFRESH:
+        present(tos_ui_redraw(TOS_REFRESH_GC16));
+        return true;
+    default:
+        return false;
+    }
+}
+
 // The keys below the panel: left is Back, middle is Home (hold 0.5 s for a full refresh), right turns to the next page
 // (as the bar's next-page key does, nothing when it cannot; the next page in the reader). The right key used to open
 // the recent apps, but the system runs no multitasking and it was mostly pressed by mistake. On the reading page
@@ -450,6 +483,7 @@ static void on_key(int k) {
     }
     if (k == TOS_KEY_BACK) {
         if (reader_key_action(0)) return;
+        if (system_key_action(0)) return;
         if (tos_ui_read_active()) {
             bool done = false;
             present(tos_ui_read_back(&done));
@@ -466,7 +500,7 @@ static void on_key(int k) {
             pump(-1);
         }
     } else if (k == TOS_KEY_RECENT) {
-        if (!reader_key_action(2)) present(tos_ui_turn(1));
+        if (!reader_key_action(2) && !system_key_action(2)) present(tos_ui_turn(1));
     }
 }
 
@@ -1431,7 +1465,8 @@ static void ui_run(void) {
                 }
             } else if (down) {
                 down = false;
-                if (on_key_strip && key_down == TOS_KEY_HOME && !key_held && !reader_key_action(1)) to_launcher(NULL);
+                if (on_key_strip && key_down == TOS_KEY_HOME && !key_held && !reader_key_action(1) &&
+                    !system_key_action(1)) to_launcher(NULL);
                 if (!on_key_strip) {
                     const int dx = lx - x0, dy = ly - y0;
                     tos_present_t out;

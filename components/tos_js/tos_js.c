@@ -3104,6 +3104,29 @@ static JSValue js_display_set_reader_key(JSContext* c, JSValueConst t, int argc,
     return JS_NewBool(c, true);
 }
 
+// 阅读正文以外的三键：os.display.systemKeys() → [左, 中, 右]（0 默认，1–7 同手势动作）；
+// os.display.setSystemKey(slot, action) 改一个键并存进 config.json，只有桌面能改。系统下一轮按键就用新值。
+// / Keys outside the reader: os.display.systemKeys() → [left, middle, right] (0 default, 1-7 as the actions);
+// os.display.setSystemKey(slot, action) changes one and saves it to config.json, launcher only. The next key press
+// uses the new value.
+static JSValue js_display_system_keys(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    tos_net_status_t st;
+    tos_net_status(&st);
+    JSValue arr = JS_NewArray(c);
+    for (int i = 0; i < TOS_READ_KEY_SLOTS; i++) JS_SetPropertyUint32(c, arr, (uint32_t)i, JS_NewInt32(c, st.system_key[i]));
+    return arr;
+}
+static JSValue js_display_set_system_key(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    int32_t slot = 0, action = 0;
+    if (argc < 2 || JS_ToInt32(c, &slot, argv[0]) || JS_ToInt32(c, &action, argv[1])) return JS_EXCEPTION;
+    if (slot < 0 || slot >= TOS_READ_KEY_SLOTS) return JS_ThrowRangeError(c, "key slot is 0 to 2");
+    if (action < 0 || action > 7) return JS_ThrowRangeError(c, "key action is 0 to 7");
+    const tos_net_config_t cfg = {
+        .lock_idle = -1, .lock_mode = -1, .system_key_slot = (int)slot, .system_key_value = (int)action};
+    return JS_NewBool(c, tos_net_configure(&cfg) == ESP_OK);
+}
+
 // os.display.readerFullPages() 读自动全刷间隔（0 不强制、5/10/15/30 页）；os.display.setReaderFullPages(n) 改并存进
 // config.json，只有桌面能改。/ os.display.readerFullPages() reads the auto full-refresh interval (0 off, 5/10/15/30
 // pages); os.display.setReaderFullPages(n) changes it and saves to config.json, launcher only.
@@ -3926,6 +3949,29 @@ static JSValue js_firmware_status(JSContext* c, JSValueConst t, int argc, JSValu
 static JSValue js_firmware_abort(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
     if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
     tos_ota_abort();
+    return JS_TRUE;
+}
+
+// os.firmware.tfCheck() → {ok, version, size, path, message}：只看 TF 卡根目录的升级包，不写任何分区。只有桌面能用。
+// / Look at the package at the card root only; nothing is written. Launcher only.
+static JSValue js_firmware_tf_check(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const esp_err_t err = tos_ota_tf_check();
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "ok", JS_NewBool(c, err == ESP_OK));
+    put_str(c, o, "version", tos_ota_tf_version());
+    JS_SetPropertyStr(c, o, "size", JS_NewFloat64(c, (double)tos_ota_tf_size()));
+    put_str(c, o, "path", tos_ota_tf_path());
+    put_str(c, o, "message", tos_ota_tf_message());
+    return o;
+}
+
+// os.firmware.tfInstall()：装 tfCheck() 认下的那个包；没认下时报错。只有桌面能用。
+// / Install the package tfCheck() accepted; without an accepted one it throws. Launcher only.
+static JSValue js_firmware_tf_install(JSContext* c, JSValueConst t, int argc, JSValueConst* argv) {
+    if (!is_launcher()) return JS_ThrowTypeError(c, "only the launcher can do this");
+    const esp_err_t err = tos_ota_tf_install();
+    if (err != ESP_OK) return JS_ThrowTypeError(c, "%s", esp_err_to_name(err));
     return JS_TRUE;
 }
 
@@ -4920,6 +4966,8 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(display, "setReaderGesture", js_display_set_reader_gesture, 2);
     put_fn(display, "readerKeys", js_display_reader_keys, 0);
     put_fn(display, "setReaderKey", js_display_set_reader_key, 2);
+    put_fn(display, "systemKeys", js_display_system_keys, 0);
+    put_fn(display, "setSystemKey", js_display_set_system_key, 2);
     put_fn(display, "readerFullPages", js_display_reader_full_pages, 0);
     put_fn(display, "setReaderFullPages", js_display_set_reader_full_pages, 1);
     put_fn(display, "readerPowerTurn", js_display_reader_power_turn, 0);
@@ -5010,6 +5058,8 @@ put_fn(display, "setHomeFull", js_display_set_home_full, 1);
     put_fn(fw, "install", js_firmware_install, 1);
     put_fn(fw, "status", js_firmware_status, 0);
     put_fn(fw, "abort", js_firmware_abort, 0);
+    put_fn(fw, "tfCheck", js_firmware_tf_check, 0);
+    put_fn(fw, "tfInstall", js_firmware_tf_install, 0);
     JS_SetPropertyStr(s_ctx, os, "firmware", fw);
     JS_SetPropertyStr(s_ctx, g, "os", os);
     JSValue remote = JS_NewObject(s_ctx);

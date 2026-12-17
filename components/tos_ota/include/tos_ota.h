@@ -2,19 +2,23 @@
  * SPDX-FileCopyrightText: 2026 Treader contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * 中文：在线更新。分两步：先只读清单（版本、更新说明、镜像地址、整包 SHA-256、大小）并停下，界面把新版本和说明摆出来；
- * 用户确认后才把镜像流式写进非活动槽，算整包哈希比对，成功后切槽。不重启，交给界面决定什么时候重启或关机。
+ * 中文：固件更新，两个来源。联网：分两步，先只读清单（版本、更新说明、镜像地址、整包 SHA-256、大小）并停下，界面把新
+ * 版本和说明摆出来；用户确认后才把镜像流式写进非活动槽，算整包哈希比对，成功后切槽。TF 卡：读卡根目录的升级包，验完镜像
+ * 头再写，同样只写非活动槽。两个来源都不重启，交给界面决定什么时候重启或关机。
  *
- * English: Online updates in two steps. First only the manifest is read (version, notes, image URL, whole-file SHA-256,
- * size) and it stops there so the UI can show the new version and its notes; only after the user confirms is the image
- * streamed into the inactive slot, the whole-file hash compared, and the boot partition switched. Never restarts, the UI
- * decides when to restart or power off.
+ * English: Firmware updates from two sources. Online, in two steps: first only the manifest is read (version, notes,
+ * image URL, whole-file SHA-256, size) and it stops there so the UI can show the new version and its notes; only after
+ * the user confirms is the image streamed into the inactive slot, the whole-file hash compared, and the boot partition
+ * switched. From the TF card: the package at the card root is read, its image header verified, then written — again
+ * into the inactive slot only. Neither source restarts; the UI decides when to restart or power off.
  *
  * 冻结：只写非活动槽（活动槽永远不碰），校验不过不切槽，不给 http 降低 TLS 校验（只允许局域网私网地址用 http 测），
- * 不做静默安装 —— 检查到新版本绝不自己开始下载，必须有人点。
+ * 不做静默安装 —— 检查到新版本绝不自己开始下载，必须有人点。TF 卡的包同样必须先检查、必须是人点的，卡上放个文件不等于
+ * 授权升级。
  * Frozen: write the inactive slot only, never switch when verification fails, never lower TLS checking for http (plain
  * http is accepted only for private LAN addresses while testing), and never install silently: finding a newer version
- * never starts the download by itself, a person has to ask for it.
+ * never starts the download by itself, a person has to ask for it. A card package is no different: it has to be checked
+ * first and installed by a person; a file on the card is not permission to upgrade.
  */
 #pragma once
 
@@ -27,6 +31,11 @@
 #define TOS_OTA_MANIFEST_DEFAULT "https://ismoss.github.io/mossopen/ota/update.json"
 /// 默认源读不出来时自动换的备用清单。/ The backup manifest tried when the default one cannot be read.
 #define TOS_OTA_MANIFEST_BACKUP "https://cdn.jsdelivr.net/gh/ismoss/mossopen@main/site/ota/update.json"
+
+/// TF 卡根目录的升级包：先找发布名，找不到再找兼容名。/ The TF upgrade package at the card root: the release name
+/// first, the compatible one when that is absent.
+#define TOS_OTA_TF_PATH     "/sdcard/treaderos-upgrade.bin"
+#define TOS_OTA_TF_ALT_PATH "/sdcard/TreaderOS.bin"
 
 typedef enum {
     TOS_OTA_IDLE = 0,   ///< 没在装 / Nothing running
@@ -78,3 +87,30 @@ const char* tos_ota_source(void);
 /// 放弃正在进行的安装；写进非活动槽的数据作废，活动槽不变。/ Abandon the install in progress; the inactive slot's
 /// data is discarded and the running slot is untouched.
 void tos_ota_abort(void);
+
+/* ---- TF 卡升级 / Upgrade from the card ---- */
+
+/// 检查 TF 卡根目录的升级包：只读镜像头，不写任何分区，也不联网。返回 ESP_OK 表示这个包能装，之后才能调
+/// tos_ota_tf_install()；别的返回值一律附带一句说明（tos_ota_tf_message()）。
+/// / Inspect the package at the card root: read the image header only, writing nothing and going online for nothing.
+/// ESP_OK means the package can be installed, which is what tos_ota_tf_install() needs; anything else comes with a
+/// sentence in tos_ota_tf_message().
+esp_err_t tos_ota_tf_check(void);
+
+/// 装检查过的那个 TF 卡升级包。和联网更新一样写非活动槽、校验通过才切槽、不重启；进度用 tos_ota_done() /
+/// tos_ota_total()，状态用 tos_ota_state()，源是 "tf"。/ Install the package the check accepted. Like the online
+/// update it writes the inactive slot, switches only after verification and never restarts; progress comes from
+/// tos_ota_done() / tos_ota_total(), the state from tos_ota_state(), and the source reads "tf".
+esp_err_t tos_ota_tf_install(void);
+
+/// 检查用的那个包的实际路径，还没检查过时为空串。/ The path the check used, empty before a check.
+const char* tos_ota_tf_path(void);
+
+/// 包里的版本号，还没检查过时为空串。/ The version in the package, empty before a check.
+const char* tos_ota_tf_version(void);
+
+/// 包的大小，还没检查过时为 0。/ The package size, 0 before a check.
+size_t tos_ota_tf_size(void);
+
+/// 检查结论（已翻译），成功时也有一句。/ The check's verdict (translated), which is a sentence even on success.
+const char* tos_ota_tf_message(void);

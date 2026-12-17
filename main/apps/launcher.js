@@ -743,21 +743,43 @@ function gesturePage() {
 // mossread's eight entries, effective at once and saved to config.json.
 const READER_KEYS = [N_("左键"), N_("中键"), N_("右键")];
 
-function readerKeysPage() {
-  const cur = os.display.readerKeys();
-  const body = [{ type: "section", text: t("选择每个按键在阅读正文里的动作") }];
+// 三键动作表：阅读正文和系统各一套，卡片里显示的动作名一样。/ One table of key actions for both the reader and
+// the system; the cards show the same action names.
+// 系统页用不上阅读工具条和阅读全屏，只循环有意义的档位：默认 / 上一页 / 下一页 / 返回主页 / 手动全刷 / 不操作。
+// A system page has no reading toolbar or reader full screen, so it cycles only the entries that mean something:
+// default / previous / next / home / manual full refresh / nothing.
+const SYSTEM_ACTIONS = [0, 1, 2, 5, 6, 7];
+
+function keySlotsPage(title, read, write, hint, actions) {
+  const cur = read();
+  const body = [{ type: "section", text: t("选择每个按键的动作") }];
   body.push(...READER_KEYS.map((name, i) => ({
     type: "row",
     text: t(name),
     sub: t(GESTURE_ACTIONS[cur[i]] || GESTURE_ACTIONS[0]),
     card: true,
     onTap() {
-      os.display.setReaderKey(i, (cur[i] + 1) % GESTURE_ACTIONS.length);
+      const list = actions || GESTURE_ACTIONS.map((_, n) => n);
+      const at = list.indexOf(cur[i]);
+      write(i, list[(at < 0 ? 0 : at + 1) % list.length]);
       draw();
     },
   })));
-  body.push({ type: "text", text: t("仅阅读正文生效；默认 = 保持原行为") });
-  ui.render({ title: t("按键控制"), back: true, body });
+  body.push({ type: "text", text: t(hint) });
+  ui.render({ title: t(title), back: true, body });
+}
+
+function readerKeysPage() {
+  keySlotsPage("阅读按键", () => os.display.readerKeys(), (i, a) => os.display.setReaderKey(i, a),
+    "仅阅读正文生效；默认 = 保持原行为", null);
+}
+
+// 系统按键控制：阅读正文以外的三键动作，默认就是内置行为（左返回、中主页、右翻页）。
+// System key controls: the three keys outside the reader; the default is the built-in behaviour (back, home, next
+// page).
+function systemKeysPage() {
+  keySlotsPage("系统按键", () => os.display.systemKeys(), (i, a) => os.display.setSystemKey(i, a),
+    "阅读正文以外生效；默认 = 保持原行为", SYSTEM_ACTIONS);
 }
 
 // 阅读设置照 mossread：自动全刷间隔和电源键翻页。自动全刷点一下往后循环（不强制 / 每 5 / 10 / 15 / 30 页）。
@@ -788,10 +810,17 @@ function readerSettingsPage() {
     },
     {
       type: "row",
-      text: t("按键控制"),
+      text: t("阅读按键"),
       value: t("三键动作"),
       chevron: true,
       onTap() { go("set_reader_keys"); },
+    },
+    {
+      type: "row",
+      text: t("系统按键"),
+      value: t("三键动作"),
+      chevron: true,
+      onTap() { go("set_system_keys"); },
     },
     { type: "text", text: t("自动全刷：阅读正文翻到设定页数时整屏刷新一次清残影。电源键翻页：正文里短按电源键翻下一页，长按仍打开电源菜单。") },
   ];
@@ -1670,6 +1699,18 @@ let otaTimer = 0;           // 轮询安装进度 / Polls the install progress
 let ota = null;             // 最近一次 os.firmware.status() / The last os.firmware.status()
 let otaShownStep = -1;      // Progress step (5% each) already painted
 let otaShownState = "";    // State already painted
+let tf = null;              // 最近一次 os.firmware.tfCheck() / The last os.firmware.tfCheck()
+
+// 卡上的升级包：只在进页和点按钮时看一次，不轮询（卡慢，每次都读头会卡住界面）。
+// The package on the card: checked once on entry and on the button, never polled (the card is slow and reading the
+// header every time would stall the page).
+function tfRefresh() {
+  try {
+    tf = os.firmware.tfCheck();
+  } catch (e) {
+    tf = { ok: false, message: e.message };
+  }
+}
 
 function otaStop() {
   if (otaTimer) clearInterval(otaTimer);
@@ -1732,31 +1773,66 @@ function megabytes(n) {
   return ((n || 0) / 1048576).toFixed(1);
 }
 
+// 装卡上那一包：先重查一次（卡可能刚换过），通过了才写备用槽；进度沿用 otaPoll 的轮询。
+// Install the card's package: re-check first (the card may have changed), write the spare slot only when it passes;
+// progress uses the same otaPoll.
+function otaTfInstall() {
+  tfRefresh();
+  if (!tf || !tf.ok) {
+    draw();
+    return;
+  }
+  ota = null;
+  try {
+    os.firmware.tfInstall();
+  } catch (e) {
+    otaStop();
+    ota = { state: "failed", error: e.message, done: 0, total: 0 };
+    draw();
+    return;
+  }
+  otaStop();
+  otaTimer = setInterval(otaPoll, 800);
+  otaPoll();
+}
+
 function updatePage() {
   const info = os.info();
   const st = ota || os.firmware.status();
-  const body = [{ type: "row", text: t("当前版本"), value: info.version }];
+  if (tf === null) tfRefresh();
+  // 三块卡照 mossread：当前版本 / 联网更新 / 卡上升级。分组行（group）连成整块圆角卡。
+  // Three cards as in mossread: the running version, online updates, and the card upgrade. Group rows join into one
+  // rounded card.
+  const body = [
+    { type: "section", text: t("当前版本") },
+    { type: "row", group: true, text: info.version, sub: t("这台设备正在用的版本") },
+  ];
   if (st.source === "backup") body.push({ type: "text", text: t("主清单没读到，这次用的是备用源。") });
   if (st.state === "checking") {
     body.push({ type: "text", text: t("正在读更新清单…") });
   } else if (st.state === "available") {
     // 查到了新版本：先把版本和更新内容摆出来，点「立即更新」才下载。/ Found one: show the version and its notes
     // first; the download starts on 「立即更新」.
-    body.push({ type: "row", text: t("最新版本"), value: st.version || "" });
+    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "row", group: true, text: t("最新版本"), value: st.version || "" });
     body.push({ type: "section", text: t("更新内容") });
     body.push({ type: "text", text: st.notes || t("（没有写更新内容）") });
     body.push({ type: "button", text: t("立即更新"), primary: true, onTap: otaInstall });
     body.push({ type: "text", text: t("装好之前别关机。万一新版本起不来，下次开机会自动退回现在这版。") });
   } else if (st.state === "running") {
     const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
+    body.push({ type: "section", text: t("联网更新") });
     body.push({ type: "section", text: t("正在下载新固件") });
-    body.push({
-      type: "text",
-      text: t("{pct}%（{done} / {total} MB）。装好之前别关机。", { pct: pct, done: megabytes(st.done), total: megabytes(st.total) }),
-    });
+    // 进度条是定高的积木：百分比变了只有它和下面那行 MB 变，脏区落在进度条上，不会整屏重刷。
+    // The progress bar has a fixed height: when the percentage moves only it and the MB line below change, so the
+    // dirty area stays on the bar instead of repainting the whole screen.
+    body.push({ type: "progress", text: t("正在下载新固件"), value: pct });
+    body.push({ type: "text", text: "{done} / {total} MB".replace("{done}", megabytes(st.done)).replace("{total}", megabytes(st.total)) });
+    body.push({ type: "text", text: t("装好之前别关机。") });
     body.push({ type: "button", text: t("取消"), onTap() { os.firmware.abort(); draw(); } });
   } else if (st.state === "ready") {
-    body.push({ type: "row", text: t("已装好"), value: st.version || info.version });
+    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "row", group: true, text: t("已装好"), value: st.version || info.version });
     body.push({ type: "text", text: t("关机再开最稳：长按电源键约 1 秒开机。万一新版本起不来，下次开机会自动退回现在这版。") });
     body.push({
       type: "stack",
@@ -1766,17 +1842,31 @@ function updatePage() {
       ],
     });
   } else if (st.state === "upToDate") {
-    body.push({ type: "row", text: t("最新版本"), value: st.version || info.version });
+    body.push({ type: "section", text: t("联网更新") });
+    body.push({ type: "row", group: true, text: t("最新版本"), value: st.version || info.version });
     body.push({ type: "text", text: t("已经是最新。") });
     body.push({ type: "button", text: t("再查一次"), onTap: otaCheck });
   } else if (st.state === "failed") {
+    body.push({ type: "section", text: t("联网更新") });
     body.push({ type: "text", text: t("没装成：{error}", { error: st.error || t("原因不明") }) });
     body.push({ type: "button", text: t("重试"), primary: true, onTap: otaCheck });
   } else if (info.firmwareUpdates === false) {
+    body.push({ type: "section", text: t("联网更新") });
     body.push({ type: "text", text: t("此设备目前使用测试固件，尚未提供正式更新。请使用对应板型的测试安装包。") });
   } else {
+    body.push({ type: "section", text: t("联网更新") });
     body.push({ type: "button", text: t("检查更新"), primary: true, onTap: otaCheck });
     body.push({ type: "text", text: t("连上 Wi-Fi 后先比版本。查到新的会先摆出更新内容，你点了才下到备用区，校验通过再切过去；不用连电脑。") });
+  }
+  // 卡上升级：升级包放在 TF 卡根目录，点「检查」看包、点「安装」才写备用槽。
+  // Card upgrade: the package sits in the card root; 「检查」 reads it and 「安装」 writes the spare slot.
+  body.push({ type: "section", text: t("卡上升级") });
+  if (tf && tf.ok) {
+    body.push({ type: "row", group: true, text: t("卡上的升级包"), value: tf.version || "", sub: t("{size} MB · {path}", { size: megabytes(tf.size), path: tf.path || "" }) });
+    body.push({ type: "button", text: t("安装"), primary: true, onTap: otaTfInstall });
+  } else {
+    body.push({ type: "text", text: (tf && tf.message) || t("TF 卡根目录没有升级包") });
+    body.push({ type: "button", text: t("检查"), onTap() { tfRefresh(); draw(); } });
   }
   body.push({ type: "section", text: t("手动刷机") });
   body.push({ type: "text", text: t("没 Wi-Fi，或者更新后起不来时，在电脑上打开下面的网页刷一次。") });
@@ -2254,6 +2344,7 @@ function draw() {
   else if (page === "set_gesture") gesturePage();
   else if (page === "set_reader") readerSettingsPage();
   else if (page === "set_reader_keys") readerKeysPage();
+  else if (page === "set_system_keys") systemKeysPage();
   else if (page === "set_profile") profilePage();
   else if (page === "set_name") namePage();
   else if (page === "set_avatar") avatarPage();

@@ -100,6 +100,8 @@ typedef struct {
                             ///< 3 reading toolbar, 4 toggle full screen, 5 back home, 6 manual full refresh, 7 nothing
     int reader_key[3];      ///< 阅读正文三键：左 / 中 / 右；0 保持内置行为，1–7 同手势动作 / Reader keys: left,
                             ///< middle, right; 0 keeps the built-in behaviour, 1-7 as the gesture actions
+    int system_key[3];      ///< 阅读正文以外三键：左 / 中 / 右；0 保持内置行为，1–7 同手势动作 / Keys outside the
+                            ///< reader: left, middle, right; 0 keeps the built-in behaviour, 1-7 as the actions
     int reader_full_pages;  ///< 阅读自动全刷间隔：0 不强制、5/10/15/30 页（默认 15）/ Auto full refresh interval: 0 off,
                             ///< 5/10/15/30 pages (default 15)
     bool reader_power_turn; ///< 阅读正文时短按电源键翻下一页（默认关）/ Short power press turns the next page while
@@ -157,6 +159,9 @@ typedef struct {
     int reader_key_slot;      ///< 要改的按键槽位 0–2（左 / 中 / 右），<0 不改 / Key slot to change, 0-2 (left / middle /
                               ///< right); <0 keeps all
     int reader_key_value;     ///< 该按键的新动作 0–7，0 是默认 / The key's new action, 0-7; 0 is the default
+    int system_key_slot;      ///< 要改的系统按键槽位 0–2（左 / 中 / 右），<0 不改 / System key slot to change, 0-2;
+                              ///< <0 keeps all
+    int system_key_value;     ///< 该按键的新动作 0–7，0 是默认 / The key's new action, 0-7; 0 is the default
     int reader_full_pages;    ///< 自动全刷间隔：0 不改，1–5 依次是 0 / 5 / 10 / 15 / 30 页 / Auto full refresh: 0 keeps,
                               ///< 1-5 map to 0/5/10/15/30 pages
     int reader_power_turn;    ///< 电源键翻页：0 不改，1 关，2 开 / Power-key page turn: 0 keeps, 1 off, 2 on

@@ -105,6 +105,10 @@ static int s_reader_gesture[READER_GESTURE_SLOTS];
 // Reader keys: left, middle and right; 0 keeps the built-in behaviour (back, home, next page).
 #define READER_KEY_SLOTS 3
 static int s_reader_key[READER_KEY_SLOTS];
+// 阅读正文以外的三键：左 / 中 / 右，0 是内置行为（左返回、中主页、右翻页）。设置页改的就是这一组。
+// Keys outside the reader: left, middle and right; 0 keeps the built-in behaviour (back, home, next page). The
+// Settings page edits this set.
+static int s_system_key[READER_KEY_SLOTS];
 // 阅读设置：自动全刷间隔（默认 15 页）和电源键翻页（默认关）。/ Reading settings: auto full-refresh interval
 // (default 15 pages) and power-key page turn (off by default).
 static int s_reader_full_pages = 15;
@@ -221,6 +225,7 @@ void tos_net_reload(void) {
     int volume = 2;
     int reader_gesture[READER_GESTURE_SLOTS] = {0};
     int reader_key[READER_KEY_SLOTS] = {0};
+    int system_key[READER_KEY_SLOTS] = {0};
     int reader_full_pages = 15;
     bool reader_power_turn = false;
     char signature[64] = "";
@@ -257,6 +262,7 @@ void tos_net_reload(void) {
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
         reader_slots_read(tos_json_find(cfg, "reader_gesture"), reader_gesture, READER_GESTURE_SLOTS, 7);
         reader_slots_read(tos_json_find(cfg, "reader_key"), reader_key, READER_KEY_SLOTS, 7);
+        reader_slots_read(tos_json_find(cfg, "system_key"), system_key, READER_KEY_SLOTS, 7);
         const char* rfp = tos_json_find(cfg, "reader_full_pages");
         if (rfp) { const int v = atoi(rfp); if (v == 0 || v == 5 || v == 10 || v == 15 || v == 30) reader_full_pages = v; }
         const char* rpt = tos_json_find(cfg, "reader_power_turn");
@@ -356,6 +362,7 @@ void tos_net_reload(void) {
     s_volume = volume;
     memcpy(s_reader_gesture, reader_gesture, sizeof(s_reader_gesture));
     memcpy(s_reader_key, reader_key, sizeof(s_reader_key));
+    memcpy(s_system_key, system_key, sizeof(s_system_key));
     s_reader_full_pages = reader_full_pages;
     s_reader_power_turn = reader_power_turn;
     snprintf(s_signature, sizeof(s_signature), "%s", signature);
@@ -407,6 +414,8 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
     for (int i = 0; i < READER_GESTURE_SLOTS; i++) reader_gesture[i] = -1;
     int reader_key[READER_KEY_SLOTS];
     for (int i = 0; i < READER_KEY_SLOTS; i++) reader_key[i] = -1;
+    int system_key[READER_KEY_SLOTS];
+    for (int i = 0; i < READER_KEY_SLOTS; i++) system_key[i] = -1;
     int reader_full_pages = -1, reader_power_turn = -1;
     char* cfg = NULL;
     // 文件内容不合规（手改坏了、带 BOM、超长）照样宽松读、照样能改，写回前把原文件备份成 config.json.bak；只有读卡
@@ -442,6 +451,7 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
         if (vo && atoi(vo) >= 1 && atoi(vo) <= 3) volume = atoi(vo);
         reader_slots_read(tos_json_find(cfg, "reader_gesture"), reader_gesture, READER_GESTURE_SLOTS, 7);
         reader_slots_read(tos_json_find(cfg, "reader_key"), reader_key, READER_KEY_SLOTS, 7);
+        reader_slots_read(tos_json_find(cfg, "system_key"), system_key, READER_KEY_SLOTS, 7);
         const char* rfp = tos_json_find(cfg, "reader_full_pages");
         if (rfp) { const int v = atoi(rfp); if (v == 0 || v == 5 || v == 10 || v == 15 || v == 30) reader_full_pages = v; }
         const char* rpt = tos_json_find(cfg, "reader_power_turn");
@@ -544,6 +554,14 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
             if (reader_key[i] < 0) reader_key[i] = 0;
         reader_key[c->reader_key_slot] = c->reader_key_value;
     }
+    // 系统按键同理：只改一个槽位，其余两个沿用卡上的值。/ Same for the system keys: one slot changes, the other
+    // two keep the card's value.
+    if (c->system_key_slot >= 0 && c->system_key_slot < READER_KEY_SLOTS &&
+        c->system_key_value >= 0 && c->system_key_value <= 7) {
+        for (int i = 0; i < READER_KEY_SLOTS; i++)
+            if (system_key[i] < 0) system_key[i] = 0;
+        system_key[c->system_key_slot] = c->system_key_value;
+    }
     if (c->signature) snprintf(signature, sizeof(signature), "%s", c->signature);
     if (c->reader_full_pages > 0 && c->reader_full_pages <= 5) {
         static const int pages[5] = {0, 5, 10, 15, 30};
@@ -625,6 +643,17 @@ esp_err_t tos_net_configure(const tos_net_config_t* c) {
                 fputs(",\n  \"reader_key\": [", f);
                 for (int i = 0; i < READER_KEY_SLOTS; i++)
                     fprintf(f, "%s%d", i ? ", " : "", reader_key[i] < 0 ? 0 : reader_key[i]);
+                fputc(']', f);
+            }
+        }
+        {
+            bool any = false;
+            for (int i = 0; i < READER_KEY_SLOTS; i++)
+                if (system_key[i] > 0) any = true;
+            if (any) {
+                fputs(",\n  \"system_key\": [", f);
+                for (int i = 0; i < READER_KEY_SLOTS; i++)
+                    fprintf(f, "%s%d", i ? ", " : "", system_key[i] < 0 ? 0 : system_key[i]);
                 fputc(']', f);
             }
         }
@@ -751,6 +780,7 @@ void tos_net_status(tos_net_status_t* out) {
     out->reader_full_pages = s_reader_full_pages;
     out->reader_power_turn = s_reader_power_turn;
     for (int i = 0; i < READER_KEY_SLOTS; i++) out->reader_key[i] = s_reader_key[i];
+    for (int i = 0; i < READER_KEY_SLOTS; i++) out->system_key[i] = s_system_key[i];
     memcpy(out->signature, s_signature, sizeof(out->signature));
     memcpy(out->device_name, s_device_name, sizeof(out->device_name));
     memcpy(out->avatar, s_avatar, sizeof(out->avatar));

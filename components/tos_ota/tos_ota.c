@@ -23,8 +23,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 #include "esp_app_desc.h"
+#include "esp_app_format.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
@@ -34,6 +36,7 @@
 #include "freertos/task.h"
 #include "sha256.h"
 #include "tos_net.h"
+#include "tos_board.h"
 
 #define TAG          "tos_ota"
 #define CHUNK        4096
@@ -57,6 +60,8 @@ static bool s_manifest_backup;
 static char s_img[MAX_URL];
 static char s_sha[65];
 static size_t s_size;
+// 这一次的镜像是从 TF 卡来的（源就报 "tf"）。/ This run's image came from the TF card (the source reads "tf").
+static bool s_tf_source;
 
 static void fail(const char* why) {
     snprintf(s_error, sizeof(s_error), "%s", why);
@@ -378,6 +383,7 @@ static esp_err_t begin(const char* manifest_url, void (*task)(void*), void* arg)
     s_notes[0] = 0;
     s_cancel = false;
     s_error[0] = 0;
+    s_tf_source = false;
     s_state = TOS_OTA_CHECKING;
     // 栈放内部 RAM：TLS 握手不能从 PSRAM 跑。/ Stack in internal RAM: TLS must not run from PSRAM.
     if (xTaskCreate(task, "tos_ota", 12288, arg, 3, NULL) != pdPASS) {
@@ -399,6 +405,7 @@ esp_err_t tos_ota_install(void) {
     s_total = s_size;
     s_cancel = false;
     s_error[0] = 0;
+    s_tf_source = false;
     s_state = TOS_OTA_RUNNING;
     if (xTaskCreate(install_task, "tos_ota", 12288, NULL, 3, NULL) != pdPASS) {
         fail(T("内存不足"));
@@ -413,8 +420,212 @@ const char* tos_ota_notes(void) { return s_notes; }
 size_t tos_ota_done(void) { return s_done; }
 size_t tos_ota_total(void) { return s_total; }
 const char* tos_ota_error(void) { return s_error; }
-const char* tos_ota_source(void) { return s_manifest_backup ? "backup" : (s_manifest_custom ? "custom" : "default"); }
+const char* tos_ota_source(void) {
+    if (s_tf_source) return "tf";
+    return s_manifest_backup ? "backup" : (s_manifest_custom ? "custom" : "default");
+}
 
 void tos_ota_abort(void) {
     if (s_state == TOS_OTA_CHECKING || s_state == TOS_OTA_RUNNING) s_cancel = true;
 }
+
+/* ---- TF 卡升级 / Upgrade from the card ---- */
+
+// 检查结论和这次要装的包，检查过才有效。/ The check's verdict and the package it accepted; only valid after a check.
+static char s_tf_path[MAX_URL];
+static char s_tf_version[32];
+static size_t s_tf_size;
+static char s_tf_msg[96];
+static bool s_tf_ready;
+
+static void tf_say(const char* why) { snprintf(s_tf_msg, sizeof(s_tf_msg), "%s", why); }
+
+// 两个名字都认：发布名 treaderos-upgrade.bin 优先，兼容名 TreaderOS.bin 兜底。返回实际用的路径，都没有就返回主名。
+// Two accepted names: the release name treaderos-upgrade.bin first, the compatible TreaderOS.bin after it. Returns the
+// one in use, or the primary name when neither exists.
+static const char* tf_resolve(void) {
+    struct stat probe = {0};
+    if (stat(TOS_OTA_TF_PATH, &probe) == 0) return TOS_OTA_TF_PATH;
+    if (stat(TOS_OTA_TF_ALT_PATH, &probe) == 0) return TOS_OTA_TF_ALT_PATH;
+    return TOS_OTA_TF_PATH;
+}
+
+// 读镜像头：magic、芯片、应用描述都在才算本固件的完整应用镜像。/ Read the image header: magic, chip and app
+// descriptor all have to match before it counts as a complete application image for this firmware.
+static esp_err_t tf_read_header(FILE* f, esp_image_header_t* header, esp_app_desc_t* desc) {
+    esp_image_segment_header_t segment = {0};
+    if (fseek(f, 0, SEEK_SET) != 0 || fread(header, 1, sizeof(*header), f) != sizeof(*header) ||
+        fread(&segment, 1, sizeof(segment), f) != sizeof(segment) ||
+        fread(desc, 1, sizeof(*desc), f) != sizeof(*desc)) return ESP_ERR_INVALID_SIZE;
+    if (header->magic != ESP_IMAGE_HEADER_MAGIC || header->chip_id != CONFIG_IDF_FIRMWARE_CHIP_ID ||
+        desc->magic_word != ESP_APP_DESC_MAGIC_WORD || segment.data_len < sizeof(*desc)) return ESP_ERR_INVALID_RESPONSE;
+    return ESP_OK;
+}
+
+esp_err_t tos_ota_tf_check(void) {
+    s_tf_ready = false;
+    s_tf_version[0] = 0;
+    s_tf_size = 0;
+    if (s_state == TOS_OTA_CHECKING || s_state == TOS_OTA_RUNNING) {
+        tf_say(T("正在更新，先等这次装完"));
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (!tos_board_card_ready()) {
+        tf_say(T("没找到 TF 卡"));
+        return ESP_ERR_NOT_FOUND;
+    }
+    const char* path = tf_resolve();
+    snprintf(s_tf_path, sizeof(s_tf_path), "%s", path);
+    struct stat file_stat = {0};
+    if (stat(path, &file_stat) != 0) {
+        tf_say(T("TF 卡根目录没有升级包"));
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (file_stat.st_size <= 0) {
+        tf_say(T("升级包是空的"));
+        return ESP_ERR_INVALID_SIZE;
+    }
+    const esp_partition_t* target = esp_ota_get_next_update_partition(NULL);
+    if (!target) {
+        tf_say(T("没有可写的更新槽"));
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    if ((size_t)file_stat.st_size > target->size) {
+        tf_say(T("升级包比更新槽大"));
+        return ESP_ERR_INVALID_SIZE;
+    }
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        tf_say(T("升级包打不开"));
+        return ESP_FAIL;
+    }
+    esp_image_header_t header = {0};
+    esp_app_desc_t desc = {0};
+    const esp_err_t err = tf_read_header(f, &header, &desc);
+    fclose(f);
+    if (err != ESP_OK) {
+        tf_say(T("这不是本固件的升级包"));
+        return err;
+    }
+    // 应用描述里的固件名要一致：卡上放错板子的包不能装。/ The project name in the descriptor has to match: a package
+    // built for another board must not install.
+    const esp_app_desc_t* running = esp_app_get_description();
+    char want[sizeof(desc.project_name) + 1] = {0}, got[sizeof(running->project_name) + 1] = {0};
+    memcpy(want, desc.project_name, sizeof(desc.project_name));
+    memcpy(got, running->project_name, sizeof(running->project_name));
+    if (strcmp(want, got) != 0) {
+        tf_say(T("升级包不是给这台设备的"));
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    // 版本串按 s_tf_version 的长度截，超长只会被截断，不会溢出。/ Cap the version at s_tf_version's length.
+    char version[sizeof(s_tf_version)] = {0};
+    memcpy(version, desc.version, sizeof(version) - 1);
+    if (!version[0]) {
+        tf_say(T("升级包没写版本号"));
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    if (!strcmp(version, running->version)) {
+        tf_say(T("和现在这版一样"));
+        return ESP_ERR_INVALID_STATE;
+    }
+    snprintf(s_tf_version, sizeof(s_tf_version), "%s", version);
+    s_tf_size = (size_t)file_stat.st_size;
+    s_tf_ready = true;
+    tf_say(T("升级包检查通过"));
+    return ESP_OK;
+}
+
+// 写非活动槽：先 esp_ota_begin，再流式写，长度对上才 end 并切槽。缓冲区放堆上，这个任务只有 12 KB 栈。
+// Write the inactive slot: begin, stream, and only end and switch when the length matches. The buffer lives on the
+// heap because this task's stack is 12 KB.
+static esp_err_t tf_write(const char* path, size_t size) {
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        fail(T("升级包打不开"));
+        return ESP_FAIL;
+    }
+    const esp_partition_t* part = esp_ota_get_next_update_partition(NULL);
+    esp_ota_handle_t ota = 0;
+    esp_err_t err = part ? esp_ota_begin(part, size, &ota) : ESP_ERR_NOT_FOUND;
+    if (err != ESP_OK) {
+        fclose(f);
+        fail(T("更新槽打不开"));
+        return err;
+    }
+    uint8_t* buf = heap_caps_malloc(CHUNK, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!buf) {
+        esp_ota_abort(ota);
+        fclose(f);
+        fail(T("内存不足"));
+        return ESP_ERR_NO_MEM;
+    }
+    size_t total = 0;
+    while (!s_cancel) {
+        const size_t n = fread(buf, 1, CHUNK, f);
+        if (n) {
+            err = esp_ota_write(ota, buf, n);
+            if (err != ESP_OK) break;
+            total += n;
+            s_done = total;
+        }
+        if (n < CHUNK) break;
+    }
+    const bool bad = ferror(f) != 0;
+    heap_caps_free(buf);
+    fclose(f);
+    if (s_cancel) {
+        esp_ota_abort(ota);
+        fail(T("已取消"));
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (bad || err != ESP_OK) {
+        esp_ota_abort(ota);
+        fail(T("读到一半断了"));
+        return err != ESP_OK ? err : ESP_FAIL;
+    }
+    if (total != size) {
+        esp_ota_abort(ota);
+        fail(T("升级包大小对不上"));
+        return ESP_ERR_INVALID_SIZE;
+    }
+    if (esp_ota_end(ota) != ESP_OK) {
+        fail(T("镜像本身不对"));
+        return ESP_FAIL;
+    }
+    if (esp_ota_set_boot_partition(part) != ESP_OK) {
+        fail(T("切不到新槽"));
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "tf ready: %s, %u bytes", part->label, (unsigned)total);
+    s_state = TOS_OTA_READY;
+    return ESP_OK;
+}
+
+static void tf_task(void* arg) {
+    (void)arg;
+    tf_write(s_tf_path, s_tf_size);
+    vTaskDelete(NULL);
+}
+
+esp_err_t tos_ota_tf_install(void) {
+    if (!s_tf_ready) return ESP_ERR_INVALID_STATE;
+    if (s_state == TOS_OTA_CHECKING || s_state == TOS_OTA_RUNNING) return ESP_ERR_INVALID_STATE;
+    s_done = 0;
+    s_total = s_tf_size;
+    s_cancel = false;
+    s_error[0] = 0;
+    s_version[0] = 0;
+    snprintf(s_version, sizeof(s_version), "%s", s_tf_version);
+    s_tf_source = true;
+    s_state = TOS_OTA_RUNNING;
+    if (xTaskCreate(tf_task, "tos_ota_tf", 12288, NULL, 3, NULL) != pdPASS) {
+        fail(T("内存不足"));
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+const char* tos_ota_tf_path(void) { return s_tf_path; }
+const char* tos_ota_tf_version(void) { return s_tf_version; }
+size_t tos_ota_tf_size(void) { return s_tf_size; }
+const char* tos_ota_tf_message(void) { return s_tf_msg; }

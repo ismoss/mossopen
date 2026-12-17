@@ -6,6 +6,12 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.54
+
+- 新增「TF 卡升级」：设置 › 升级和恢复 › 系统升级里多了「卡上升级」，把 `treaderos-upgrade.bin` 放到卡根目录，进页自动认出来，点「安装」就装到备用槽并重启。放错板子的包、大小对不上、版本和现在一样的包都会被拦住并说明原因。
+- 新增「系统按键」：设置 › 个性化功能 › 阅读设置 › 系统按键，阅读正文以外的左 / 中 / 右三键可指定上一页 / 下一页 / 返回主页 / 手动全刷，默认档保持原来的行为。桌面上左键不再是什么都不做。
+- 联网更新时的进度改成只刷进度条那一小块，不再每涨 5% 就整屏闪一下；升级页也照设备页的样子分成「当前版本 / 联网更新 / 卡上升级 / 手动刷机」四段。
+
 ## 0.0.53
 
 - 修复设置页、书架滚动时残影越积越重：局部滚动不再被算作整屏刷新去攒数，滚动多少格都不会再突然整屏黑一下；整页翻页的波形也按 mossread 柔和化，灰底更淡。
