@@ -113,8 +113,8 @@ static void rot_restore_portrait(void) {
     rot_dims();
 }
 
-#define PX_MIN 28
-#define PX_MAX 72   // 和 Treader 一样大 / As large as Treader's
+#define PX_MIN 18
+#define PX_MAX 90   // 照 mossread 的字号范围 / Same range as mossread
 #define TOC_ROWS 12
 // 自动全刷间隔：翻这么多页整屏 GC16 一次清残影，0 是不强制；默认 15，由阅读设置改。
 // Auto full-refresh interval: a full GC16 every this many turns to clear ghosting, 0 turns it off; 15 by default,

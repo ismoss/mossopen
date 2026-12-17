@@ -6,6 +6,10 @@ Brief user-visible changes and fixes by firmware version. On the device, Setting
 newer than the current one; each section starts with `## <version>` and lists one change per `- ` line. Apps (`.tpk`)
 have their own versions and are not tracked here.
 
+## 0.0.55
+
+- 阅读工具条的字号（A− / A+）可调范围放宽到 18–90 像素，和 mossread 一样：小字能更小、大字能更大，仍然一档 4 像素。
+
 ## 0.0.54
 
 - 新增「TF 卡升级」：设置 › 升级和恢复 › 系统升级里多了「卡上升级」，把 `treaderos-upgrade.bin` 放到卡根目录，进页自动认出来，点「安装」就装到备用槽并重启。放错板子的包、大小对不上、版本和现在一样的包都会被拦住并说明原因。
