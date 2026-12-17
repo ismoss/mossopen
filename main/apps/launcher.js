@@ -1809,6 +1809,7 @@ function updatePage() {
   ];
   if (st.source === "backup") body.push({ type: "text", text: t("主清单没读到，这次用的是备用源。") });
   if (st.state === "checking") {
+    body.push({ type: "section", text: t("联网更新") });
     body.push({ type: "text", text: t("正在读更新清单…") });
   } else if (st.state === "available") {
     // 查到了新版本：先把版本和更新内容摆出来，点「立即更新」才下载。/ Found one: show the version and its notes
@@ -1822,7 +1823,6 @@ function updatePage() {
   } else if (st.state === "running") {
     const pct = st.total ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
     body.push({ type: "section", text: t("联网更新") });
-    body.push({ type: "section", text: t("正在下载新固件") });
     // 进度条是定高的积木：百分比变了只有它和下面那行 MB 变，脏区落在进度条上，不会整屏重刷。
     // The progress bar has a fixed height: when the percentage moves only it and the MB line below change, so the
     // dirty area stays on the bar instead of repainting the whole screen.
